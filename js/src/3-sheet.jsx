@@ -18,10 +18,10 @@ const SheetCtx = React.createContext(null);
 // Knoepfe zum Wirken, nichts nachgebaut.
 // Die Reiter als Lesezeichen am Buchrand, jedes in seiner Farbe.
 const BUCH_REITER = [
-  ["stats", "Attribute", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"],
+  ["stats", "Überblick", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"],
   ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"],
   ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"],
-  ["log", "Chronik", "lz-rot"],
+  ["log", "Logbuch", "lz-rot"],
 ];
 
 const Sheet = ({ reiter } = {}) => {
@@ -51,7 +51,7 @@ const Sheet = ({ reiter } = {}) => {
     transferMode, transferSel, unarchiveChar, updResource, updSP,
     weaponProfs, weaponStats, wsExpand,
     zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen,
-    buchAn: buchKontext, buchWahl, advName
+    buchAn: buchKontext, buchWahl, buchWerkzeuge, advName
   } = React.useContext(SheetCtx);
   const tab = reiter || bogenReiter;
   // Das Buch: links der Held, rechts der Reiter, die Reiter als Lesezeichen.
@@ -63,6 +63,7 @@ const Sheet = ({ reiter } = {}) => {
   const [leisteWahlOffen, setLeisteWahlOffen] = useState(false);
   // Im Buch: das Blatt am Namen, auf dem man Held und Abenteuer wechselt.
   const [buchWahlOffen, setBuchWahlOffen] = useState(false);
+  const zauberVon = useRef(null);   // aus welcher Tasche die Karte kommt
   // Schaden und Heilung ausserhalb des Kampfes. Dieselben Regeln und
   // dasselbe Fenster wie im Kampftracker — wer beides bedient, soll nicht
   // zwei Bedienungen lernen muessen.
@@ -86,11 +87,14 @@ const Sheet = ({ reiter } = {}) => {
   };
 
     if (!cur && buchAn && buchWahl) return (
-      <div className="buch-leer">
-        <div className="buch-leer-blatt">
-          <div className="buch-leer-titel">Welcher Held?</div>
-          {buchWahl(null)}
+      <div className="sheet buch-bogen buch-leer">
+        <div className="buch-buch">
+          <div className="buch-leer-blatt">
+            <div className="buch-leer-titel">Welcher Held?</div>
+            {buchWahl(null)}
+          </div>
         </div>
+        <nav className="buch-lesezeichen">{buchWerkzeuge && buchWerkzeuge()}</nav>
       </div>
     );
     if (!cur) return (
@@ -215,6 +219,106 @@ const Sheet = ({ reiter } = {}) => {
     // ueber die Klasse sheet-nur-lesen ausgeblendet. Der Server weist es
     // ohnehin ab; hier steht es, damit niemand etwas anklickt, das nichts
     // tun kann.
+    // Eine Fertigkeit, fertig gerechnet — für die Liste im Reiter und im
+    // Buch auf der linken Seite.
+    const fertigkeit = (sk) => {
+      const attr  = sk.attr;
+      const isP   = (cur.skillProfs||[]).includes(sk.key);
+      const isE   = (cur.expertiseProfs||[]).includes(sk.key);
+      const joat  = cur.jackOfAllTrades && !isP && !isE;
+      const bonus = isE ? effCur.profBonus*2 : isP ? effCur.profBonus : joat ? Math.floor(effCur.profBonus/2) : 0;
+      const tot   = fx('skill_'+sk.key, fx('skillAll', mod(effCur[attr]) + bonus));
+      const skTouched = fxOn('skill_'+sk.key)||fxOn('skillAll')||fxOn(attr)||fxOn('profBonus');
+      const skTip = [fxTitle(attr),fxTitle('profBonus'),fxTitle('skillAll'),fxTitle('skill_'+sk.key)].filter(Boolean).join('\n');
+      // Vorteil und Nachteil tragen keine Zahl, sie stehen als
+      // Marke neben dem Wurf. Beides zugleich hebt sich nach
+      // Regelwerk auf — das sagt die Marke dann auch.
+      const vt = fxOn('adv_skill_'+sk.key) || fxOn('adv_skillAll')
+              || (sk.key==='heimlichkeit' && fxOn('adv_stealth'));
+      const nt = fxOn('dis_skill_'+sk.key) || fxOn('dis_skillAll')
+              || (sk.key==='heimlichkeit' && fxOn('dis_stealth'));
+      return {attr, isP, isE, joat, tot, touched: skTouched, tip: skTip, vt, nt};
+    };
+    const zauberKarte = (s, heraus) => {
+      const sc = SC[s.school]||SC["Hervorrufung"];
+      const spellClasses = s.classes||[];
+      const spellDmgTags = s.damageTags||[];
+      const levelLabel = s.level===0 ? 'Zaubertrick' : `${s.level}. Grad · ${s.school}`;
+      return (
+        <div key={s.id} className={"spell-card"+(exSpell===s.id?" expanded":"")+(heraus?" heraus":"")}
+          style={{borderColor: sc.border, borderWidth:2}} aria-expanded={exSpell===s.id}
+          {...(heraus ? {} : clickable(()=>setExSpell(exSpell===s.id?null:s.id), s.name))}>
+          {/* Header: colored band with name */}
+          <div className="spell-card-header" style={{background:`linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`}}>
+            <div className="spell-card-name">{s.name}</div>
+            <div className="spell-card-school-label">{levelLabel}</div>
+          </div>
+          {/* Stats: 2×2 grid */}
+          <div className="spell-card-stats-grid">
+            <div className="spell-card-stat-cell">
+              <div className="spell-card-stat-label" style={{color:sc.text}}>Wirkzeit</div>
+              <div className="spell-card-stat-value">{s.castingTime||'—'}</div>
+            </div>
+            <div className="spell-card-stat-cell">
+              <div className="spell-card-stat-label" style={{color:sc.text}}>Reichweite</div>
+              <div className="spell-card-stat-value">{s.range||'—'}</div>
+            </div>
+            <div className="spell-card-stat-cell">
+              <div className="spell-card-stat-label" style={{color:sc.text}}>Komponenten</div>
+              <div className="spell-card-stat-value">{s.components||'—'}</div>
+            </div>
+            <div className="spell-card-stat-cell">
+              <div className="spell-card-stat-label" style={{color:sc.text}}>Dauer</div>
+              <div className="spell-card-stat-value">{s.duration||'—'}</div>
+            </div>
+          </div>
+          {/* Expandable description */}
+          <div className="spell-card-desc-wrap">
+            <div><div className="spell-card-desc" dangerouslySetInnerHTML={{__html:sanitizeHtml(s.description)}} /></div>
+          </div>
+          {/* Tags row */}
+          {(spellClasses.length>0||spellDmgTags.length>0) && (
+            <div className="spell-card-tags">
+              {/* Getoent statt gefuellt: die Karte ist jetzt dunkel,
+                  dort traegt die Farbe selbst als Schrift. */}
+              {spellClasses.map(c=>{const col=CC_COLORS[c]||'#c9a84c';
+                return <span key={c} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:col}}>{c}</span>;
+              })}
+              {spellDmgTags.map(d=>{const col=DMG_COLORS[d]||'#a0a0a0';
+                return <span key={d} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:col}}>⚔ {d}</span>;
+              })}
+            </div>
+          )}
+          {/* Footer: school + actions */}
+          <div className="spell-card-footer" style={{background:`${sc.bg}cc`}}>
+            <div className="spell-card-school-footer" style={{color:sc.text}}>{s.school}</div>
+            <div className="spell-actions" onClick={e=>e.stopPropagation()} style={{alignItems:'center',gap:4}}>
+              {/* Wirken: der Zauberplatz geht ab, das Log
+                  vermerkt es (2r-benutzen.jsx). */}
+              {darfBearbeiten && (
+                <button className="spell-wirken-btn" title={(+s.level ? 'Wirken — zieht einen Zauberplatz ab' : 'Wirken')}
+                  onClick={e=>{e.stopPropagation();zauberBenutzen(s.id);}}>✨ Wirken</button>
+              )}
+              <button title={s.prepared===false?"Vorbereiten":"Nicht vorbereitet markieren"}
+                onClick={e=>{e.stopPropagation();toggleSpellPrepared(s.id);}}
+                style={{background:'none',border:'none',cursor:'pointer',padding:'1px 3px',lineHeight:1,display:'flex',alignItems:'center',justifyContent:'center'}}>
+                <span style={{display:'inline-block',width:10,height:10,borderRadius:'50%',
+                  background:s.prepared===false?'#e0c040':'#3aaa5c',
+                  boxShadow:s.prepared===false?'0 0 4px #e0c040aa':'0 0 6px #3aaa5caa',
+                  transition:'all 0.2s'}} />
+              </button>
+              {/* Der Stift stand schwarz auf der farbigen
+                  Fusszeile und war praktisch unsichtbar —
+                  der eingetragene Stil schlug die Klasse.
+                  Jetzt gilt die Klasse. */}
+              <button className="spell-edit-btn" title="Zauber bearbeiten"
+                onClick={e=>{e.stopPropagation();setSf({...s});setSfEditId(s.id);setShowSF(true);}}>✎</button>
+              <button className="spell-delete" onClick={e=>{e.stopPropagation();delSpell(s.id);}}>✕</button>
+            </div>
+          </div>
+        </div>
+      );
+    };
     // Die Knöpfe am Kopf: im Buch auf dem Lederrand, sonst rechts am Namen.
     const kopfKnoepfe = (
             <div className="header-actions">
@@ -289,22 +393,40 @@ const Sheet = ({ reiter } = {}) => {
             </div>
           ))}
         </div>
-        <div className="buch-rubrik">Rettungswürfe <i>Übung {fnum(effCur.profBonus)}</i></div>
-        <ul className="buch-liste">
+        <div className="buch-rubrik">Rettungswürfe</div>
+        <div className="buch-retten">
           {["str","dex","con","int","wis","cha"].map(a => {
             const isP = (cur.savingThrowProfs||[]).includes(a);
             const val = fx('save_'+a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
+            const tip = [fxTitle(a),fxTitle('profBonus'),fxTitle('saveAll'),fxTitle('save_'+a)].filter(Boolean).join('\n');
             return (
-              <li key={a} className={isP ? "an" : undefined}>
-                <span className="buch-p">{isP ? "◆" : "◇"}</span>{ATTR_NAMEN[a]}
-                <span className="buch-f" /><b>{fnum(val)}</b>
+              <div key={a} className={"buch-rettung" + (isP ? " an" : "")}
+                title={'Rettungswurf ' + ATTR_NAMEN[a] + (isP ? ' — geübt' : '') + (tip ? '\n' + tip : '')}>
+                <span className="buch-p">{isP ? "◆" : "◇"}</span><span>{AL[a]}</span><b>{fnum(val)}</b>
+              </div>
+            );
+          })}
+        </div>
+        <div className="buch-rubrik">Fertigkeiten <i>◆ geübt · ◆◆ Expertise</i></div>
+        <ul className="buch-liste buch-fertigkeiten">
+          {[...SKILLS].sort((a,b)=>a.label.localeCompare(b.label,'de')).map(sk => {
+            const f = fertigkeit(sk);
+            return (
+              <li key={sk.key} className={(f.isP || f.isE ? "an" : "") + (f.touched ? " fx-touched" : "")} title={f.tip || undefined}>
+                <span className={"buch-p" + (f.isE ? " exp" : "")}>{f.isE ? "◆◆" : f.isP ? "◆" : "◇"}</span>{sk.label}
+                <small>{AL[f.attr]}</small>
+                <span className="buch-f" />
+                {f.vt && !f.nt && <span className="buch-vt gut" title="Vorteil">▲</span>}
+                {f.nt && !f.vt && <span className="buch-vt schlecht" title="Nachteil">▼</span>}
+                {f.vt && f.nt && <span className="buch-vt" title="Vorteil und Nachteil heben sich auf">⇅</span>}
+                <b>{fnum(f.tot)}</b>
               </li>
             );
           })}
         </ul>
       </div>
     );
-    const kopfTeil = (<>
+    const namensTeil = (<>
         {!darfBearbeiten && (
           <div className="nur-lesen-band">
             🔒 Fremder Bogen — nur zum Ansehen.
@@ -320,12 +442,6 @@ const Sheet = ({ reiter } = {}) => {
                   <div className="char-name">{cur.name}</div>
                   <span className="char-name-caret">▾</span>
                 </button>
-                {buchWahlOffen && buchWahl && (
-                  <>
-                    <div style={{position:'fixed',inset:0,zIndex:39}} onClick={()=>setBuchWahlOffen(false)} />
-                    <div className="buch-wahl-schwebe">{buchWahl(()=>setBuchWahlOffen(false))}</div>
-                  </>
-                )}
               </div>
             ) : switchList.length < 2 ? (
               <div className="char-name">{cur.name}</div>
@@ -388,6 +504,8 @@ const Sheet = ({ reiter } = {}) => {
             {!buchAn && kopfKnoepfe}
           </div>
         </div>
+    </>);
+    const kopfTeil = (<>
 
         {/* ── HP-Block ──
             In manchen Runden kennt nur die Spielleitung die Zahl. Dann steht
@@ -717,7 +835,25 @@ const Sheet = ({ reiter } = {}) => {
                 untereinander mit den Rettungswuerfen daneben, rechts die
                 Fertigkeiten in einer alphabetischen Liste. Auf schmalen
                 Schirmen stapelt sich beides. */}
-            <div className="stats-section">
+            {buchAn && !statsEdit && (
+              <>
+                <div className="buch-rubrik">Passive Sinne</div>
+                <div className="buch-sinne">
+                  {[["aufmerksamkeit","Wahrnehmung"],["einblick","Motiv erkennen"],["nachforschung","Nachforschungen"]].map(([k,l]) => {
+                    const sk = SKILLS.find(x=>x.key===k);
+                    const wert = 10 + fertigkeit(sk).tot;
+                    return <div key={k}><b>{k==="aufmerksamkeit" ? fx('passivePerception', wert) : wert}</b><span>{l}</span></div>;
+                  })}
+                </div>
+                <div className="buch-rubrik">Sprachen und Übungen</div>
+                <dl className="buch-uebungen">
+                  {[["Sprachen",languages],["Rüstungen",armorProfs],["Waffen",weaponProfs],["Werkzeuge",toolProfs]].map(([l,was]) => (
+                    <React.Fragment key={l}><dt>{l}</dt><dd>{(was||[]).length ? was.join(", ") : "—"}</dd></React.Fragment>
+                  ))}
+                </dl>
+              </>
+            )}
+            {(!buchAn || statsEdit) && <div className="stats-section">
               {/* Der Bearbeiten-Knopf steht unter den Werten, nicht ueber
                   ihnen: gelesen wird hier staendig, geaendert selten. */}
               <div className="section-head">
@@ -821,21 +957,7 @@ const Sheet = ({ reiter } = {}) => {
                         Attribut gruppiert. Das Attribut steht als Kuerzel in
                         der Zeile. */}
                     {[...SKILLS].sort((a,b)=>a.label.localeCompare(b.label,'de')).map(sk => {
-                      const attr  = sk.attr;
-                      const isP   = (cur.skillProfs||[]).includes(sk.key);
-                      const isE   = (cur.expertiseProfs||[]).includes(sk.key);
-                      const joat  = cur.jackOfAllTrades && !isP && !isE;
-                      const bonus = isE ? effCur.profBonus*2 : isP ? effCur.profBonus : joat ? Math.floor(effCur.profBonus/2) : 0;
-                      const tot   = fx('skill_'+sk.key, fx('skillAll', mod(effCur[attr]) + bonus));
-                      const skTouched = fxOn('skill_'+sk.key)||fxOn('skillAll')||fxOn(attr)||fxOn('profBonus');
-                      const skTip = [fxTitle(attr),fxTitle('profBonus'),fxTitle('skillAll'),fxTitle('skill_'+sk.key)].filter(Boolean).join('\n');
-                      // Vorteil und Nachteil tragen keine Zahl, sie stehen als
-                      // Marke neben dem Wurf. Beides zugleich hebt sich nach
-                      // Regelwerk auf — das sagt die Marke dann auch.
-                      const vt = fxOn('adv_skill_'+sk.key) || fxOn('adv_skillAll')
-                              || (sk.key==='heimlichkeit' && fxOn('adv_stealth'));
-                      const nt = fxOn('dis_skill_'+sk.key) || fxOn('dis_skillAll')
-                              || (sk.key==='heimlichkeit' && fxOn('dis_stealth'));
+                      const {attr, isP, isE, joat, tot, touched: skTouched, tip: skTip, vt, nt} = fertigkeit(sk);
                       const pip   = isE ? "⬤⬤" : isP ? "⬤" : joat ? "◑" : "○";
                       const col   = isE ? "var(--arcane-bright)" : isP ? "var(--gold)" : joat ? "var(--gold-dim)" : "var(--border-bright)";
                       return (
@@ -870,7 +992,7 @@ const Sheet = ({ reiter } = {}) => {
                 </div>
               </div>
 
-            </div>
+            </div>}
           </>
         )}
 
@@ -1194,7 +1316,18 @@ const Sheet = ({ reiter } = {}) => {
 
         {tab==="zauber" && (
           <>
-            <div className="slots-panel">
+            {/* Im Buch stehen die Plätze an ihrem Grad; oben nur, womit
+                gezaubert wird. Beim Bearbeiten kommt die Tafel zurück. */}
+            {buchAn && !slotsEdit && (
+              <div className="buch-zauberkopf">
+                {spSGL!==null && <span>Rettungswurf <b>SG {spSGL}</b></span>}
+                {spAtkL!==null && <span>Angriff <b>{fnum(spAtkL)}</b></span>}
+                {[1,2,3,4,5,6,7,8,9].some(l=>slots[l] && slots[l].max>0) && (
+                  <button className="slot-restore-btn" title="Alle Zauberplätze wiederherstellen (lange Rast)" onClick={resetAll}>↺ Alle Plätze</button>
+                )}
+              </div>
+            )}
+            {(!buchAn || slotsEdit) && <div className="slots-panel">
               <div className="slots-panel-header">
                 <div className="slots-title">◈ Zauberplätze</div>
 
@@ -1224,7 +1357,7 @@ const Sheet = ({ reiter } = {}) => {
               {[1,2,3,4,5,6,7,8,9].some(l=>slots[l] && slots[l].max>0) && (
                 <button className="slot-restore-btn" onClick={resetAll}>↺ Alle Slots wiederherstellen (lange Rast)</button>
               )}
-            </div>
+            </div>}
 
             {/* Zaubereipunkte */}
             {(() => {
@@ -1259,7 +1392,7 @@ const Sheet = ({ reiter } = {}) => {
             {/* Ressourcen-Tracker */}
 
 
-            <div className="section-title" style={{marginBottom:8}}>✨ Bekannte Zauber</div>
+            {!buchAn && <div className="section-title" style={{marginBottom:8}}>✨ Bekannte Zauber</div>}
             {(() => {
               // Build all class/dmg tags from current spells using tplData lookup
               // Ein Bogen ohne Zauberliste ist keiner mit einer leeren: er
@@ -1379,89 +1512,20 @@ const Sheet = ({ reiter } = {}) => {
                       };
                       const preparedSpells = sbl[l].filter(s => s.prepared!==false && tagFilterFn(s));
                       const unpreparedSpells = sbl[l].filter(s => s.prepared===false && tagFilterFn(s));
-                      const renderSpell = s => {
-                        const sc = SC[s.school]||SC["Hervorrufung"];
-                        const spellClasses = s.classes||[];
-                        const spellDmgTags = s.damageTags||[];
-                        const levelLabel = s.level===0 ? 'Zaubertrick' : `${s.level}. Grad · ${s.school}`;
-                        return (
-                          <div key={s.id} className={"spell-card"+(exSpell===s.id?" expanded":"")}
-                            style={{borderColor: sc.border, borderWidth:2}} aria-expanded={exSpell===s.id}
-                            {...clickable(()=>setExSpell(exSpell===s.id?null:s.id), s.name)}>
-                            {/* Header: colored band with name */}
-                            <div className="spell-card-header" style={{background:`linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`}}>
-                              <div className="spell-card-name">{s.name}</div>
-                              <div className="spell-card-school-label">{levelLabel}</div>
-                            </div>
-                            {/* Stats: 2×2 grid */}
-                            <div className="spell-card-stats-grid">
-                              <div className="spell-card-stat-cell">
-                                <div className="spell-card-stat-label" style={{color:sc.text}}>Wirkzeit</div>
-                                <div className="spell-card-stat-value">{s.castingTime||'—'}</div>
-                              </div>
-                              <div className="spell-card-stat-cell">
-                                <div className="spell-card-stat-label" style={{color:sc.text}}>Reichweite</div>
-                                <div className="spell-card-stat-value">{s.range||'—'}</div>
-                              </div>
-                              <div className="spell-card-stat-cell">
-                                <div className="spell-card-stat-label" style={{color:sc.text}}>Komponenten</div>
-                                <div className="spell-card-stat-value">{s.components||'—'}</div>
-                              </div>
-                              <div className="spell-card-stat-cell">
-                                <div className="spell-card-stat-label" style={{color:sc.text}}>Dauer</div>
-                                <div className="spell-card-stat-value">{s.duration||'—'}</div>
-                              </div>
-                            </div>
-                            {/* Expandable description */}
-                            <div className="spell-card-desc-wrap">
-                              <div><div className="spell-card-desc" dangerouslySetInnerHTML={{__html:sanitizeHtml(s.description)}} /></div>
-                            </div>
-                            {/* Tags row */}
-                            {(spellClasses.length>0||spellDmgTags.length>0) && (
-                              <div className="spell-card-tags">
-                                {/* Getoent statt gefuellt: die Karte ist jetzt dunkel,
-                                    dort traegt die Farbe selbst als Schrift. */}
-                                {spellClasses.map(c=>{const col=CC_COLORS[c]||'#c9a84c';
-                                  return <span key={c} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:col}}>{c}</span>;
-                                })}
-                                {spellDmgTags.map(d=>{const col=DMG_COLORS[d]||'#a0a0a0';
-                                  return <span key={d} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:col}}>⚔ {d}</span>;
-                                })}
-                              </div>
-                            )}
-                            {/* Footer: school + actions */}
-                            <div className="spell-card-footer" style={{background:`${sc.bg}cc`}}>
-                              <div className="spell-card-school-footer" style={{color:sc.text}}>{s.school}</div>
-                              <div className="spell-actions" onClick={e=>e.stopPropagation()} style={{alignItems:'center',gap:4}}>
-                                {/* Wirken: der Zauberplatz geht ab, das Log
-                                    vermerkt es (2r-benutzen.jsx). */}
-                                {darfBearbeiten && (
-                                  <button className="spell-wirken-btn" title={(+s.level ? 'Wirken — zieht einen Zauberplatz ab' : 'Wirken')}
-                                    onClick={e=>{e.stopPropagation();zauberBenutzen(s.id);}}>✨ Wirken</button>
-                                )}
-                                <button title={s.prepared===false?"Vorbereiten":"Nicht vorbereitet markieren"}
-                                  onClick={e=>{e.stopPropagation();toggleSpellPrepared(s.id);}}
-                                  style={{background:'none',border:'none',cursor:'pointer',padding:'1px 3px',lineHeight:1,display:'flex',alignItems:'center',justifyContent:'center'}}>
-                                  <span style={{display:'inline-block',width:10,height:10,borderRadius:'50%',
-                                    background:s.prepared===false?'#e0c040':'#3aaa5c',
-                                    boxShadow:s.prepared===false?'0 0 4px #e0c040aa':'0 0 6px #3aaa5caa',
-                                    transition:'all 0.2s'}} />
-                                </button>
-                                {/* Der Stift stand schwarz auf der farbigen
-                                    Fusszeile und war praktisch unsichtbar —
-                                    der eingetragene Stil schlug die Klasse.
-                                    Jetzt gilt die Klasse. */}
-                                <button className="spell-edit-btn" title="Zauber bearbeiten"
-                                  onClick={e=>{e.stopPropagation();setSf({...s});setSfEditId(s.id);setShowSF(true);}}>✎</button>
-                                <button className="spell-delete" onClick={e=>{e.stopPropagation();delSpell(s.id);}}>✕</button>
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      };
+                      const renderSpell = s => zauberKarte(s);
+                      // Im Buch stecken die Zauber in Taschen; gezogen liegt
+                      // die Karte auf der Seite (ZauberHeraus, unten).
+                      const zauberListe = (liste, ruht) => buchAn ? (
+                        <div className="taschen">
+                          {liste.map(s => <ZauberTasche key={s.id} s={s} heraus={exSpell===s.id}
+                            onZiehen={von => { zauberVon.current = von; setExSpell(s.id); }} />)}
+                        </div>
+                      ) : (
+                        <div className="spells-list" style={ruht ? {marginTop:8,opacity:0.6} : undefined}>{liste.map(renderSpell)}</div>
+                      );
                       return (
                         <>
-                          <div className="spells-list">{preparedSpells.map(renderSpell)}</div>
+                          {zauberListe(preparedSpells)}
                           {unpreparedSpells.length>0 && (
                             <div style={{marginTop:8}}>
                               <div
@@ -1473,9 +1537,7 @@ const Sheet = ({ reiter } = {}) => {
                                 {unpreparedSpells.length} nicht vorbereitet
                               </div>
                               {openUnprepared.has(l) && (
-                                <div className="spells-list" style={{marginTop:8,opacity:0.6}}>
-                                  {unpreparedSpells.map(renderSpell)}
-                                </div>
+                                zauberListe(unpreparedSpells, true)
                               )}
                             </div>
                           )}
@@ -1959,6 +2021,8 @@ const Sheet = ({ reiter } = {}) => {
     const stufe = (cur.level||1) + (cur.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0);
     const wechseln = (k) => { setTab(k); if (k !== "inventar") { setTransferMode(false); setTransferSel(new Set()); } };
 
+    const ort = Math.max(0, BUCH_REITER.findIndex(r => r[0] === tab));
+    const gezogen = buchAn && tab === "zauber" && exSpell ? (cur.spells||[]).find(s => s.id === exSpell) : null;
     if (buchAn) return (
       <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
                       + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")}>
@@ -1970,13 +2034,27 @@ const Sheet = ({ reiter } = {}) => {
             {kopfKnoepfe}
           </div>
           <div className="buch-seiten">
-            <div className="buch-seite buch-links">
+            <BuchSeite className="buch-links" kennung={cur.id} kopf={<>
+              {namensTeil}
+              {buchWahlOffen && buchWahl && (
+                <>
+                  <div style={{position:'fixed',inset:0,zIndex:39}} onClick={()=>setBuchWahlOffen(false)} />
+                  <div className="buch-wahl-schwebe">{buchWahl(()=>setBuchWahlOffen(false))}</div>
+                </>
+              )}</>}>
               {kopfTeil}
               {buchAttribute}
-            </div>
-            <div className="buch-seite buch-rechts">
+            </BuchSeite>
+            <BuchSeite className="buch-rechts" kennung={cur.id + ':' + tab} ort={ort}
+              davor={ort > 0 ? {wort: BUCH_REITER[ort-1][1], tun: ()=>wechseln(BUCH_REITER[ort-1][0])} : null}
+              danach={ort < BUCH_REITER.length-1 ? {wort: BUCH_REITER[ort+1][1], tun: ()=>wechseln(BUCH_REITER[ort+1][0])} : null}
+              auflage={gezogen ? (
+                <ZauberHeraus key={gezogen.id} von={zauberVon.current} onZu={()=>setExSpell(null)}>
+                  {zauberKarte(gezogen, true)}
+                </ZauberHeraus>
+              ) : null}>
               {inhalt}
-            </div>
+            </BuchSeite>
           </div>
         </div>
         <nav className="buch-lesezeichen" aria-label="Lesezeichen">
@@ -1984,6 +2062,7 @@ const Sheet = ({ reiter } = {}) => {
             <button key={k} type="button" className={"buch-lz " + farbe + (tab === k ? " an" : "")}
               aria-current={tab === k ? "page" : undefined} onClick={()=>wechseln(k)}>{l}</button>
           ))}
+          {buchWerkzeuge && buchWerkzeuge()}
         </nav>
       </div>
     );
@@ -1991,7 +2070,7 @@ const Sheet = ({ reiter } = {}) => {
     return (
       <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
                       + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")}>
-        {!reiter && (<>{kopfTeil}{reiterTeil}</>)}
+        {!reiter && (<>{namensTeil}{kopfTeil}{reiterTeil}</>)}
         {inhalt}
       </div>
     );

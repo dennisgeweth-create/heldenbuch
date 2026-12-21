@@ -181,5 +181,20 @@ ist('  … nicht auf der Karte: nur der Name', nameMitKuerzel('Wolf', kk, 'g9'),
 ist('  … ohne Karte: nur der Name', nameMitKuerzel('Wolf', null, 'g1'), 'Wolf');
 ist('  … ein Platzhalter zaehlt nicht', kartenKuerzelVon(kk, 'g2'), '');
 
+// ── Seiten im Buch ────────────────────────────────────────────────
+const reihe = (n, h, luecke) => Array.from({length: n}, (_, i) => ({o: i * (h + luecke), u: i * (h + luecke) + h}));
+ist('passt alles, ist es eine Seite', buchSeiten(reihe(3, 50, 10), 170, 400), [{von: 0, bis: 170}]);
+const karten = reihe(10, 90, 10);
+const blaetter = buchSeiten(karten, 990, 400);
+ist('zehn Karten auf drei Seiten', blaetter.length, 3);
+ist('  … gebrochen wird zwischen zwei Karten', blaetter.map(b => b.von), [0, 400, 800]);
+wahr('  … keine Karte wird zerschnitten', karten.every(k => blaetter.some(b => k.o >= b.von && k.u <= b.bis)));
+wahr('  … keine Seite ist zu hoch', blaetter.every(b => b.bis - b.von <= 400));
+const mitKopf = [{o: 0, u: 340}, {o: 350, u: 375, kopf: true}, {o: 385, u: 700}];
+ist('eine Ueberschrift bleibt nicht allein unten stehen', buchSeiten(mitKopf, 700, 400)[1].von, 350);
+const gross = buchSeiten([{o: 0, u: 1000}, ...reihe(50, 18, 2)], 1000, 400);
+wahr('ein Teil, der hoeher ist als die Seite, bricht an seinen Zeilen', gross.length === 3 && gross[1].von === 400);
+wahr('ohne messbare Hoehe eine Seite', buchSeiten(karten, 990, 0).length === 1);
+
 console.log('\n' + gut + ' Pruefungen gut, ' + schlecht + ' schlecht.');
 process.exit(schlecht ? 1 : 0);

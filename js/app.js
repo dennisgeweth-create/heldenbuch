@@ -1,6 +1,6 @@
 // ACHTUNG: erzeugt von build.js aus js/src/*.jsx — Aenderungen hier gehen
 // beim naechsten Bau verloren. Quelle bearbeiten, dann `node build.js`.
-// Zusammengesetzt aus: 0-basis.jsx, 1-editors.jsx, 2-logtab.jsx, 2b-gegner.jsx, 2c-kampf.jsx, 2c2-karte.jsx, 2d-chronik.jsx, 2e-abenteuer.jsx, 2f-automat.jsx, 2f2-blackjack.jsx, 2f3-roulette.jsx, 2f4-craps.jsx, 2f5-rennen.jsx, 2f6-poker.jsx, 2f7-walzen.jsx, 2f8-buch.jsx, 2f9-arena.jsx, 2fa-auge.jsx, 2fb-hut.jsx, 2g-kampfsicht.jsx, 2h-proben.jsx, 2i-beute.jsx, 2j-laden.jsx, 2k-heldtext.jsx, 2l-post.jsx, 2m-rast.jsx, 2n-bogentext.jsx, 2o-tagebuch.jsx, 2p-anhang.jsx, 2q-ankuendigung.jsx, 2r-benutzen.jsx, 3-sheet.jsx, 3a-ausruestung.jsx, 3b-aufstieg.jsx, 3c-assistent.jsx, 4-app.jsx
+// Zusammengesetzt aus: 0-basis.jsx, 1-editors.jsx, 2-logtab.jsx, 2b-gegner.jsx, 2c-kampf.jsx, 2c2-karte.jsx, 2d-chronik.jsx, 2e-abenteuer.jsx, 2f-automat.jsx, 2f2-blackjack.jsx, 2f3-roulette.jsx, 2f4-craps.jsx, 2f5-rennen.jsx, 2f6-poker.jsx, 2f7-walzen.jsx, 2f8-buch.jsx, 2f9-arena.jsx, 2fa-auge.jsx, 2fb-hut.jsx, 2g-kampfsicht.jsx, 2h-proben.jsx, 2i-beute.jsx, 2j-laden.jsx, 2k-heldtext.jsx, 2l-post.jsx, 2m-rast.jsx, 2n-bogentext.jsx, 2o-tagebuch.jsx, 2p-anhang.jsx, 2q-ankuendigung.jsx, 2r-benutzen.jsx, 2s-buch.jsx, 3-sheet.jsx, 3a-ausruestung.jsx, 3b-aufstieg.jsx, 3c-assistent.jsx, 4-app.jsx
 function _extends() { _extends = Object.assign ? Object.assign.bind() : function (target) { for (var i = 1; i < arguments.length; i++) { var source = arguments[i]; for (var key in source) { if (Object.prototype.hasOwnProperty.call(source, key)) { target[key] = source[key]; } } } return target; }; return _extends.apply(this, arguments); }
 // ==== js/src/0-basis.jsx ====
 const {
@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.17.0';
+const HB_VERSION = 'v6.18.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -22383,9 +22383,284 @@ const BenutztHinweis = ({
   }, "\u2713"), React.createElement("span", null, hinweis.text));
 };
 
+// ==== js/src/2s-buch.jsx ====
+const BUCH_KOEPFE = '.section-title, .section-head, .block-title, .block-head, .spell-level-header, .buch-rubrik, ' + '.slots-title, .fx-panel-title, h2, h3, h4';
+const BUCH_GANZ = 'svg, canvas, img, video, button, input, select, textarea, .tasche';
+const buchTeile = satz => {
+  const oben = satz.getBoundingClientRect().top;
+  const teile = [];
+  const sammeln = el => {
+    for (const k of el.children) {
+      const st = window.getComputedStyle(k);
+      if (st.display === 'none' || st.position === 'fixed') continue;
+      const r = k.getBoundingClientRect();
+      if (r.height > 0) teile.push({
+        o: r.top - oben,
+        u: r.bottom - oben,
+        kopf: k.matches(BUCH_KOEPFE)
+      });
+      if (k.matches(BUCH_GANZ)) continue;
+      if (st.overflowY !== 'visible' && r.height < 400) continue;
+      if (r.height > 60) for (const n of k.childNodes) {
+        if (n.nodeType !== 3 || n.textContent.trim().length < 40) continue;
+        const b = document.createRange();
+        b.selectNodeContents(n);
+        for (const z of b.getClientRects()) teile.push({
+          o: z.top - oben,
+          u: z.bottom - oben
+        });
+      }
+      sammeln(k);
+    }
+  };
+  sammeln(satz);
+  return teile;
+};
+const BuchSeite = ({
+  className,
+  kennung,
+  ort,
+  davor,
+  danach,
+  kopf,
+  auflage,
+  children
+}) => {
+  const platz = React.useRef(null);
+  const fenster = React.useRef(null);
+  const satz = React.useRef(null);
+  const uhr = React.useRef(null);
+  const [seiten, setSeiten] = React.useState([{
+    von: 0,
+    bis: 0
+  }]);
+  const [blatt, setBlatt] = React.useState(0);
+  const [wende, setWende] = React.useState(null);
+  const messen = () => {
+    uhr.current = null;
+    if (!platz.current || !satz.current) return;
+    const neu = buchSeiten(buchTeile(satz.current), satz.current.getBoundingClientRect().height, platz.current.clientHeight);
+    setSeiten(alt => JSON.stringify(alt) === JSON.stringify(neu) ? alt : neu);
+  };
+  const messenBald = () => {
+    if (!uhr.current) uhr.current = setTimeout(messen, 40);
+  };
+  React.useEffect(() => {
+    const ro = window.ResizeObserver ? new ResizeObserver(messenBald) : null;
+    if (ro) {
+      ro.observe(platz.current);
+      ro.observe(satz.current);
+    }
+    return () => {
+      if (ro) ro.disconnect();
+      clearTimeout(uhr.current);
+      uhr.current = null;
+    };
+  }, []);
+  React.useEffect(messenBald);
+  const vorher = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const alt = vorher.current;
+    vorher.current = {
+      kennung,
+      ort
+    };
+    setBlatt(0);
+    messen();
+    if (alt && ort !== undefined) setWende(w => ({
+      n: ((w || {}).n || 0) + 1,
+      d: (ort || 0) < (alt.ort || 0) ? -1 : 1
+    }));
+  }, [kennung]);
+  const n = seiten.length;
+  const b = Math.min(blatt, n - 1);
+  const s = seiten[b];
+  React.useLayoutEffect(() => {
+    if (fenster.current) {
+      fenster.current.scrollTop = s.von;
+      fenster.current.scrollLeft = 0;
+    }
+  }, [b, s.von, s.bis, kennung]);
+  const zeigen = ziel => {
+    if (ziel === b || ziel < 0 || ziel >= n) return;
+    setBlatt(ziel);
+    setWende(w => ({
+      n: ((w || {}).n || 0) + 1,
+      d: ziel < b ? -1 : 1
+    }));
+  };
+  const verrutscht = () => {
+    const f = fenster.current;
+    if (!f || Math.abs(f.scrollTop - s.von) < 2) return;
+    const a = document.activeElement;
+    const y = a && a !== f && f.contains(a) ? a.getBoundingClientRect().top - satz.current.getBoundingClientRect().top : f.scrollTop + 1;
+    const ziel = seiten.findIndex(x => y < x.bis);
+    f.scrollTop = s.von;
+    f.scrollLeft = 0;
+    if (ziel >= 0) zeigen(ziel);
+  };
+  const radZeit = React.useRef(0);
+  const rad = e => {
+    if (n < 2 || Math.abs(e.deltaY) < 8) return;
+    if (e.target.closest && e.target.closest('.form-overlay')) return;
+    for (let el = e.target; el && el !== fenster.current; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(window.getComputedStyle(el).overflowY)) return;
+    }
+    const jetzt = Date.now();
+    if (jetzt - radZeit.current < 380) return;
+    radZeit.current = jetzt;
+    zeigen(b + (e.deltaY > 0 ? 1 : -1));
+  };
+  const zurueck = b > 0 ? {
+    wort: 'zurück',
+    tun: () => zeigen(b - 1)
+  } : davor;
+  const weiter = b < n - 1 ? {
+    wort: 'umblättern',
+    tun: () => zeigen(b + 1)
+  } : danach;
+  return React.createElement("div", {
+    className: 'buch-seite ' + (className || '')
+  }, kopf, React.createElement("div", {
+    className: "buch-platz",
+    ref: platz,
+    onWheel: rad
+  }, React.createElement("div", {
+    className: "buch-ausschnitt",
+    ref: fenster,
+    onScroll: verrutscht,
+    style: {
+      height: n > 1 ? s.bis - s.von : '100%'
+    }
+  }, React.createElement("div", {
+    className: "buch-satz",
+    ref: satz
+  }, children))), React.createElement("div", {
+    className: "buch-fuss"
+  }, zurueck ? React.createElement("button", {
+    type: "button",
+    className: "buch-blaettern",
+    onClick: zurueck.tun
+  }, "\xAB ", zurueck.wort) : React.createElement("span", null), React.createElement("span", {
+    className: "buch-seitenzahl"
+  }, n > 1 ? '— ' + (b + 1) + ' von ' + n + ' —' : '◆'), weiter ? React.createElement("button", {
+    type: "button",
+    className: "buch-blaettern weiter",
+    onClick: weiter.tun
+  }, weiter.wort, " \xBB") : React.createElement("span", null)), auflage, wende && React.createElement("div", {
+    key: wende.n,
+    className: 'buch-wende ' + (wende.d < 0 ? 'zurueck' : 'vor'),
+    "aria-hidden": "true",
+    onAnimationEnd: () => setWende(null)
+  }));
+};
+const ZauberTasche = ({
+  s,
+  heraus,
+  onZiehen
+}) => {
+  const schule = SC[s.school] || SC.Hervorrufung;
+  const konz = /konzentration/i.test(s.duration || '');
+  const karte = React.useRef(null);
+  return React.createElement("button", {
+    type: "button",
+    className: 'tasche' + (heraus ? ' leer' : '') + (s.prepared === false ? ' ruht' : ''),
+    "aria-expanded": heraus,
+    title: s.name + ' aus der Tasche ziehen',
+    style: {
+      '--schule': schule.border,
+      '--schule-tief': schule.bg
+    },
+    onClick: () => {
+      const r = karte.current.getBoundingClientRect();
+      onZiehen({
+        x: r.left + r.width / 2,
+        y: r.top + r.height / 2,
+        b: r.width
+      });
+    }
+  }, React.createElement("span", {
+    className: "tasche-karte",
+    ref: karte
+  }, React.createElement("b", null, s.name), React.createElement("i", null, s.school || '')), React.createElement("span", {
+    className: "tasche-vorn"
+  }, React.createElement("span", null, s.castingTime || '—'), konz && React.createElement("em", {
+    title: "Konzentration"
+  }, "Konz.")));
+};
+const ZauberHeraus = ({
+  von,
+  onZu,
+  children
+}) => {
+  const karte = React.useRef(null);
+  const weg = React.useRef(false);
+  const fliegen = heraus => {
+    const el = karte.current;
+    if (!el || !el.animate || !von || window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return false;
+    const dx = von.x - (r.left + r.width / 2),
+      dy = von.y - (r.top + r.height / 2),
+      k = von.b / r.width;
+    const tasche = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ')';
+    const drueber = 'translate(' + dx + 'px,' + (dy - 70) + 'px) scale(' + k + ')';
+    const weglauf = [{
+      transform: tasche,
+      opacity: 0.2
+    }, {
+      transform: drueber,
+      opacity: 1,
+      offset: 0.4
+    }, {
+      transform: 'none',
+      opacity: 1
+    }];
+    el.animate(heraus ? weglauf : [{
+      transform: 'none',
+      opacity: 1
+    }, {
+      transform: tasche,
+      opacity: 0.1
+    }], {
+      duration: heraus ? 480 : 220,
+      easing: 'cubic-bezier(0.25,0.8,0.3,1)',
+      fill: heraus ? 'none' : 'forwards'
+    });
+    return true;
+  };
+  React.useLayoutEffect(() => {
+    fliegen(true);
+  }, []);
+  const zurueck = () => {
+    if (weg.current) return;
+    weg.current = true;
+    if (fliegen(false)) setTimeout(onZu, 200);else onZu();
+  };
+  React.useEffect(() => {
+    const taste = e => {
+      if (e.key === 'Escape' && !document.querySelector('.form-overlay:not(.zu)')) zurueck();
+    };
+    document.addEventListener('keydown', taste);
+    return () => document.removeEventListener('keydown', taste);
+  });
+  return React.createElement("div", {
+    className: "zauber-heraus",
+    onClick: zurueck
+  }, React.createElement("div", {
+    className: "zauber-heraus-karte",
+    ref: karte,
+    onClick: e => e.stopPropagation()
+  }, children, React.createElement("button", {
+    type: "button",
+    className: "zauber-zurueck",
+    onClick: zurueck
+  }, "\u21A9 Zur\xFCck in die Tasche")));
+};
+
 // ==== js/src/3-sheet.jsx ====
 const SheetCtx = React.createContext(null);
-const BUCH_REITER = [["stats", "Attribute", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"], ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"], ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"], ["log", "Chronik", "lz-rot"]];
+const BUCH_REITER = [["stats", "Überblick", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"], ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"], ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"], ["log", "Logbuch", "lz-rot"]];
 const Sheet = ({
   reiter
 } = {}) => {
@@ -22533,12 +22808,14 @@ const Sheet = ({
     ressourceNutzen,
     buchAn: buchKontext,
     buchWahl,
+    buchWerkzeuge,
     advName
   } = React.useContext(SheetCtx);
   const tab = reiter || bogenReiter;
   const buchAn = !!buchKontext && !reiter;
   const [leisteWahlOffen, setLeisteWahlOffen] = useState(false);
   const [buchWahlOffen, setBuchWahlOffen] = useState(false);
+  const zauberVon = useRef(null);
   const [tpDlg, setTpDlg] = useState(null);
   const [nachgetragen, setNachgetragen] = useState(null);
   const fensterLeiste = React.useContext(FensterLeisteCtx);
@@ -22553,12 +22830,16 @@ const Sheet = ({
     if (invSucheRef.current) invSucheRef.current.focus();
   };
   if (!cur && buchAn && buchWahl) return React.createElement("div", {
-    className: "buch-leer"
+    className: "sheet buch-bogen buch-leer"
+  }, React.createElement("div", {
+    className: "buch-buch"
   }, React.createElement("div", {
     className: "buch-leer-blatt"
   }, React.createElement("div", {
     className: "buch-leer-titel"
-  }, "Welcher Held?"), buchWahl(null)));
+  }, "Welcher Held?"), buchWahl(null))), React.createElement("nav", {
+    className: "buch-lesezeichen"
+  }, buchWerkzeuge && buchWerkzeuge()));
   if (!cur) return React.createElement("div", {
     className: "empty-state"
   }, React.createElement("div", {
@@ -22745,6 +23026,197 @@ const Sheet = ({
       stickyFields: drin ? stickyWahl.filter(x => x !== k) : [...stickyWahl, k]
     });
   };
+  const fertigkeit = sk => {
+    const attr = sk.attr;
+    const isP = (cur.skillProfs || []).includes(sk.key);
+    const isE = (cur.expertiseProfs || []).includes(sk.key);
+    const joat = cur.jackOfAllTrades && !isP && !isE;
+    const bonus = isE ? effCur.profBonus * 2 : isP ? effCur.profBonus : joat ? Math.floor(effCur.profBonus / 2) : 0;
+    const tot = fx('skill_' + sk.key, fx('skillAll', mod(effCur[attr]) + bonus));
+    const skTouched = fxOn('skill_' + sk.key) || fxOn('skillAll') || fxOn(attr) || fxOn('profBonus');
+    const skTip = [fxTitle(attr), fxTitle('profBonus'), fxTitle('skillAll'), fxTitle('skill_' + sk.key)].filter(Boolean).join('\n');
+    const vt = fxOn('adv_skill_' + sk.key) || fxOn('adv_skillAll') || sk.key === 'heimlichkeit' && fxOn('adv_stealth');
+    const nt = fxOn('dis_skill_' + sk.key) || fxOn('dis_skillAll') || sk.key === 'heimlichkeit' && fxOn('dis_stealth');
+    return {
+      attr,
+      isP,
+      isE,
+      joat,
+      tot,
+      touched: skTouched,
+      tip: skTip,
+      vt,
+      nt
+    };
+  };
+  const zauberKarte = (s, heraus) => {
+    const sc = SC[s.school] || SC["Hervorrufung"];
+    const spellClasses = s.classes || [];
+    const spellDmgTags = s.damageTags || [];
+    const levelLabel = s.level === 0 ? 'Zaubertrick' : `${s.level}. Grad · ${s.school}`;
+    return React.createElement("div", _extends({
+      key: s.id,
+      className: "spell-card" + (exSpell === s.id ? " expanded" : "") + (heraus ? " heraus" : ""),
+      style: {
+        borderColor: sc.border,
+        borderWidth: 2
+      },
+      "aria-expanded": exSpell === s.id
+    }, heraus ? {} : clickable(() => setExSpell(exSpell === s.id ? null : s.id), s.name)), React.createElement("div", {
+      className: "spell-card-header",
+      style: {
+        background: `linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`
+      }
+    }, React.createElement("div", {
+      className: "spell-card-name"
+    }, s.name), React.createElement("div", {
+      className: "spell-card-school-label"
+    }, levelLabel)), React.createElement("div", {
+      className: "spell-card-stats-grid"
+    }, React.createElement("div", {
+      className: "spell-card-stat-cell"
+    }, React.createElement("div", {
+      className: "spell-card-stat-label",
+      style: {
+        color: sc.text
+      }
+    }, "Wirkzeit"), React.createElement("div", {
+      className: "spell-card-stat-value"
+    }, s.castingTime || '—')), React.createElement("div", {
+      className: "spell-card-stat-cell"
+    }, React.createElement("div", {
+      className: "spell-card-stat-label",
+      style: {
+        color: sc.text
+      }
+    }, "Reichweite"), React.createElement("div", {
+      className: "spell-card-stat-value"
+    }, s.range || '—')), React.createElement("div", {
+      className: "spell-card-stat-cell"
+    }, React.createElement("div", {
+      className: "spell-card-stat-label",
+      style: {
+        color: sc.text
+      }
+    }, "Komponenten"), React.createElement("div", {
+      className: "spell-card-stat-value"
+    }, s.components || '—')), React.createElement("div", {
+      className: "spell-card-stat-cell"
+    }, React.createElement("div", {
+      className: "spell-card-stat-label",
+      style: {
+        color: sc.text
+      }
+    }, "Dauer"), React.createElement("div", {
+      className: "spell-card-stat-value"
+    }, s.duration || '—'))), React.createElement("div", {
+      className: "spell-card-desc-wrap"
+    }, React.createElement("div", null, React.createElement("div", {
+      className: "spell-card-desc",
+      dangerouslySetInnerHTML: {
+        __html: sanitizeHtml(s.description)
+      }
+    }))), (spellClasses.length > 0 || spellDmgTags.length > 0) && React.createElement("div", {
+      className: "spell-card-tags"
+    }, spellClasses.map(c => {
+      const col = CC_COLORS[c] || '#c9a84c';
+      return React.createElement("span", {
+        key: c,
+        style: {
+          padding: '1px 6px',
+          borderRadius: 8,
+          fontFamily: "'Roboto Condensed',sans-serif",
+          fontSize: 8,
+          letterSpacing: '0.05em',
+          background: col + '22',
+          border: '1px solid ' + col + '80',
+          color: col
+        }
+      }, c);
+    }), spellDmgTags.map(d => {
+      const col = DMG_COLORS[d] || '#a0a0a0';
+      return React.createElement("span", {
+        key: d,
+        style: {
+          padding: '1px 6px',
+          borderRadius: 8,
+          fontFamily: "'Roboto Condensed',sans-serif",
+          fontSize: 8,
+          letterSpacing: '0.05em',
+          background: col + '22',
+          border: '1px solid ' + col + '80',
+          color: col
+        }
+      }, "\u2694 ", d);
+    })), React.createElement("div", {
+      className: "spell-card-footer",
+      style: {
+        background: `${sc.bg}cc`
+      }
+    }, React.createElement("div", {
+      className: "spell-card-school-footer",
+      style: {
+        color: sc.text
+      }
+    }, s.school), React.createElement("div", {
+      className: "spell-actions",
+      onClick: e => e.stopPropagation(),
+      style: {
+        alignItems: 'center',
+        gap: 4
+      }
+    }, darfBearbeiten && React.createElement("button", {
+      className: "spell-wirken-btn",
+      title: +s.level ? 'Wirken — zieht einen Zauberplatz ab' : 'Wirken',
+      onClick: e => {
+        e.stopPropagation();
+        zauberBenutzen(s.id);
+      }
+    }, "\u2728 Wirken"), React.createElement("button", {
+      title: s.prepared === false ? "Vorbereiten" : "Nicht vorbereitet markieren",
+      onClick: e => {
+        e.stopPropagation();
+        toggleSpellPrepared(s.id);
+      },
+      style: {
+        background: 'none',
+        border: 'none',
+        cursor: 'pointer',
+        padding: '1px 3px',
+        lineHeight: 1,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center'
+      }
+    }, React.createElement("span", {
+      style: {
+        display: 'inline-block',
+        width: 10,
+        height: 10,
+        borderRadius: '50%',
+        background: s.prepared === false ? '#e0c040' : '#3aaa5c',
+        boxShadow: s.prepared === false ? '0 0 4px #e0c040aa' : '0 0 6px #3aaa5caa',
+        transition: 'all 0.2s'
+      }
+    })), React.createElement("button", {
+      className: "spell-edit-btn",
+      title: "Zauber bearbeiten",
+      onClick: e => {
+        e.stopPropagation();
+        setSf({
+          ...s
+        });
+        setSfEditId(s.id);
+        setShowSF(true);
+      }
+    }, "\u270E"), React.createElement("button", {
+      className: "spell-delete",
+      onClick: e => {
+        e.stopPropagation();
+        delSpell(s.id);
+      }
+    }, "\u2715"))));
+  };
   const kopfKnoepfe = React.createElement("div", {
     className: "header-actions"
   }, isDmMode && React.createElement("button", {
@@ -22837,21 +23309,45 @@ const Sheet = ({
     className: "buch-attr-name"
   }, ATTR_NAMEN[a])))), React.createElement("div", {
     className: "buch-rubrik"
-  }, "Rettungsw\xFCrfe ", React.createElement("i", null, "\xDCbung ", fnum(effCur.profBonus))), React.createElement("ul", {
-    className: "buch-liste"
+  }, "Rettungsw\xFCrfe"), React.createElement("div", {
+    className: "buch-retten"
   }, ["str", "dex", "con", "int", "wis", "cha"].map(a => {
     const isP = (cur.savingThrowProfs || []).includes(a);
     const val = fx('save_' + a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
-    return React.createElement("li", {
+    const tip = [fxTitle(a), fxTitle('profBonus'), fxTitle('saveAll'), fxTitle('save_' + a)].filter(Boolean).join('\n');
+    return React.createElement("div", {
       key: a,
-      className: isP ? "an" : undefined
+      className: "buch-rettung" + (isP ? " an" : ""),
+      title: 'Rettungswurf ' + ATTR_NAMEN[a] + (isP ? ' — geübt' : '') + (tip ? '\n' + tip : '')
     }, React.createElement("span", {
       className: "buch-p"
-    }, isP ? "◆" : "◇"), ATTR_NAMEN[a], React.createElement("span", {
+    }, isP ? "◆" : "◇"), React.createElement("span", null, AL[a]), React.createElement("b", null, fnum(val)));
+  })), React.createElement("div", {
+    className: "buch-rubrik"
+  }, "Fertigkeiten ", React.createElement("i", null, "\u25C6 ge\xFCbt \xB7 \u25C6\u25C6 Expertise")), React.createElement("ul", {
+    className: "buch-liste buch-fertigkeiten"
+  }, [...SKILLS].sort((a, b) => a.label.localeCompare(b.label, 'de')).map(sk => {
+    const f = fertigkeit(sk);
+    return React.createElement("li", {
+      key: sk.key,
+      className: (f.isP || f.isE ? "an" : "") + (f.touched ? " fx-touched" : ""),
+      title: f.tip || undefined
+    }, React.createElement("span", {
+      className: "buch-p" + (f.isE ? " exp" : "")
+    }, f.isE ? "◆◆" : f.isP ? "◆" : "◇"), sk.label, React.createElement("small", null, AL[f.attr]), React.createElement("span", {
       className: "buch-f"
-    }), React.createElement("b", null, fnum(val)));
+    }), f.vt && !f.nt && React.createElement("span", {
+      className: "buch-vt gut",
+      title: "Vorteil"
+    }, "\u25B2"), f.nt && !f.vt && React.createElement("span", {
+      className: "buch-vt schlecht",
+      title: "Nachteil"
+    }, "\u25BC"), f.vt && f.nt && React.createElement("span", {
+      className: "buch-vt",
+      title: "Vorteil und Nachteil heben sich auf"
+    }, "\u21C5"), React.createElement("b", null, fnum(f.tot)));
   })));
-  const kopfTeil = React.createElement(React.Fragment, null, !darfBearbeiten && React.createElement("div", {
+  const namensTeil = React.createElement(React.Fragment, null, !darfBearbeiten && React.createElement("div", {
     className: "nur-lesen-band"
   }, "\uD83D\uDD12 Fremder Bogen \u2014 nur zum Ansehen.", React.createElement("i", null, "\xC4ndern darf ihn sein Konto und die Spielleitung des Abenteuers.")), React.createElement("div", {
     className: "sheet-header"
@@ -22871,16 +23367,7 @@ const Sheet = ({
     className: "char-name"
   }, cur.name), React.createElement("span", {
     className: "char-name-caret"
-  }, "\u25BE")), buchWahlOffen && buchWahl && React.createElement(React.Fragment, null, React.createElement("div", {
-    style: {
-      position: 'fixed',
-      inset: 0,
-      zIndex: 39
-    },
-    onClick: () => setBuchWahlOffen(false)
-  }), React.createElement("div", {
-    className: "buch-wahl-schwebe"
-  }, buchWahl(() => setBuchWahlOffen(false))))) : switchList.length < 2 ? React.createElement("div", {
+  }, "\u25BE"))) : switchList.length < 2 ? React.createElement("div", {
     className: "char-name"
   }, cur.name) : React.createElement("div", {
     className: "char-switch" + (charMenuOpen ? " open" : "")
@@ -22956,7 +23443,8 @@ const Sheet = ({
     }, mc.charClass, " ", mc.level, mc.subclass ? React.createElement("i", {
       className: "class-badge-unter"
     }, mc.subclass) : null);
-  })), !buchAn && kopfKnoepfe)), React.createElement("div", {
+  })), !buchAn && kopfKnoepfe)));
+  const kopfTeil = React.createElement(React.Fragment, null, React.createElement("div", {
     className: "hp-bar-container"
   }, React.createElement("div", {
     className: "hp-bar-label"
@@ -23461,7 +23949,23 @@ const Sheet = ({
         lineHeight: 1.5
       }
     }, "Betroffene Werte sind mit \u2726 markiert. Zum Abschalten die Waffe ablegen, die R\xFCstung ausziehen oder den Gegenstand im Inventar ausschalten."));
-  })(), React.createElement("div", {
+  })(), buchAn && !statsEdit && React.createElement(React.Fragment, null, React.createElement("div", {
+    className: "buch-rubrik"
+  }, "Passive Sinne"), React.createElement("div", {
+    className: "buch-sinne"
+  }, [["aufmerksamkeit", "Wahrnehmung"], ["einblick", "Motiv erkennen"], ["nachforschung", "Nachforschungen"]].map(([k, l]) => {
+    const sk = SKILLS.find(x => x.key === k);
+    const wert = 10 + fertigkeit(sk).tot;
+    return React.createElement("div", {
+      key: k
+    }, React.createElement("b", null, k === "aufmerksamkeit" ? fx('passivePerception', wert) : wert), React.createElement("span", null, l));
+  })), React.createElement("div", {
+    className: "buch-rubrik"
+  }, "Sprachen und \xDCbungen"), React.createElement("dl", {
+    className: "buch-uebungen"
+  }, [["Sprachen", languages], ["Rüstungen", armorProfs], ["Waffen", weaponProfs], ["Werkzeuge", toolProfs]].map(([l, was]) => React.createElement(React.Fragment, {
+    key: l
+  }, React.createElement("dt", null, l), React.createElement("dd", null, (was || []).length ? was.join(", ") : "—"))))), (!buchAn || statsEdit) && React.createElement("div", {
     className: "stats-section"
   }, React.createElement("div", {
     className: "section-head"
@@ -23569,16 +24073,17 @@ const Sheet = ({
       color: cur.jackOfAllTrades ? "var(--gold-bright)" : "var(--text-muted)"
     }
   }, cur.jackOfAllTrades ? "✦ Allrounder aktiv" : "◇ Allrounder")), [...SKILLS].sort((a, b) => a.label.localeCompare(b.label, 'de')).map(sk => {
-    const attr = sk.attr;
-    const isP = (cur.skillProfs || []).includes(sk.key);
-    const isE = (cur.expertiseProfs || []).includes(sk.key);
-    const joat = cur.jackOfAllTrades && !isP && !isE;
-    const bonus = isE ? effCur.profBonus * 2 : isP ? effCur.profBonus : joat ? Math.floor(effCur.profBonus / 2) : 0;
-    const tot = fx('skill_' + sk.key, fx('skillAll', mod(effCur[attr]) + bonus));
-    const skTouched = fxOn('skill_' + sk.key) || fxOn('skillAll') || fxOn(attr) || fxOn('profBonus');
-    const skTip = [fxTitle(attr), fxTitle('profBonus'), fxTitle('skillAll'), fxTitle('skill_' + sk.key)].filter(Boolean).join('\n');
-    const vt = fxOn('adv_skill_' + sk.key) || fxOn('adv_skillAll') || sk.key === 'heimlichkeit' && fxOn('adv_stealth');
-    const nt = fxOn('dis_skill_' + sk.key) || fxOn('dis_skillAll') || sk.key === 'heimlichkeit' && fxOn('dis_stealth');
+    const {
+      attr,
+      isP,
+      isE,
+      joat,
+      tot,
+      touched: skTouched,
+      tip: skTip,
+      vt,
+      nt
+    } = fertigkeit(sk);
     const pip = isE ? "⬤⬤" : isP ? "⬤" : joat ? "◑" : "○";
     const col = isE ? "var(--arcane-bright)" : isP ? "var(--gold)" : joat ? "var(--gold-dim)" : "var(--border-bright)";
     return React.createElement("div", {
@@ -24146,7 +24651,13 @@ const Sheet = ({
       alignSelf: 'center',
       whiteSpace: 'nowrap'
     }
-  }, "\u21B5 Enter"))))))), tab === "zauber" && React.createElement(React.Fragment, null, React.createElement("div", {
+  }, "\u21B5 Enter"))))))), tab === "zauber" && React.createElement(React.Fragment, null, buchAn && !slotsEdit && React.createElement("div", {
+    className: "buch-zauberkopf"
+  }, spSGL !== null && React.createElement("span", null, "Rettungswurf ", React.createElement("b", null, "SG ", spSGL)), spAtkL !== null && React.createElement("span", null, "Angriff ", React.createElement("b", null, fnum(spAtkL))), [1, 2, 3, 4, 5, 6, 7, 8, 9].some(l => slots[l] && slots[l].max > 0) && React.createElement("button", {
+    className: "slot-restore-btn",
+    title: "Alle Zauberpl\xE4tze wiederherstellen (lange Rast)",
+    onClick: resetAll
+  }, "\u21BA Alle Pl\xE4tze")), (!buchAn || slotsEdit) && React.createElement("div", {
     className: "slots-panel"
   }, React.createElement("div", {
     className: "slots-panel-header"
@@ -24268,7 +24779,7 @@ const Sheet = ({
         used: 0
       })
     }, "\u2726 Zaubereipunkte aktivieren");
-  })(), React.createElement("div", {
+  })(), !buchAn && React.createElement("div", {
     className: "section-title",
     style: {
       marginBottom: 8
@@ -24541,177 +25052,25 @@ const Sheet = ({
       };
       const preparedSpells = sbl[l].filter(s => s.prepared !== false && tagFilterFn(s));
       const unpreparedSpells = sbl[l].filter(s => s.prepared === false && tagFilterFn(s));
-      const renderSpell = s => {
-        const sc = SC[s.school] || SC["Hervorrufung"];
-        const spellClasses = s.classes || [];
-        const spellDmgTags = s.damageTags || [];
-        const levelLabel = s.level === 0 ? 'Zaubertrick' : `${s.level}. Grad · ${s.school}`;
-        return React.createElement("div", _extends({
-          key: s.id,
-          className: "spell-card" + (exSpell === s.id ? " expanded" : ""),
-          style: {
-            borderColor: sc.border,
-            borderWidth: 2
-          },
-          "aria-expanded": exSpell === s.id
-        }, clickable(() => setExSpell(exSpell === s.id ? null : s.id), s.name)), React.createElement("div", {
-          className: "spell-card-header",
-          style: {
-            background: `linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`
-          }
-        }, React.createElement("div", {
-          className: "spell-card-name"
-        }, s.name), React.createElement("div", {
-          className: "spell-card-school-label"
-        }, levelLabel)), React.createElement("div", {
-          className: "spell-card-stats-grid"
-        }, React.createElement("div", {
-          className: "spell-card-stat-cell"
-        }, React.createElement("div", {
-          className: "spell-card-stat-label",
-          style: {
-            color: sc.text
-          }
-        }, "Wirkzeit"), React.createElement("div", {
-          className: "spell-card-stat-value"
-        }, s.castingTime || '—')), React.createElement("div", {
-          className: "spell-card-stat-cell"
-        }, React.createElement("div", {
-          className: "spell-card-stat-label",
-          style: {
-            color: sc.text
-          }
-        }, "Reichweite"), React.createElement("div", {
-          className: "spell-card-stat-value"
-        }, s.range || '—')), React.createElement("div", {
-          className: "spell-card-stat-cell"
-        }, React.createElement("div", {
-          className: "spell-card-stat-label",
-          style: {
-            color: sc.text
-          }
-        }, "Komponenten"), React.createElement("div", {
-          className: "spell-card-stat-value"
-        }, s.components || '—')), React.createElement("div", {
-          className: "spell-card-stat-cell"
-        }, React.createElement("div", {
-          className: "spell-card-stat-label",
-          style: {
-            color: sc.text
-          }
-        }, "Dauer"), React.createElement("div", {
-          className: "spell-card-stat-value"
-        }, s.duration || '—'))), React.createElement("div", {
-          className: "spell-card-desc-wrap"
-        }, React.createElement("div", null, React.createElement("div", {
-          className: "spell-card-desc",
-          dangerouslySetInnerHTML: {
-            __html: sanitizeHtml(s.description)
-          }
-        }))), (spellClasses.length > 0 || spellDmgTags.length > 0) && React.createElement("div", {
-          className: "spell-card-tags"
-        }, spellClasses.map(c => {
-          const col = CC_COLORS[c] || '#c9a84c';
-          return React.createElement("span", {
-            key: c,
-            style: {
-              padding: '1px 6px',
-              borderRadius: 8,
-              fontFamily: "'Roboto Condensed',sans-serif",
-              fontSize: 8,
-              letterSpacing: '0.05em',
-              background: col + '22',
-              border: '1px solid ' + col + '80',
-              color: col
-            }
-          }, c);
-        }), spellDmgTags.map(d => {
-          const col = DMG_COLORS[d] || '#a0a0a0';
-          return React.createElement("span", {
-            key: d,
-            style: {
-              padding: '1px 6px',
-              borderRadius: 8,
-              fontFamily: "'Roboto Condensed',sans-serif",
-              fontSize: 8,
-              letterSpacing: '0.05em',
-              background: col + '22',
-              border: '1px solid ' + col + '80',
-              color: col
-            }
-          }, "\u2694 ", d);
-        })), React.createElement("div", {
-          className: "spell-card-footer",
-          style: {
-            background: `${sc.bg}cc`
-          }
-        }, React.createElement("div", {
-          className: "spell-card-school-footer",
-          style: {
-            color: sc.text
-          }
-        }, s.school), React.createElement("div", {
-          className: "spell-actions",
-          onClick: e => e.stopPropagation(),
-          style: {
-            alignItems: 'center',
-            gap: 4
-          }
-        }, darfBearbeiten && React.createElement("button", {
-          className: "spell-wirken-btn",
-          title: +s.level ? 'Wirken — zieht einen Zauberplatz ab' : 'Wirken',
-          onClick: e => {
-            e.stopPropagation();
-            zauberBenutzen(s.id);
-          }
-        }, "\u2728 Wirken"), React.createElement("button", {
-          title: s.prepared === false ? "Vorbereiten" : "Nicht vorbereitet markieren",
-          onClick: e => {
-            e.stopPropagation();
-            toggleSpellPrepared(s.id);
-          },
-          style: {
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            padding: '1px 3px',
-            lineHeight: 1,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center'
-          }
-        }, React.createElement("span", {
-          style: {
-            display: 'inline-block',
-            width: 10,
-            height: 10,
-            borderRadius: '50%',
-            background: s.prepared === false ? '#e0c040' : '#3aaa5c',
-            boxShadow: s.prepared === false ? '0 0 4px #e0c040aa' : '0 0 6px #3aaa5caa',
-            transition: 'all 0.2s'
-          }
-        })), React.createElement("button", {
-          className: "spell-edit-btn",
-          title: "Zauber bearbeiten",
-          onClick: e => {
-            e.stopPropagation();
-            setSf({
-              ...s
-            });
-            setSfEditId(s.id);
-            setShowSF(true);
-          }
-        }, "\u270E"), React.createElement("button", {
-          className: "spell-delete",
-          onClick: e => {
-            e.stopPropagation();
-            delSpell(s.id);
-          }
-        }, "\u2715"))));
-      };
-      return React.createElement(React.Fragment, null, React.createElement("div", {
-        className: "spells-list"
-      }, preparedSpells.map(renderSpell)), unpreparedSpells.length > 0 && React.createElement("div", {
+      const renderSpell = s => zauberKarte(s);
+      const zauberListe = (liste, ruht) => buchAn ? React.createElement("div", {
+        className: "taschen"
+      }, liste.map(s => React.createElement(ZauberTasche, {
+        key: s.id,
+        s: s,
+        heraus: exSpell === s.id,
+        onZiehen: von => {
+          zauberVon.current = von;
+          setExSpell(s.id);
+        }
+      }))) : React.createElement("div", {
+        className: "spells-list",
+        style: ruht ? {
+          marginTop: 8,
+          opacity: 0.6
+        } : undefined
+      }, liste.map(renderSpell));
+      return React.createElement(React.Fragment, null, zauberListe(preparedSpells), unpreparedSpells.length > 0 && React.createElement("div", {
         style: {
           marginTop: 8
         }
@@ -24741,13 +25100,7 @@ const Sheet = ({
           transition: 'transform 0.2s',
           transform: openUnprepared.has(l) ? 'rotate(90deg)' : 'rotate(0deg)'
         }
-      }, "\u25B6"), unpreparedSpells.length, " nicht vorbereitet"), openUnprepared.has(l) && React.createElement("div", {
-        className: "spells-list",
-        style: {
-          marginTop: 8,
-          opacity: 0.6
-        }
-      }, unpreparedSpells.map(renderSpell))));
+      }, "\u25B6"), unpreparedSpells.length, " nicht vorbereitet"), openUnprepared.has(l) && zauberListe(unpreparedSpells, true)));
     })());
   }), (cur.charClass === "Druide" || (cur.multiclasses || []).some(m => m.charClass === "Druide")) && React.createElement(React.Fragment, null, React.createElement("button", {
     className: "btn-add bleibt",
@@ -25586,6 +25939,8 @@ const Sheet = ({
       setTransferSel(new Set());
     }
   };
+  const ort = Math.max(0, BUCH_REITER.findIndex(r => r[0] === tab));
+  const gezogen = buchAn && tab === "zauber" && exSpell ? (cur.spells || []).find(s => s.id === exSpell) : null;
   if (buchAn) return React.createElement("div", {
     className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
   }, React.createElement("div", {
@@ -25604,10 +25959,36 @@ const Sheet = ({
     className: "buch-leder-titel"
   }, cur.name, " \xB7 ", cur.charClass, " \xB7 Stufe ", stufe, advName ? " · " + advName : ""), kopfKnoepfe), React.createElement("div", {
     className: "buch-seiten"
-  }, React.createElement("div", {
-    className: "buch-seite buch-links"
-  }, kopfTeil, buchAttribute), React.createElement("div", {
-    className: "buch-seite buch-rechts"
+  }, React.createElement(BuchSeite, {
+    className: "buch-links",
+    kennung: cur.id,
+    kopf: React.createElement(React.Fragment, null, namensTeil, buchWahlOffen && buchWahl && React.createElement(React.Fragment, null, React.createElement("div", {
+      style: {
+        position: 'fixed',
+        inset: 0,
+        zIndex: 39
+      },
+      onClick: () => setBuchWahlOffen(false)
+    }), React.createElement("div", {
+      className: "buch-wahl-schwebe"
+    }, buchWahl(() => setBuchWahlOffen(false)))))
+  }, kopfTeil, buchAttribute), React.createElement(BuchSeite, {
+    className: "buch-rechts",
+    kennung: cur.id + ':' + tab,
+    ort: ort,
+    davor: ort > 0 ? {
+      wort: BUCH_REITER[ort - 1][1],
+      tun: () => wechseln(BUCH_REITER[ort - 1][0])
+    } : null,
+    danach: ort < BUCH_REITER.length - 1 ? {
+      wort: BUCH_REITER[ort + 1][1],
+      tun: () => wechseln(BUCH_REITER[ort + 1][0])
+    } : null,
+    auflage: gezogen ? React.createElement(ZauberHeraus, {
+      key: gezogen.id,
+      von: zauberVon.current,
+      onZu: () => setExSpell(null)
+    }, zauberKarte(gezogen, true)) : null
   }, inhalt))), React.createElement("nav", {
     className: "buch-lesezeichen",
     "aria-label": "Lesezeichen"
@@ -25617,10 +25998,10 @@ const Sheet = ({
     className: "buch-lz " + farbe + (tab === k ? " an" : ""),
     "aria-current": tab === k ? "page" : undefined,
     onClick: () => wechseln(k)
-  }, l))));
+  }, l)), buchWerkzeuge && buchWerkzeuge()));
   return React.createElement("div", {
     className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
-  }, !reiter && React.createElement(React.Fragment, null, kopfTeil, reiterTeil), inhalt);
+  }, !reiter && React.createElement(React.Fragment, null, namensTeil, kopfTeil, reiterTeil), inhalt);
 };
 
 // ==== js/src/3a-ausruestung.jsx ====
@@ -31563,6 +31944,32 @@ function App() {
       setShowAdvVerwaltung(true);
     }
   }, "\u2699 Abenteuer verwalten")));
+  const buchWerkzeuge = () => React.createElement("div", {
+    className: "buch-werkzeuge"
+  }, werkzeuge(), svCode && (offeneAenderungen > 0 || syncStatus === "busy" || syncStatus === "err") && React.createElement("div", {
+    className: "sync-line"
+  }, React.createElement("div", {
+    className: "sync-dot " + (offeneAenderungen > 0 ? "err" : syncStatus === "busy" ? "busy" : "err")
+  }), React.createElement("span", {
+    className: "sync-line-msg" + (offeneAenderungen > 0 ? " offen" : "")
+  }, offeneAenderungen > 0 ? offeneAenderungen + " nicht gesichert" : syncMsg || "…")), svCode ? kontoLeiste() : React.createElement("button", {
+    className: "btn-sync",
+    onClick: () => {
+      setSetupErr('');
+      setSetupForm(f => ({
+        ...f,
+        pass: ''
+      }));
+      setShowSetup(true);
+    }
+  }, "\uD83D\uDC64 Anmelden"), React.createElement("button", {
+    className: "app-version",
+    onClick: () => {
+      setPatchnotesOffen(true);
+      leiste.zeigen('patchnotes');
+    },
+    title: "Was sich ge\xE4ndert hat"
+  }, "Heldenbuch ", HB_VERSION));
   const sheetCtx = {
     addArmorProf,
     addLanguage,
@@ -31717,6 +32124,7 @@ function App() {
     ressourceNutzen,
     buchAn: buchBreit,
     buchWahl,
+    buchWerkzeuge,
     advName
   };
   const ansageImVollbild = ksVoll && showKampfSicht && !isDmMode;
@@ -31865,36 +32273,7 @@ function App() {
     }
   }, "\uD83D\uDC64 Anmelden"))), React.createElement("div", {
     className: "main"
-  }, buchBreit && React.createElement("div", {
-    className: "buch-kopfleiste"
-  }, React.createElement("div", {
-    className: "buch-marke"
-  }, "Heldenbuch", React.createElement("button", {
-    className: "app-version",
-    onClick: () => {
-      setPatchnotesOffen(true);
-      leiste.zeigen('patchnotes');
-    },
-    title: "Was sich ge\xE4ndert hat"
-  }, HB_VERSION)), werkzeuge(), React.createElement("div", {
-    className: "buch-kopf-rechts"
-  }, svCode && (offeneAenderungen > 0 || syncStatus === "busy" || syncStatus === "err") && React.createElement("div", {
-    className: "sync-line"
-  }, React.createElement("div", {
-    className: "sync-dot " + (offeneAenderungen > 0 ? "err" : syncStatus === "busy" ? "busy" : "err")
-  }), React.createElement("span", {
-    className: "sync-line-msg" + (offeneAenderungen > 0 ? " offen" : "")
-  }, offeneAenderungen > 0 ? offeneAenderungen + " nicht gesichert" : syncMsg || "…")), svCode ? kontoLeiste() : React.createElement("button", {
-    className: "btn-sync",
-    onClick: () => {
-      setSetupErr('');
-      setSetupForm(f => ({
-        ...f,
-        pass: ''
-      }));
-      setShowSetup(true);
-    }
-  }, "\uD83D\uDC64 Anmelden"))), isTouchLayout && mv === "list" && React.createElement("div", {
+  }, isTouchLayout && mv === "list" && React.createElement("div", {
     className: "mobile-list-screen"
   }, React.createElement("div", {
     style: {

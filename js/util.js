@@ -2456,3 +2456,41 @@ const nameMitKuerzel = (name, karte, id) => {
   const k = kartenKuerzelVon(karte, id);
   return k ? (name || '') + ' (' + k + ')' : (name || '');
 };
+
+// ── Seiten im Buch ──────────────────────────────────────────────
+// Bricht einen langen Inhalt in Seiten von hoechstens `hoehe` um, ohne
+// etwas zu zerschneiden. teile: {o, u, kopf} — Ober- und Unterkante von
+// allem, was zusammenbleiben soll; kopf ist eine Ueberschrift, die nicht
+// allein unten stehen bleibt. Grosse Teile (ein ganzer Abschnitt) werden
+// nur zusammengehalten, solange die Seite dabei nicht halb leer bleibt.
+const buchSeiten = (teile, gesamt, hoehe) => {
+  const ende = Math.ceil(gesamt);
+  if (!(hoehe > 60) || ende <= hoehe + 1) return [{von: 0, bis: ende}];
+  const seiten = [];
+  let von = 0;
+  while (ende - von > hoehe + 1 && seiten.length < 300) {
+    const nah = teile.filter(t => t.u > von + 0.5 && t.o < von + hoehe);
+    let bester = 0, bruch = null;
+    for (const anteil of [0.6, 0.3, 0.12, 0.05]) {
+      const halten = nah.filter(t => t.u - t.o <= hoehe * anteil)
+        .map(t => ({o: t.o, u: t.kopf ? t.u + 48 : t.u}));
+      let y = von + hoehe;
+      for (;;) {
+        const quer = halten.filter(t => t.o < y - 0.5 && t.u > y + 0.5);
+        if (!quer.length) break;
+        y = Math.min(...quer.map(t => t.o));
+        if (y <= von + 1) break;
+      }
+      if (y > von + hoehe * 0.55) { bruch = y; break; }
+      bester = Math.max(bester, y);
+    }
+    if (bruch === null) bruch = bester > von + hoehe * 0.2 ? bester : von + hoehe;
+    seiten.push({von: Math.round(von), bis: Math.round(bruch)});
+    // Der Abstand vor dem naechsten Teil gehoert nicht oben auf die Seite.
+    const naechste = teile.filter(t => t.o >= bruch - 0.5).map(t => t.o);
+    const anfang = naechste.length ? Math.min(...naechste) : bruch;
+    von = anfang - bruch < 60 ? Math.max(bruch, anfang) : bruch;
+  }
+  if (ende - von > 1 || !seiten.length) seiten.push({von: Math.round(von), bis: ende});
+  return seiten;
+};

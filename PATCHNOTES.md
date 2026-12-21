@@ -1,5 +1,28 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.18.0
+
+### Das Buch blättert
+
+- **Eine Seite ist eine Seite.** Das Buch füllt den Schirm und rollt nicht
+  mehr. Was nicht auf die rechte Seite passt, steht auf der nächsten —
+  geblättert wird unten auf der Seite oder mit dem Mausrad, und das Blatt
+  fällt dabei um. Gebrochen wird nur zwischen Karten, Zeilen und Absätzen,
+  nie mittendurch. Hinter der letzten Seite kommt der nächste Reiter.
+- **Die Zauber stecken in Taschen.** Nur der Kopf der Karte schaut heraus,
+  auf dem Leder stehen Wirkzeit und Konzentration. Ein Klick zieht die
+  Karte heraus: groß, mit Beschreibung und „Wirken“. Ein Klick daneben,
+  Esc oder „Zurück in die Tasche“ steckt sie zurück. Die Zauberplätze
+  stehen direkt an ihrem Grad.
+- **Fertigkeiten links.** Unter Attributen und Rettungswürfen stehen jetzt
+  alle achtzehn, zweispaltig, mit Übung, Expertise, Vorteil und Nachteil.
+  Der erste Reiter heißt deshalb **Überblick**: Rast, aktive Effekte,
+  passive Sinne, Sprachen und Übungen.
+- **Werkzeuge und Konto hängen rechts unten am Buch**, unter den
+  Lesezeichen. Die Leiste oben ist weg, das Buch hat ihren Platz.
+- Das Lesezeichen für das Log heißt **Logbuch** — „Chronik“ ist schon der
+  Kalender der Spielleitung.
+
 ## v6.17.0
 
 ### Das Buch: eigene Schriften, Fenster aus Pergament, lesbare Farben

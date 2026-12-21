@@ -4272,6 +4272,29 @@ function App() {
     </div>
   );
 
+  // Was in der Seitenleiste unter den Helden steht — Werkzeuge, Konto,
+  // Stand des Abgleichs —, hängt im Buch rechts unten am Rand, unter den
+  // Lesezeichen.
+  const buchWerkzeuge = () => (
+    <div className="buch-werkzeuge">
+      {werkzeuge()}
+      {svCode && (offeneAenderungen > 0 || syncStatus === "busy" || syncStatus === "err") && (
+        <div className="sync-line">
+          <div className={"sync-dot "+(offeneAenderungen>0?"err":syncStatus==="busy"?"busy":"err")}/>
+          <span className={"sync-line-msg"+(offeneAenderungen>0?" offen":"")}>
+            {offeneAenderungen>0 ? offeneAenderungen+" nicht gesichert" : (syncMsg||"…")}
+          </span>
+        </div>
+      )}
+      {svCode ? kontoLeiste() : (
+        <button className="btn-sync" onClick={()=>{setSetupErr('');
+          setSetupForm(f=>({...f, pass:''})); setShowSetup(true);}}>👤 Anmelden</button>
+      )}
+      <button className="app-version" onClick={()=>{ setPatchnotesOffen(true); leiste.zeigen('patchnotes'); }}
+        title="Was sich geändert hat">Heldenbuch {HB_VERSION}</button>
+    </div>
+  );
+
   // Wird bei jedem Rendern neu gebaut — genau wie zuvor die
   // Closure-Variablen von Sheet.
   const sheetCtx = {
@@ -4306,7 +4329,7 @@ function App() {
     unarchiveChar, updResource, updSP, weaponProfs, weaponStats,
     wsExpand,
     zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen,
-    buchAn: buchBreit, buchWahl, advName
+    buchAn: buchBreit, buchWahl, buchWerkzeuge, advName
   };
 
   // Die Ansage der Spieler: im Vollbild des Kampfes rechts im Fenster,
@@ -4442,30 +4465,6 @@ function App() {
         </div>}
 
         <div className="main">
-          {/* Im Buch: was in der Seitenleiste unter den Helden stand —
-              Werkzeuge, Konto, Stand des Abgleichs — als Leiste über dem Buch. */}
-          {buchBreit && (
-            <div className="buch-kopfleiste">
-              <div className="buch-marke">Heldenbuch
-                <button className="app-version" onClick={()=>{ setPatchnotesOffen(true); leiste.zeigen('patchnotes'); }}
-                  title="Was sich geändert hat">{HB_VERSION}</button></div>
-              {werkzeuge()}
-              <div className="buch-kopf-rechts">
-                {svCode && (offeneAenderungen > 0 || syncStatus === "busy" || syncStatus === "err") && (
-                  <div className="sync-line">
-                    <div className={"sync-dot "+(offeneAenderungen>0?"err":syncStatus==="busy"?"busy":"err")}/>
-                    <span className={"sync-line-msg"+(offeneAenderungen>0?" offen":"")}>
-                      {offeneAenderungen>0 ? offeneAenderungen+" nicht gesichert" : (syncMsg||"…")}
-                    </span>
-                  </div>
-                )}
-                {svCode ? kontoLeiste() : (
-                  <button className="btn-sync" onClick={()=>{setSetupErr('');
-                    setSetupForm(f=>({...f, pass:''})); setShowSetup(true);}}>👤 Anmelden</button>
-                )}
-              </div>
-            </div>
-          )}
           {isTouchLayout && mv==="list" && (
             <div className="mobile-list-screen">
               <div style={{padding:"12px 12px 10px",borderBottom:"1px solid var(--border)",textAlign:"center"}}>

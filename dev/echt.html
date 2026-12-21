@@ -577,13 +577,33 @@
         if (WB_BUCH) {
           melden('lauf', 'Das Buch');
           ja('Im Buch steht keine Seitenleiste', !document.querySelector('.sidebar'));
-          const kl = document.querySelector('.buch-kopfleiste');
-          ja('  … die Werkzeuge stehen über dem Buch', !!kl && !!kl.querySelector('.btn-tool') && /Taverne/.test(kl.textContent));
+          const kl = document.querySelector('.buch-lesezeichen .buch-werkzeuge');
+          ja('  … die Werkzeuge hängen rechts unten am Buch', !!kl && !!kl.querySelector('.btn-tool') && /Taverne/.test(kl.textContent));
           ja('  … das Konto auch', !!kl && !!kl.querySelector('.btn-konto'));
           ja('  … sieben Lesezeichen', document.querySelectorAll('.buch-lz').length === 7,
              String(document.querySelectorAll('.buch-lz').length));
           ja('  … links Attribute und Rettungswürfe', document.querySelectorAll('.buch-links .buch-medaille').length === 6
-             && document.querySelectorAll('.buch-links .buch-liste li').length === 6);
+             && document.querySelectorAll('.buch-links .buch-rettung').length === 6);
+          ja('  … und alle achtzehn Fertigkeiten', document.querySelectorAll('.buch-links .buch-fertigkeiten li').length === 18);
+          // Eine Seite rollt nicht: was nicht passt, wird umgeblättert —
+          // und zusammen zeigen die Seiten alles.
+          const lang = [];
+          for (const lz of [...document.querySelectorAll('.buch-lz')]) {
+            lz.click(); await ruhe(200);
+            const r = document.querySelector('.buch-rechts');
+            const aus = r.querySelector('.buch-ausschnitt'), pl = r.querySelector('.buch-platz');
+            const zahl = /von (\d+)/.exec(r.querySelector('.buch-seitenzahl').textContent);
+            let ende = aus.scrollTop + aus.clientHeight, seite = 1;
+            while (zahl && seite < +zahl[1]) {
+              r.querySelector('.buch-blaettern.weiter').click(); await ruhe(80); seite++;
+              if (aus.scrollTop > ende + 61 || aus.scrollTop < ende - 2) lang.push(lz.textContent + ': Lücke vor Seite ' + seite);
+              ende = aus.scrollTop + aus.clientHeight;
+            }
+            if (aus.clientHeight > pl.clientHeight + 1) lang.push(lz.textContent + ': höher als die Seite');
+            if (ende < aus.scrollHeight - 2) lang.push(lz.textContent + ': ' + (aus.scrollHeight - ende) + 'px fehlen');
+          }
+          ja('  … jeder Reiter steht auf ganzen Seiten, nichts fehlt', !lang.length, lang.join(' | '));
+          ja('  … das Buch selbst rollt nicht', (() => { const m = document.querySelector('.main'); return m.scrollHeight <= m.clientHeight + 1; })());
           const nameK = document.querySelector('.buch-name-wahl .char-name-btn');
           if (ja('  … der Name ist ein Knopf', !!nameK)) {
             nameK.click(); await ruhe(150);
@@ -598,10 +618,10 @@
           const unlesbar = [];
           for (const lz of [...document.querySelectorAll('.buch-lz')]) {
             lz.click(); await ruhe(120);
-            kontrastPruefen('.buch-seiten, .buch-kopfleiste').filter(x => !x.aus)
+            kontrastPruefen('.buch-seiten, .buch-lesezeichen').filter(x => !x.aus)
               .forEach(x => unlesbar.push(lz.textContent + ': ' + x.wo + ' «' + x.text.slice(0, 20) + '» ' + x.v));
           }
-          const attrLz = [...document.querySelectorAll('.buch-lz')].find(b => /Attribute/.test(b.textContent));
+          const attrLz = [...document.querySelectorAll('.buch-lz')].find(b => /Überblick/.test(b.textContent));
           if (attrLz) { attrLz.click(); await ruhe(120); }
           ja('  … jeder Reiter ist lesbar (Kontrast ≥ 4,5:1)', unlesbar.length === 0, unlesbar.slice(0, 4).join(' | '));
         }
@@ -1580,6 +1600,18 @@
         if (reiterZauber) { reiterZauber.click(); await ruhe(250); }
         [...document.querySelectorAll('.spell-level-header[aria-expanded="false"]')].forEach(h => h.click());
         await ruhe(120);
+        if (WB_BUCH) {
+          const tasche = await warten(() => [...document.querySelectorAll('.tasche')].find(t => /Person festhalten/.test(t.textContent)), 2000);
+          if (ja('Im Buch stecken die Zauber in Taschen', !!tasche)) {
+            ja('  … nur der Kopf schaut heraus', !document.querySelector('.buch-rechts .spell-card'));
+            tasche.click(); await ruhe(150);
+            ja('  … ein Klick zieht die Karte heraus', !!document.querySelector('.zauber-heraus .spell-card') && tasche.classList.contains('leer'));
+            document.querySelector('.zauber-zurueck').click();
+            await warten(() => !document.querySelector('.zauber-heraus'), 1500);
+            ja('  … und steckt sie zurück', !document.querySelector('.zauber-heraus') && !tasche.classList.contains('leer'));
+            tasche.click(); await ruhe(150);
+          }
+        }
         const wirkB = await warten(() => [...document.querySelectorAll('.spell-wirken-btn')]
           .find(b => /Person festhalten/.test(b.closest('.spell-card').textContent)), 2000);
         if (ja('Die Zauberkarte trägt „Wirken“', !!wirkB)) {

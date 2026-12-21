@@ -5670,21 +5670,6 @@
   body.buch-an .main { background: radial-gradient(ellipse at 50% 0%, #343a44 0%, #2a2f37 45%, #20242b 100%); }
   body.buch-an .mobile-bottom-nav { display: none; }
 
-  /* Die Leiste über dem Buch: Werkzeuge und Konto */
-  .buch-kopfleiste { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 12px;
-    flex-wrap: wrap; padding: 7px 16px; background: linear-gradient(180deg, #4a2c1a, #2f1b10);
-    border-bottom: 1px solid rgba(201,168,76,0.5); box-shadow: 0 4px 12px rgba(0,0,0,0.35); }
-  .buch-marke { font-family: var(--buch-titel); font-weight: 700; letter-spacing: 0.08em; font-size: 22px;
-    color: #e6cf8a; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
-  .buch-kopfleiste .sidebar-tools { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; }
-  .buch-kopfleiste .sidebar-tools > :last-child:nth-child(odd) { grid-column: auto; }
-  .buch-kopfleiste .btn-tool { padding: 4px 9px; font-family: var(--buch-schrift); font-size: 13px; letter-spacing: 0;
-    color: #efe0bf; background: linear-gradient(180deg, rgba(255,230,180,0.12), rgba(0,0,0,0.12));
-    border: 1px solid rgba(201,168,76,0.4); }
-  .buch-kopfleiste .btn-tool:hover { color: #fff3d6; border-color: rgba(201,168,76,0.8); background: rgba(201,168,76,0.16); }
-  .buch-kopf-rechts { display: flex; align-items: center; gap: 10px; margin-left: auto; }
-  .buch-kopf-rechts .sync-actions { margin: 0; }
-
   /* Die Pergamentfarben: dieselben Namen wie im dunklen Gewand. Sie gelten
      im Buch und in den Fenstern darüber — Dialoge, Kampf, Tracker, Karte. */
   .buch-seiten, .buch-leer-blatt,
@@ -5734,11 +5719,18 @@
       body.buch-an .sf-fenster, body.buch-an .zug-fenster) :is(.btn-cancel, .btn-icon, .bj-taste) {
     background: rgba(255,250,235,0.55); color: #3b2b1e; border-color: #a88b58; }
 
-  /* Das Buch */
-  .sheet.buch-bogen { max-width: 1520px; padding: 26px 24px 40px; display: grid;
-    grid-template-columns: minmax(0, 1fr) 150px; align-items: start; }
-  .buch-buch { position: relative; padding: 40px 22px 22px; border-radius: 12px; background: var(--buch-leder);
-    box-shadow: 0 26px 50px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(0,0,0,0.35); }
+  /* Das Buch füllt den Schirm und rollt nicht: beide Seiten haben eine
+     feste Höhe, was nicht darauf passt, wird umgeblättert (BuchSeite). */
+  body.buch-an .main { padding-bottom: 0; overflow: hidden; }
+  body.buch-an .desktop-sheet { height: 100%; }
+  .sheet.buch-bogen { max-width: 1560px; height: 100%; box-sizing: border-box; padding: 16px 16px 28px 20px; display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .buch-buch { position: relative; min-height: 0; display: flex; flex-direction: column; padding: 38px 20px 22px; border-radius: 12px; background: var(--buch-leder);
+    box-shadow: 0 16px 34px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(0,0,0,0.35); }
+  @media (max-height: 560px) {
+    body.buch-an .main { overflow-y: auto; }
+    .sheet.buch-bogen { height: 580px; }
+  }
   .buch-buch::before { content: ''; position: absolute; inset: 8px; border-radius: 8px; pointer-events: none;
     border: 1.5px dashed rgba(232,200,150,0.33); }
   .buch-niete { position: absolute; width: 16px; height: 16px; border-radius: 50%;
@@ -5756,20 +5748,43 @@
   .buch-leder-kopf .kopf-zeichen { font-size: 12px; }
   .buch-leder-kopf .fremder-bogen { color: #e6cf8a; }
 
-  .buch-seiten { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  .buch-seiten { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
     border-radius: 6px; background: radial-gradient(ellipse at 50% 45%, #f6ecd2 0%, #efe1c0 55%, #d9c193 100%);
     box-shadow: 0 2px 0 #c7ab78, 0 4px 0 #b99b66, 0 6px 0 #a88b58, 0 8px 12px rgba(0,0,0,0.4); }
   .buch-seiten::after { content: ''; position: absolute; left: 50%; top: -14px; width: 16px; margin-left: -8px;
-    height: calc(100% + 64px); pointer-events: none;
+    height: calc(100% + 58px); pointer-events: none;
     background: linear-gradient(90deg, #6e1010, #b4231f 30%, #d0423a 50%, #a51d19 70%, #6e1010);
     clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 12px), 0 100%); }
-  .buch-seite { min-width: 0; padding: 26px 34px 40px; min-height: calc(100vh - 180px); }
+  .buch-seite { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 20px 30px 8px; }
+  .buch-platz { flex: 1; min-height: 0; margin: 0 -6px; }
+  .buch-ausschnitt { overflow: hidden; }
+  .buch-satz { display: flow-root; padding: 2px 6px; }
+  .buch-satz > :last-child { margin-bottom: 0; }
+  .buch-fuss { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 10px; height: 30px; margin-top: 4px;
+    font-size: 14px; color: var(--text-muted); }
+  .buch-seitenzahl { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .buch-blaettern { justify-self: start; padding: 4px 6px; border: 0; border-radius: 4px; background: none; cursor: pointer;
+    font-size: 14.5px; color: var(--buch-rot); }
+  .buch-blaettern.weiter { justify-self: end; }
+  .buch-blaettern:hover { background: rgba(143,29,29,0.09); }
+  .buch-blaettern:focus-visible { outline: 2px solid var(--buch-rot); }
+  /* Das Blatt, das beim Umblättern fällt — leeres Pergament über der Seite */
+  .buch-wende { position: absolute; inset: 0; z-index: 6; pointer-events: none; transform-origin: left center;
+    background: linear-gradient(90deg, #d5bd8d 0%, #ecdcb8 12%, #f4e8cb 60%, #e4d0a5 100%); border-radius: 0 6px 6px 0;
+    box-shadow: 0 0 24px rgba(60,35,10,0.35); }
+  .buch-wende.vor { animation: buch-vor 0.5s ease-in-out forwards; }
+  .buch-wende.zurueck { animation: buch-zurueck 0.5s ease-in-out forwards; }
+  @keyframes buch-vor { from { transform: perspective(5000px) rotateY(0); opacity: 1; }
+    70% { opacity: 1; } to { transform: perspective(5000px) rotateY(-178deg); opacity: 0; } }
+  @keyframes buch-zurueck { from { transform: perspective(5000px) rotateY(-178deg); opacity: 0; }
+    30% { opacity: 1; } 80% { opacity: 1; } to { transform: perspective(5000px) rotateY(0); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .buch-wende { display: none; } }
   .buch-links { border-radius: 6px 0 0 6px; box-shadow: inset -38px 0 40px -28px rgba(90,60,25,0.45); }
   .buch-rechts { border-radius: 0 6px 6px 0; box-shadow: inset 38px 0 40px -28px rgba(90,60,25,0.45); }
 
   /* Links: der Held */
-  .buch-bogen .sheet-header { flex-direction: column; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; }
-  .buch-bogen .sheet-header-right { align-items: flex-start !important; }
+  .sheet.buch-bogen .sheet-header { flex: none; align-items: center; gap: 12px; margin-bottom: 10px; padding-bottom: 8px; }
+  .sheet.buch-bogen .sheet-header::after { content: none; }
   .buch-bogen .char-name { font-family: var(--buch-titel) !important; font-weight: 700; font-size: 34px; color: var(--buch-tinte); letter-spacing: 0.02em; line-height: 1.05; }
   .buch-bogen .char-meta { font-style: italic; color: var(--buch-rot); font-size: 15px; }
   .buch-bogen .char-name-btn { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0;
@@ -5777,10 +5792,11 @@
   .buch-bogen .char-name-btn:hover { border-bottom-color: var(--buch-rot); }
   .buch-bogen .char-name-caret { color: var(--buch-rot); }
   .buch-bogen .class-badge { padding: 2px 10px; font-size: 12px; }
-  .buch-bogen .sticky-header { position: static; margin: 0 0 6px; padding: 0; background: none; }
-  .buch-bogen .hp-bar-container { margin-bottom: 14px; }
-  .buch-attr { margin-top: 4px; }
-  .buch-rubrik { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-family: var(--buch-kapital) !important;
+  .app .sheet.buch-bogen .sticky-header { position: static; margin: 0 0 4px; padding: 0; background: none; }
+  .buch-bogen .hp-bar-container { margin-bottom: 10px; }
+  .buch-bogen .combat-row { gap: 6px; }
+  .buch-bogen .combat-box { padding: 5px 4px; min-width: 0; }
+  .buch-rubrik { display: flex; align-items: center; gap: 8px; margin: 10px 0 5px; font-family: var(--buch-kapital) !important;
     font-weight: 700; letter-spacing: 0.1em; font-size: 14px; color: var(--buch-rot); }
   .buch-rubrik::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #b89a68, transparent); }
   .buch-rubrik i { order: 2; font-weight: 400; font-style: normal; letter-spacing: 0; font-variant: normal;
@@ -5795,9 +5811,30 @@
     background: var(--buch-rot); color: #f6e7c4; font-size: 12px; font-weight: 700; }
   .buch-attr-name { display: block; font-family: var(--buch-kapital) !important; font-size: 12px; letter-spacing: 0.04em; color: var(--text-muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .buch-retten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+  .buch-rettung { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 0; border-radius: 4px;
+    font-size: 13px; color: var(--text-muted); background: rgba(255,250,235,0.45); border: 1px solid #cdb585; }
+  .buch-rettung b { font-size: 16px; color: var(--buch-tinte); font-variant-numeric: tabular-nums; }
+  .buch-rettung .buch-p { width: auto; }
+  .buch-rettung.an { border-color: var(--buch-rot); color: var(--buch-rot); }
+  .buch-rettung.an :is(b, .buch-p) { color: var(--buch-rot); }
   .buch-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0 24px; font-size: 15px; }
-  .buch-liste li { display: flex; align-items: baseline; gap: 6px; padding: 1.5px 0; min-width: 0; }
+    grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 0 28px; font-size: 15px; line-height: 1.3; }
+  .buch-liste small { font-size: 11px; color: var(--text-muted); font-weight: 400; }
+  .buch-liste li.fx-touched b { color: var(--arcane-bright); }
+  .buch-fertigkeiten .buch-p { width: 17px; text-align: right; letter-spacing: -1px; }
+  .buch-rechts .inv-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  .buch-rechts .inv-card-name { letter-spacing: 0; text-transform: none; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
+  .buch-vt { font-size: 10px; color: var(--text-muted); }
+  .buch-vt.gut { color: #2c6640; } .buch-vt.schlecht { color: #8f1d1d; }
+  /* Rechts im Überblick */
+  .buch-sinne { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .buch-sinne > div { display: flex; flex-direction: column; align-items: center; padding: 6px 4px; border: 1px solid #cdb585; border-radius: 4px;
+    background: rgba(255,250,235,0.45); }
+  .buch-sinne b { font-size: 22px; line-height: 1.1; } .buch-sinne span { font-size: 13px; color: var(--text-muted); }
+  .buch-uebungen { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 15px; }
+  .buch-uebungen dt { color: var(--text-muted); } .buch-uebungen dd { margin: 0; }
+  .buch-liste li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; min-width: 0; white-space: nowrap; }
   .buch-liste li.an { font-weight: 600; }
   .buch-p { font-size: 9px; color: #6e5a45; width: 10px; flex: none; }
   .buch-liste li.an .buch-p { color: var(--buch-rot); }
@@ -5811,13 +5848,55 @@
   .buch-bogen .beutel-name { color: var(--text-muted) !important; }
   .buch-bogen .beutel-muenze { border-color: var(--border) !important; background: rgba(255,250,235,0.45); }
 
-  /* Rechts: was links schon steht, nur beim Bearbeiten noch einmal */
-  .buch-bogen:not(.sheet-bearbeiten) .buch-rechts .attr-column,
-  .buch-bogen:not(.sheet-bearbeiten) .buch-rechts .save-block { display: none; }
+  /* ── Die Zauber in Taschen ──
+     Jede Tasche ist aufgenäht: vorn das Leder mit der Naht, dahinter steckt
+     die Karte, von der nur der Kopf herausschaut. */
+  .buch-zauberkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; margin-bottom: 8px; font-size: 15px; color: var(--text-muted); }
+  .buch-zauberkopf b { color: var(--buch-tinte); font-size: 17px; }
+  .buch-zauberkopf .slot-restore-btn { margin: 0 0 0 auto; width: auto; }
+  .buch-rechts .spell-level-group { margin-bottom: 14px; }
+  .buch-rechts .spell-level-header { margin-bottom: 8px; padding-bottom: 4px; }
+  .buch-rechts .spell-level-title { font-family: var(--buch-kapital) !important; font-weight: 700; font-size: 15px; letter-spacing: 0.08em; text-transform: none; color: var(--buch-rot); }
+  .taschen { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
+  .tasche { position: relative; display: block; width: 100%; height: 82px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; }
+  .tasche-karte { position: absolute; left: 7px; right: 7px; top: 8px; height: 66px; padding: 5px 6px 0; border-radius: 6px 6px 0 0;
+    border: 1px solid var(--schule-tief); background: linear-gradient(180deg, var(--schule), var(--schule-tief) 80%); color: #fff6e2;
+    box-shadow: 0 -1px 5px rgba(60,35,10,0.35); transition: top 0.18s ease; }
+  .tasche-karte b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; font-weight: 700; line-height: 1.12; }
+  .tasche-karte i { display: none; }
+  .tasche-vorn { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 5px 8px 0; border-radius: 3px 3px 9px 9px; font-size: 12.5px; color: #f0dfba;
+    background: linear-gradient(180deg, #7a4b2f, #5b3621 60%, #4a2b19); box-shadow: 0 3px 5px rgba(60,35,10,0.4), inset 0 1px 0 rgba(255,225,180,0.25); }
+  .tasche-vorn::before { content: ''; position: absolute; inset: 4px; border: 1px dashed rgba(236,206,155,0.5); border-top: 0; border-radius: 0 0 6px 6px; pointer-events: none; }
+  .tasche-vorn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tasche-vorn em { font-style: normal; font-size: 11px; padding: 0 5px; border: 1px solid rgba(240,223,186,0.6); border-radius: 7px; }
+  .tasche:hover .tasche-karte, .tasche:focus-visible .tasche-karte { top: 1px; }
+  .tasche:focus-visible { outline: 2px solid var(--buch-rot); outline-offset: 2px; border-radius: 9px; }
+  .tasche.leer .tasche-karte { visibility: hidden; }
+  .tasche.ruht .tasche-karte { filter: saturate(0.35); }
+  /* Die gezogene Karte liegt auf der Seite */
+  .zauber-heraus { position: absolute; inset: 0; z-index: 8; display: grid; place-items: center; padding: 14px 24px; border-radius: 0 6px 6px 0;
+    background: rgba(60,38,16,0.42); cursor: pointer; animation: heraus-grund 0.25s ease; }
+  @keyframes heraus-grund { from { background: rgba(60,38,16,0); } }
+  .zauber-heraus-karte { display: flex; flex-direction: column; gap: 8px; width: min(100%, 440px); max-height: 100%; min-height: 0; cursor: auto; }
+  .zauber-heraus .spell-card { min-height: 0; overflow-y: auto; cursor: auto; transform: none; box-shadow: 0 16px 34px rgba(30,15,0,0.55); }
+  .zauber-heraus .spell-card-desc-wrap { transition: none; flex: none; }
+  .zauber-heraus .spell-card > * { flex: none; }
+  .zauber-heraus .spell-card-header { padding: 10px 12px 8px; }
+  .zauber-heraus .spell-card-name { font-family: var(--buch-titel) !important; font-size: 24px; text-transform: none; letter-spacing: 0.02em; }
+  .zauber-heraus .spell-card-school-label { font-size: 14px; }
+  .zauber-heraus .spell-card-stat-label { font-size: 12px; text-transform: none; letter-spacing: 0.03em; }
+  .zauber-heraus .spell-card-stat-value { font-size: 15.5px; }
+  .zauber-heraus .spell-card-desc { font-size: 15.5px; line-height: 1.45; padding: 10px 12px; }
+  .zauber-heraus .spell-card-footer { padding: 7px 10px; }
+  .zauber-heraus .spell-card-school-footer { font-size: 13px; text-transform: none; }
+  .zauber-heraus .spell-wirken-btn { font-size: 15px; padding: 6px 14px; }
+  .zauber-zurueck { flex: none; align-self: center; padding: 6px 16px; border-radius: 5px; border: 1px solid #c9a84c; cursor: pointer;
+    font-size: 14.5px; color: #f6e7c4; background: linear-gradient(180deg, #6a4029, #3f2516); }
 
   /* Die Lesezeichen */
-  .buch-lesezeichen { position: sticky; top: 70px; display: flex; flex-direction: column; gap: 7px; padding-top: 64px; }
-  .buch-lz { display: flex; align-items: center; height: 34px; padding: 0 12px 0 22px; border: 0; border-radius: 0 17px 17px 0;
+  .buch-lesezeichen { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 34px; }
+  .buch-lz { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px 0 20px; border: 0; border-radius: 0 17px 17px 0;
     color: #f3e6c8; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
     box-shadow: 0 3px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -2px 0 rgba(0,0,0,0.2); }
   .buch-lz:hover { filter: brightness(1.12); }
@@ -5830,10 +5909,34 @@
   .lz-oliv    { background: linear-gradient(180deg, #5d6e2c, #3e4b1a); }
   .lz-weinrot { background: linear-gradient(180deg, #7b2c46, #561b30); }
 
+  /* Rechts unten am Buch: Werkzeuge und Konto, schmale Lederstreifen */
+  .buch-werkzeuge { margin-top: auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 14px 0 6px; overflow-y: auto; scrollbar-width: thin; }
+  .buch-werkzeuge .sidebar-tools { display: flex; flex-direction: column; gap: 3px; }
+  .buch-werkzeuge .btn-tool { justify-content: flex-start; gap: 7px; min-height: 27px; padding: 2px 8px 2px 12px; font-size: 14px; letter-spacing: 0; text-align: left;
+    overflow: hidden; color: #efe0bf; background: linear-gradient(180deg, #4d2f1d, #38210f); border: 1px solid rgba(201,168,76,0.38); border-left: 0; border-radius: 0 6px 6px 0; }
+  .buch-werkzeuge .btn-tool:hover { color: #fff3d6; border-color: rgba(201,168,76,0.85); background: #5b3621; }
+  .buch-werkzeuge .btn-tool.blinkt { color: #f8dd8c; border-color: #e0b85a; }
+  .buch-werkzeuge .sync-actions { flex-wrap: wrap; gap: 3px; margin: 0; padding-left: 4px; }
+  .buch-werkzeuge .btn-konto { flex: 1 0 100%; padding: 4px 8px; background: none; border-color: rgba(201,168,76,0.3); color: #e4d5b3; }
+  .buch-werkzeuge .btn-konto-name { font-size: 13px; } .buch-werkzeuge .btn-konto-rolle { font-size: 11px; letter-spacing: 0.04em; color: #e6cf8a; text-transform: none; }
+  .buch-werkzeuge .btn-sync { flex: 1; min-height: 27px; padding: 3px 6px; font-size: 12.5px; text-transform: none; background: none; border-color: rgba(201,168,76,0.3); color: #e4d5b3; }
+  .buch-werkzeuge .btn-sync.dm { color: #f2b6de; border-color: rgba(242,182,222,0.6); }
+  .buch-werkzeuge .sync-line { padding-left: 6px; } .buch-werkzeuge .sync-line-msg { font-size: 12px; color: #f3c9a0; }
+  .buch-werkzeuge .app-version { align-self: flex-start; margin: 0 0 0 6px; padding: 0; border: 0; background: none; font-size: 12px; letter-spacing: 0; color: #c9bc9e; cursor: pointer; }
+  .buch-lesezeichen, .buch-lesezeichen * { font-family: var(--buch-schrift) !important; }
+  /* Niedriger Schirm: Bänder und Streifen rücken zusammen */
+  @media (max-height: 860px) {
+    .buch-lesezeichen { gap: 4px; padding-top: 24px; }
+    .buch-lz { height: 29px; }
+    .buch-werkzeuge { padding-top: 8px; gap: 3px; }
+    .buch-werkzeuge .btn-tool { min-height: 23px; padding-block: 0; font-size: 13px; }
+    .buch-werkzeuge .btn-sync { min-height: 23px; padding-block: 0; }
+  }
+
   /* Das Wahlblatt am Namen */
   .buch-name-wahl { position: relative; }
-  .buch-wahl-schwebe { position: absolute; top: calc(100% + 8px); left: 0; z-index: 40; width: min(680px, 78vw);
-    max-height: 72vh; overflow-y: auto; padding: 16px 18px; border-radius: 6px;
+  .buch-wahl-schwebe { position: absolute; top: 66px; left: 22px; z-index: 40; width: min(680px, 78vw);
+    max-height: calc(100% - 80px); overflow-y: auto; padding: 16px 18px; border-radius: 6px;
     background: radial-gradient(ellipse at 50% 30%, #fbf3dd, #efe1c0 70%); border: 1px solid #a88b58;
     box-shadow: 0 18px 40px rgba(40,25,10,0.45); }
   .buch-wahl { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
@@ -5848,20 +5951,37 @@
   .buch-wahl .adv-menu-eintrag.aktiv { border-color: var(--buch-rot); color: var(--buch-rot); }
 
   /* Ohne Held: das Wahlblatt liegt offen da */
-  .buch-leer { padding: 40px 24px; display: flex; justify-content: center; }
-  .buch-leer-blatt { width: 100%; max-width: 860px; padding: 26px 30px; border-radius: 6px;
+  .buch-leer-blatt { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 40px; border-radius: 6px;
     background: radial-gradient(ellipse at 50% 40%, #f6ecd2 0%, #efe1c0 60%, #d9c193 100%);
-    box-shadow: 0 2px 0 #c7ab78, 0 4px 0 #b39361, 0 18px 34px rgba(0,0,0,0.45); }
+    box-shadow: 0 2px 0 #c7ab78, 0 4px 0 #b39361, 0 6px 10px rgba(0,0,0,0.4); }
+  .buch-leer-blatt .buch-wahl { max-width: 860px; margin: 0 auto; }
   .buch-leer-titel { text-align: center; font-family: var(--buch-titel) !important; font-weight: 700; font-size: 34px; margin-bottom: 14px; color: var(--buch-tinte); }
 
-  @media (max-width: 1320px) {
-    .sheet.buch-bogen { grid-template-columns: minmax(0, 1fr) 128px; padding: 22px 14px 40px; }
-    .buch-seite { padding: 24px 24px 36px; }
+  @media (max-width: 1320px), (max-height: 860px) {
+    .buch-seite { padding: 14px 22px 6px; }
     .buch-rund { width: 46px; height: 46px; }
     .buch-rund b { font-size: 18px; }
-    .buch-liste { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
+    .sheet.buch-bogen .char-name { font-size: 27px; }
+    .buch-liste { font-size: 14px; line-height: 1.22; }
+  }
+  @media (max-width: 1320px) {
+    .sheet.buch-bogen { grid-template-columns: minmax(0, 1fr) 128px; padding: 14px 10px 28px 14px; }
+    .buch-liste { gap: 0 14px; }
+    .buch-liste small { display: none; }
     .buch-lz { font-size: 14px; padding-right: 8px; }
     .buch-leder-kopf .kopf-wort { display: none; }
+  }
+
+  /* Sehr niedriger Schirm: die linke Seite rückt noch einmal zusammen */
+  @media (max-height: 740px) {
+    .buch-rund { width: 38px; height: 38px; box-shadow: inset 0 0 0 2px #f3e7c9; }
+    .buch-rund b { font-size: 16px; }
+    .buch-rubrik { margin: 5px 0 3px; }
+    .buch-liste { font-size: 13.5px; line-height: 1.12; }
+    .sheet.buch-bogen .sheet-header { margin-bottom: 6px; padding-bottom: 4px; }
+    .buch-bogen .combat-box { padding: 2px 4px; }
+    .buch-bogen .hp-bar-container { margin-bottom: 6px; }
+    .buch-fuss { height: 24px; margin-top: 0; }
   }
 
   /* Kapitälchen und Titel im Buch — mit Vorrang vor der Grundschrift oben */
@@ -5893,7 +6013,6 @@
     --text-primary: #efe4cc; --text-secondary: #ddd0b4; --text-muted: #c9bc9e; --parchment: #efe4cc; --parchment-dim: #ddd0b4;
     --gold: #f0a89c; --gold-bright: #f6c0b4; --crimson-bright: #f0a89c; color: #efe4cc; }
   /* Die Lederköpfe: helle Schrift auf Leder */
-  .buch-kopfleiste .app-version { color: #e6cf8a; border-color: rgba(201,168,76,0.5); }
   body.buch-an :is(.ks-kopf, .kampf-kopf, .sf-kopf) :is(button, .ks-kartenknopf, .fl-mini, .kampf-kopf-x) {
     color: #efe0bf !important; border-color: rgba(201,168,76,0.5) !important; background: rgba(0,0,0,0.22) !important; }
   body.buch-an :is(.ks-kopf, .kampf-kopf) .ks-kartenknopf.an { background: rgba(201,168,76,0.22) !important; }
@@ -5907,8 +6026,6 @@
   body.buch-an .kampf-schirm :is(.kampf-ac, .kampf-zwischen-knopf, .kampf-temp) { color: #24507e; border-color: rgba(36,80,126,0.45); }
   body.buch-an .kampf-schirm :is(.kampf-hp-zahl b, .kampf-seite-zahl, .kampf-seite-text b, .kampf-seite-text i,
     .kampf-seite-kopf span, .kampf-hp-zahl i) { filter: brightness(0.45) saturate(1.25); }
-  /* Der DM-Schalter in der Leiste über dem Buch: hell auf Leder */
-  .buch-kopfleiste .btn-sync.dm { color: #f2b6de; border-color: rgba(242,182,222,0.6); }
   /* Der Fuß der Zauberkarte: hell wie die Karte, die Schule darin abgedunkelt */
   :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .spell-card-footer {
     background: rgba(90,54,33,0.08) !important; }
@@ -5918,3 +6035,5 @@
   :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .feature-zauber { color: #5a2f8a; border-color: #8a63b8; }
   :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .inv-wert { color: #5c4005; background: #f5ead0; border-color: #a88b58; }
   :is(.buch-seiten, body.buch-an .form-modal) .bild-ablage-text i { opacity: 1; }
+  /* Temporäre Trefferpunkte am Balken: blau und violett, aber lesbar */
+  .buch-seiten .hp-bar-label span > span[style*="color"] { filter: brightness(0.45) saturate(1.25); }
