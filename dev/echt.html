@@ -1442,9 +1442,13 @@
             ja('  … mit seiner Runde', /4/.test((document.querySelector('.kampf-schirm .kampf-runde') || {}).textContent || ''));
             ja('  … und ohne Hinweis, denn jetzt steht er ja hier', !document.querySelector('.kampf-server-hinweis'));
             // Eine angefangene Vorbereitung wird nicht ungefragt ersetzt.
+            // Erst beginnt sie, dann erscheint der Kampf beim Server: sonst
+            // holt ihn die Schleife, solange der Tracker noch leer ist.
+            window.wbKampfAnsagen = () => Promise.resolve({stand: 9, dm: true, ansagen: [], kampf_kurz: null});
+            window.wbKampfStand = () => Promise.resolve({stand: 9, dm: true, kampf: null});
             await beendenK();
-            serverKampfSetzen('Im Hof', 2);
             const ini = knopfMit('Alle Init.'); if (ini) { ini.click(); await ruhe(150); }
+            serverKampfSetzen('Im Hof', 2);
             const hinweisK = await warten(() => document.querySelector('.kampf-server-hinweis'), 20000);
             if (ja('Steht hier schon eine angefangene Vorbereitung, sagt der Tracker Bescheid', !!hinweisK
                    && /Im Hof/.test(hinweisK.textContent) && /Runde 2/.test(hinweisK.textContent),
@@ -1738,7 +1742,25 @@
           .find(b => /Merkmale/.test(b.textContent)));
         if (ja('Der Reiter Merkmale steht da', !!reiterM)) {
           reiterM.click(); await ruhe(200);
-          const karte = [...document.querySelectorAll('.feature-card')].find(k => /Bannstrahl/.test(k.textContent));
+          // Im Buch steckt das Merkmal in seiner Tasche und wird erst gezogen.
+          const holen = async (re) => {
+            if (WB_BUCH) {
+              const zr = document.querySelector('.zauber-zurueck');
+              if (zr) { zr.click(); await warten(() => !document.querySelector('.zauber-heraus'), 1500); }
+              const t = [...document.querySelectorAll('.tasche')].find(x => re.test(x.textContent));
+              if (t) { t.click(); await ruhe(150); }
+            }
+            return [...document.querySelectorAll('.feature-card')].find(k => re.test(k.textContent));
+          };
+          if (WB_BUCH) ja('Im Buch stecken die Merkmale in Taschen, nach Herkunft',
+            document.querySelectorAll('.merkmal-gruppe .tasche').length === JSON.parse(wbSpeicher.dnd_chars)[0].features.length && !document.querySelector('.feature-card'),
+            document.querySelectorAll('.merkmal-gruppe .tasche').length + ' Taschen');
+          let karte = await holen(/Bannstrahl/);
+          if (WB_BUCH) {
+            ja('  … ein Klick zieht die Karte heraus', !!karte && !!karte.closest('.zauber-heraus'));
+            const blass = kontrastPruefen('.zauber-heraus').filter(x => !x.aus);
+            ja('  … und sie ist lesbar', !blass.length, blass.map(x => x.wo + ' ' + x.v).join(' | '));
+          }
           const sichtbar = (el) => !!el && el.offsetParent !== null;
           // ── Der Bearbeitungsmodus ──
           // Ohne ihn ist der Bogen zum Lesen: kein Stift an der Karte,
@@ -1760,15 +1782,16 @@
           }
           // Beschreibungen kommen aus dem Rich-Text-Editor. Bis v5.18 standen
           // die Auszeichnungen als Text im Bogen.
-          const karteA = [...document.querySelectorAll('.feature-card')].find(k => /Aktionsschub/.test(k.textContent));
+          const karteA = await holen(/Aktionsschub/);
           if (karteA) {
-            karteA.click(); await ruhe(150);
+            if (!WB_BUCH) { karteA.click(); await ruhe(150); }
             const beschA = karteA.querySelector('.feature-card-desc');
             ja('Fettschrift im Merkmal wird gesetzt, nicht angezeigt',
                !!beschA && !!beschA.querySelector('b') && !/<b>/.test(beschA.textContent),
                (beschA || {}).textContent || 'keine Beschreibung');
-            karteA.click(); await ruhe(120);
+            if (!WB_BUCH) { karteA.click(); await ruhe(120); }
           }
+          karte = await holen(/Bannstrahl/);
           const stift = karte && karte.querySelector('.spell-edit-btn');
           if (ja('  … Bannstrahl lässt sich bearbeiten', sichtbar(stift))) {
             stift.click(); await ruhe(200);
@@ -1784,6 +1807,7 @@
           ja('Fertig macht den Bogen wieder zum Lesen', !sichtbar(
             ([...document.querySelectorAll('.feature-card')].find(k => /Bannstrahl/.test(k.textContent)) || document)
               .querySelector('.spell-edit-btn')));
+          { const zr = document.querySelector('.zauber-zurueck'); if (zr) { zr.click(); await ruhe(300); } }
         }
 
         // ── NSC: der Bogen, der nie in der Heldenauswahl steht ──────

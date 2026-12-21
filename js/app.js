@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.19.0';
+const HB_VERSION = 'v6.20.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -22554,22 +22554,24 @@ const BuchSeite = ({
     onAnimationEnd: () => setWende(null)
   }));
 };
-const ZauberTasche = ({
-  s,
+const Tasche = ({
+  name,
+  farbe,
+  tief,
   heraus,
-  onZiehen
+  ruht,
+  onZiehen,
+  children
 }) => {
-  const schule = SC[s.school] || SC.Hervorrufung;
-  const konz = /konzentration/i.test(s.duration || '');
   const karte = React.useRef(null);
   return React.createElement("button", {
     type: "button",
-    className: 'tasche' + (heraus ? ' leer' : '') + (s.prepared === false ? ' ruht' : ''),
+    className: 'tasche' + (heraus ? ' leer' : '') + (ruht ? ' ruht' : ''),
     "aria-expanded": heraus,
-    title: s.name + ' aus der Tasche ziehen',
+    title: name + ' aus der Tasche ziehen',
     style: {
-      '--schule': schule.border,
-      '--schule-tief': schule.bg
+      '--schule': farbe,
+      '--schule-tief': tief
     },
     onClick: () => {
       const r = karte.current.getBoundingClientRect();
@@ -22582,13 +22584,66 @@ const ZauberTasche = ({
   }, React.createElement("span", {
     className: "tasche-karte",
     ref: karte
-  }, React.createElement("b", null, s.name), React.createElement("i", null, s.school || '')), React.createElement("span", {
+  }, React.createElement("b", null, name)), React.createElement("span", {
     className: "tasche-vorn"
-  }, React.createElement("span", null, s.castingTime || '—'), konz && React.createElement("em", {
-    title: "Konzentration"
-  }, "Konz.")));
+  }, children));
 };
-const ZauberHeraus = ({
+const ZauberTasche = ({
+  s,
+  heraus,
+  onZiehen
+}) => {
+  const schule = SC[s.school] || SC.Hervorrufung;
+  return React.createElement(Tasche, {
+    name: s.name,
+    farbe: schule.border,
+    tief: schule.bg,
+    heraus: heraus,
+    ruht: s.prepared === false,
+    onZiehen: onZiehen
+  }, React.createElement("span", null, s.castingTime || '—'), /konzentration/i.test(s.duration || '') && React.createElement("em", {
+    title: "Konzentration"
+  }, "Konz."));
+};
+const MERKMAL_FARBEN = {
+  klasse: ['#94291f', '#3d100b'],
+  volk: ['#2f6b4a', '#12301f'],
+  hintergrund: ['#87631c', '#38260a'],
+  talent: ['#6c3a73', '#2c1430'],
+  chronik: ['#34558a', '#14233d'],
+  sonst: ['#6b4a2c', '#2b1a0d']
+};
+const MerkmalTasche = ({
+  held,
+  m,
+  art,
+  heraus,
+  onZiehen
+}) => {
+  const f = m.merkmal,
+    zeit = aktionsZeit(f, 'merkmal'),
+    mr = merkmalRessource(held, f);
+  const [farbe, tief] = MERKMAL_FARBEN[art] || MERKMAL_FARBEN.sonst;
+  const max = mr ? Math.max(0, +mr.r.max || 0) : 0;
+  const stufe = m.stufe ? 'Stufe ' + m.stufe : '';
+  const wort = (zeit || mr ? stufe : [m.name, stufe].filter(Boolean).join(' · ')) || (zeit || mr ? '' : {
+    volk: 'Volk',
+    hintergrund: 'Hintergrund',
+    talent: 'Talent',
+    chronik: 'Chronik'
+  }[art] || 'Merkmal');
+  return React.createElement(Tasche, {
+    name: f.name || 'Ohne Namen',
+    farbe: farbe,
+    tief: tief,
+    heraus: heraus,
+    onZiehen: onZiehen,
+    ruht: (f.effects || []).length > 0 && f.effectsActive === false
+  }, wort && React.createElement("span", null, wort), ZEIT_WORT[zeit] && React.createElement("em", null, ZEIT_WORT[zeit]), mr && React.createElement("strong", {
+    title: mr.r.name + ': ' + mr.rest + ' von ' + max + ' übrig'
+  }, max <= 4 ? '●'.repeat(mr.rest) + '○'.repeat(Math.max(0, max - mr.rest)) : mr.rest + '/' + max));
+};
+const KarteHeraus = ({
   von,
   onZu,
   children
@@ -22660,7 +22715,7 @@ const ZauberHeraus = ({
 
 // ==== js/src/3-sheet.jsx ====
 const SheetCtx = React.createContext(null);
-const BUCH_REITER = [["stats", "Überblick", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"], ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"], ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"], ["log", "Logbuch", "lz-rot"]];
+const BUCH_REITER = [["stats", "Überblick", "lz-violett", "🎯"], ["aktionen", "Aktionen", "lz-gruen", "⚔"], ["zauber", "Zauber", "lz-petrol", "✨"], ["merkmale", "Merkmale", "lz-braun", "⭐"], ["inventar", "Inventar", "lz-oliv", "🎒"], ["notizen", "Notizen", "lz-weinrot", "📜"], ["log", "Logbuch", "lz-rot", "📖"]];
 const Sheet = ({
   reiter
 } = {}) => {
@@ -23217,6 +23272,95 @@ const Sheet = ({
       }
     }, "\u2715"))));
   };
+  const merkmalKarte = (feat, heraus) => React.createElement("div", _extends({
+    key: feat.id,
+    className: "feature-card" + (exFeature === feat.id ? " expanded" : "") + (heraus ? " heraus" : ""),
+    "aria-expanded": exFeature === feat.id
+  }, heraus ? {
+    style: heraus
+  } : clickable(() => setExFeature(exFeature === feat.id ? null : feat.id), feat.name)), React.createElement("div", {
+    className: "feature-card-banner"
+  }, React.createElement("div", {
+    className: "feature-card-orb"
+  }, "\u2B50"), React.createElement("div", {
+    className: "feature-card-name"
+  }, feat.name), React.createElement("div", {
+    className: "feature-actions",
+    onClick: e => e.stopPropagation()
+  }, istChronikMerkmal(feat) ? React.createElement("span", {
+    className: "feature-gesperrt",
+    title: "Kommt aus der Chronik der Spielleitung"
+  }, "\uD83D\uDD70") : React.createElement(React.Fragment, null, React.createElement("button", {
+    className: "spell-edit-btn",
+    onClick: e => {
+      e.stopPropagation();
+      setFf({
+        effects: [],
+        effectsActive: true,
+        ...feat
+      });
+      setFfEditId(feat.id);
+      setShowFF(true);
+    }
+  }, "\u270E"), React.createElement("button", {
+    className: "spell-delete",
+    onClick: e => {
+      e.stopPropagation();
+      delFeature(feat.id);
+    }
+  }, "\u2715")))), React.createElement("div", {
+    className: "feature-card-body"
+  }, (feat.source || aktionsZeit(feat, 'merkmal') || feat.zauber) && React.createElement("div", {
+    className: "feature-kopfzeile"
+  }, feat.source && React.createElement("span", {
+    className: "feature-source"
+  }, feat.source), React.createElement(ZeitMarke, {
+    zeit: aktionsZeit(feat, 'merkmal')
+  }), feat.zauber && React.createElement("span", {
+    className: "feature-zauber",
+    title: "L\xF6st diesen Zauber aus"
+  }, "\u2192 ", feat.zauber)), feat.description && exFeature !== feat.id && React.createElement("div", {
+    className: "feature-auszug"
+  }, textAuszug(feat.description, 150)), (() => {
+    const mr = merkmalRessource(cur, feat);
+    if (!mr) return null;
+    return React.createElement("div", {
+      className: "feature-nutzen",
+      onClick: e => e.stopPropagation()
+    }, React.createElement(RessourcePunkte, {
+      r: mr.r,
+      kosten: mr.kosten
+    }), darfBearbeiten && React.createElement("button", {
+      type: "button",
+      className: "btn-benutzen klein",
+      disabled: !mr.reicht,
+      title: mr.reicht ? 'Einsetzen — ' + mr.r.name + ' −' + mr.kosten : 'Nicht genug ' + mr.r.name + ' übrig',
+      onClick: () => merkmalNutzen(feat.id)
+    }, "\u25B6 Einsetzen"));
+  })(), (feat.effects || []).length > 0 && React.createElement("div", {
+    className: "feature-fx",
+    onClick: e => e.stopPropagation()
+  }, React.createElement("div", {
+    className: "feature-fx-chips" + (feat.effectsActive === false ? " ruht" : "")
+  }, (feat.effects || []).map(e => React.createElement("span", {
+    key: e.id,
+    className: "fx-chip"
+  }, EFFECT_LABELS[e.target] || e.target, " ", effectText(e)))), React.createElement("button", {
+    className: "feature-fx-tog",
+    disabled: istChronikMerkmal(feat),
+    onClick: () => {
+      if (!istChronikMerkmal(feat)) toggleFeatureFx(feat.id);
+    },
+    "aria-pressed": feat.effectsActive !== false,
+    title: istChronikMerkmal(feat) ? 'Läuft mit der Chronik ab' : feat.effectsActive === false ? 'Einschalten' : 'Ausschalten'
+  }, feat.effectsActive === false ? '◇ Ruht' : '✦ Wirkt'))), feat.description && React.createElement("div", {
+    className: "feature-card-desc-wrap"
+  }, React.createElement("div", null, React.createElement("div", {
+    className: "feature-card-desc",
+    dangerouslySetInnerHTML: {
+      __html: sanitizeHtml(feat.description)
+    }
+  }))));
   const kopfKnoepfe = React.createElement("div", {
     className: "header-actions"
   }, isDmMode && React.createElement("button", {
@@ -24417,11 +24561,28 @@ const Sheet = ({
       color: "var(--gold)"
     },
     onClick: () => openTpl('weapon')
-  }, "\uD83D\uDCD6 Von Vorlage (SRD)"))), tab === "merkmale" && React.createElement(React.Fragment, null, React.createElement("div", {
-    style: {
-      marginTop: 24
-    }
+  }, "\uD83D\uDCD6 Von Vorlage (SRD)"))), tab === "merkmale" && React.createElement(React.Fragment, null, buchAn && merkmalGruppen(cur).map(g => React.createElement("div", {
+    className: "merkmal-gruppe",
+    key: g.gruppe
   }, React.createElement("div", {
+    className: "buch-rubrik"
+  }, g.gruppe), React.createElement("div", {
+    className: "taschen"
+  }, g.liste.map(m => React.createElement(MerkmalTasche, {
+    key: m.merkmal.id,
+    held: cur,
+    m: m,
+    art: g.art,
+    heraus: exFeature === m.merkmal.id,
+    onZiehen: von => {
+      zauberVon.current = von;
+      setExFeature(m.merkmal.id);
+    }
+  }))))), React.createElement("div", {
+    style: {
+      marginTop: buchAn ? 10 : 24
+    }
+  }, !buchAn && React.createElement("div", {
     className: "section-title",
     style: {
       marginBottom: 12
@@ -24433,95 +24594,9 @@ const Sheet = ({
       fontSize: 13,
       marginBottom: 12
     }
-  }, "Keine F\xE4higkeiten eingetragen.") : React.createElement("div", {
+  }, "Keine F\xE4higkeiten eingetragen.") : !buchAn && React.createElement("div", {
     className: "features-grid"
-  }, [...(cur.features || [])].sort((a, b) => (a.source || '').localeCompare(b.source || '', 'de') || a.name.localeCompare(b.name, 'de')).map(feat => React.createElement("div", _extends({
-    key: feat.id,
-    className: "feature-card" + (exFeature === feat.id ? " expanded" : ""),
-    "aria-expanded": exFeature === feat.id
-  }, clickable(() => setExFeature(exFeature === feat.id ? null : feat.id), feat.name)), React.createElement("div", {
-    className: "feature-card-banner"
-  }, React.createElement("div", {
-    className: "feature-card-orb"
-  }, "\u2B50"), React.createElement("div", {
-    className: "feature-card-name"
-  }, feat.name), React.createElement("div", {
-    className: "feature-actions",
-    onClick: e => e.stopPropagation()
-  }, istChronikMerkmal(feat) ? React.createElement("span", {
-    className: "feature-gesperrt",
-    title: "Kommt aus der Chronik der Spielleitung"
-  }, "\uD83D\uDD70") : React.createElement(React.Fragment, null, React.createElement("button", {
-    className: "spell-edit-btn",
-    onClick: e => {
-      e.stopPropagation();
-      setFf({
-        effects: [],
-        effectsActive: true,
-        ...feat
-      });
-      setFfEditId(feat.id);
-      setShowFF(true);
-    }
-  }, "\u270E"), React.createElement("button", {
-    className: "spell-delete",
-    onClick: e => {
-      e.stopPropagation();
-      delFeature(feat.id);
-    }
-  }, "\u2715")))), React.createElement("div", {
-    className: "feature-card-body"
-  }, (feat.source || aktionsZeit(feat, 'merkmal') || feat.zauber) && React.createElement("div", {
-    className: "feature-kopfzeile"
-  }, feat.source && React.createElement("span", {
-    className: "feature-source"
-  }, feat.source), React.createElement(ZeitMarke, {
-    zeit: aktionsZeit(feat, 'merkmal')
-  }), feat.zauber && React.createElement("span", {
-    className: "feature-zauber",
-    title: "L\xF6st diesen Zauber aus"
-  }, "\u2192 ", feat.zauber)), feat.description && exFeature !== feat.id && React.createElement("div", {
-    className: "feature-auszug"
-  }, textAuszug(feat.description, 150)), (() => {
-    const mr = merkmalRessource(cur, feat);
-    if (!mr) return null;
-    return React.createElement("div", {
-      className: "feature-nutzen",
-      onClick: e => e.stopPropagation()
-    }, React.createElement(RessourcePunkte, {
-      r: mr.r,
-      kosten: mr.kosten
-    }), darfBearbeiten && React.createElement("button", {
-      type: "button",
-      className: "btn-benutzen klein",
-      disabled: !mr.reicht,
-      title: mr.reicht ? 'Einsetzen — ' + mr.r.name + ' −' + mr.kosten : 'Nicht genug ' + mr.r.name + ' übrig',
-      onClick: () => merkmalNutzen(feat.id)
-    }, "\u25B6 Einsetzen"));
-  })(), (feat.effects || []).length > 0 && React.createElement("div", {
-    className: "feature-fx",
-    onClick: e => e.stopPropagation()
-  }, React.createElement("div", {
-    className: "feature-fx-chips" + (feat.effectsActive === false ? " ruht" : "")
-  }, (feat.effects || []).map(e => React.createElement("span", {
-    key: e.id,
-    className: "fx-chip"
-  }, EFFECT_LABELS[e.target] || e.target, " ", effectText(e)))), React.createElement("button", {
-    className: "feature-fx-tog",
-    disabled: istChronikMerkmal(feat),
-    onClick: () => {
-      if (!istChronikMerkmal(feat)) toggleFeatureFx(feat.id);
-    },
-    "aria-pressed": feat.effectsActive !== false,
-    title: istChronikMerkmal(feat) ? 'Läuft mit der Chronik ab' : feat.effectsActive === false ? 'Einschalten' : 'Ausschalten'
-  }, feat.effectsActive === false ? '◇ Ruht' : '✦ Wirkt'))), feat.description && React.createElement("div", {
-    className: "feature-card-desc-wrap"
-  }, React.createElement("div", null, React.createElement("div", {
-    className: "feature-card-desc",
-    dangerouslySetInnerHTML: {
-      __html: sanitizeHtml(feat.description)
-    }
-  })))))), React.createElement("button", {
+  }, [...(cur.features || [])].sort((a, b) => (a.source || '').localeCompare(b.source || '', 'de') || a.name.localeCompare(b.name, 'de')).map(feat => merkmalKarte(feat))), React.createElement("button", {
     className: "btn-add",
     onClick: () => {
       setFf({
@@ -24534,7 +24609,7 @@ const Sheet = ({
       setFfEditId(null);
       setShowFF(true);
     }
-  }, "+ F\xE4higkeit hinzuf\xFCgen")), React.createElement("div", {
+  }, "+ F\xE4higkeit hinzuf\xFCgen")), (!buchAn || bogenModus) && React.createElement("div", {
     className: "profs-grid"
   }, [{
     title: '🗣 Sprachen',
@@ -25944,6 +26019,8 @@ const Sheet = ({
   };
   const ort = Math.max(0, BUCH_REITER.findIndex(r => r[0] === tab));
   const gezogen = buchAn && tab === "zauber" && exSpell ? (cur.spells || []).find(s => s.id === exSpell) : null;
+  const gezogenM = buchAn && tab === "merkmale" && exFeature ? (cur.features || []).find(f => f.id === exFeature) : null;
+  const farbenM = gezogenM ? MERKMAL_FARBEN[merkmalHerkunft(cur, gezogenM).art] : null;
   if (buchAn) return React.createElement("div", {
     className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
   }, React.createElement("div", {
@@ -25987,21 +26064,30 @@ const Sheet = ({
       wort: BUCH_REITER[ort + 1][1],
       tun: () => wechseln(BUCH_REITER[ort + 1][0])
     } : null,
-    auflage: gezogen ? React.createElement(ZauberHeraus, {
+    auflage: gezogen ? React.createElement(KarteHeraus, {
       key: gezogen.id,
       von: zauberVon.current,
       onZu: () => setExSpell(null)
-    }, zauberKarte(gezogen, true)) : null
+    }, zauberKarte(gezogen, true)) : gezogenM ? React.createElement(KarteHeraus, {
+      key: gezogenM.id,
+      von: zauberVon.current,
+      onZu: () => setExFeature(null)
+    }, merkmalKarte(gezogenM, {
+      '--schule': farbenM[0],
+      '--schule-tief': farbenM[1]
+    })) : null
   }, inhalt))), React.createElement("nav", {
     className: "buch-lesezeichen",
     "aria-label": "Lesezeichen"
-  }, BUCH_REITER.map(([k, l, farbe]) => React.createElement("button", {
+  }, BUCH_REITER.map(([k, l, farbe, bild]) => React.createElement("button", {
     key: k,
     type: "button",
     className: "buch-lz " + farbe + (tab === k ? " an" : ""),
     "aria-current": tab === k ? "page" : undefined,
     onClick: () => wechseln(k)
-  }, l)), buchWerkzeuge && buchWerkzeuge()));
+  }, React.createElement("span", {
+    className: "buch-lz-bild"
+  }, bild), React.createElement("span", null, l))), buchWerkzeuge && buchWerkzeuge()));
   return React.createElement("div", {
     className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
   }, !reiter && React.createElement(React.Fragment, null, namensTeil, kopfTeil, reiterTeil), inhalt);

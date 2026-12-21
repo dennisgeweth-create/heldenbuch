@@ -1,5 +1,5 @@
 // Heldenbuch — das Buch-Gewand: eine Seite, die blättert, und die Taschen
-// der Zauber.
+// für Zauber und Merkmale.
 //
 // Eine Buchseite rollt nicht. BuchSeite misst ihren Inhalt, bricht ihn mit
 // buchSeiten (js/util.js) um und zeigt immer genau eine Seite; geblättert
@@ -135,32 +135,57 @@ const BuchSeite = ({ className, kennung, ort, davor, danach, kopf, auflage, chil
   );
 };
 
-// ── Die Zauber in ihren Taschen ─────────────────────────────────
+// ── Karten in Taschen: Zauber und Merkmale ──────────────────────
 // Von der Karte schaut nur der Kopf heraus. Ein Klick zieht sie aus der
 // Tasche; sie liegt dann gross auf der Seite, bis man sie zurücksteckt.
-const ZauberTasche = ({ s, heraus, onZiehen }) => {
-  const schule = SC[s.school] || SC.Hervorrufung;
-  const konz = /konzentration/i.test(s.duration || '');
+const Tasche = ({ name, farbe, tief, heraus, ruht, onZiehen, children }) => {
   const karte = React.useRef(null);
   return (
-    <button type="button" className={'tasche' + (heraus ? ' leer' : '') + (s.prepared === false ? ' ruht' : '')}
-      aria-expanded={heraus} title={s.name + ' aus der Tasche ziehen'}
-      style={{'--schule': schule.border, '--schule-tief': schule.bg}}
+    <button type="button" className={'tasche' + (heraus ? ' leer' : '') + (ruht ? ' ruht' : '')}
+      aria-expanded={heraus} title={name + ' aus der Tasche ziehen'}
+      style={{'--schule': farbe, '--schule-tief': tief}}
       onClick={() => { const r = karte.current.getBoundingClientRect();
         onZiehen({x: r.left + r.width / 2, y: r.top + r.height / 2, b: r.width}); }}>
-      <span className="tasche-karte" ref={karte}>
-        <b>{s.name}</b>
-        <i>{s.school || ''}</i>
-      </span>
-      <span className="tasche-vorn">
-        <span>{s.castingTime || '—'}</span>
-        {konz && <em title="Konzentration">Konz.</em>}
-      </span>
+      <span className="tasche-karte" ref={karte}><b>{name}</b></span>
+      <span className="tasche-vorn">{children}</span>
     </button>
   );
 };
 
-const ZauberHeraus = ({ von, onZu, children }) => {
+const ZauberTasche = ({ s, heraus, onZiehen }) => {
+  const schule = SC[s.school] || SC.Hervorrufung;
+  return (
+    <Tasche name={s.name} farbe={schule.border} tief={schule.bg} heraus={heraus} ruht={s.prepared === false} onZiehen={onZiehen}>
+      <span>{s.castingTime || '—'}</span>
+      {/konzentration/i.test(s.duration || '') && <em title="Konzentration">Konz.</em>}
+    </Tasche>
+  );
+};
+
+// Jede Herkunft hat ihre Farbe, wie jede Zauberschule.
+const MERKMAL_FARBEN = {
+  klasse: ['#94291f', '#3d100b'], volk: ['#2f6b4a', '#12301f'], hintergrund: ['#87631c', '#38260a'],
+  talent: ['#6c3a73', '#2c1430'], chronik: ['#34558a', '#14233d'], sonst: ['#6b4a2c', '#2b1a0d'],
+};
+const MerkmalTasche = ({ held, m, art, heraus, onZiehen }) => {
+  const f = m.merkmal, zeit = aktionsZeit(f, 'merkmal'), mr = merkmalRessource(held, f);
+  const [farbe, tief] = MERKMAL_FARBEN[art] || MERKMAL_FARBEN.sonst;
+  const max = mr ? Math.max(0, +mr.r.max || 0) : 0;
+  const stufe = m.stufe ? 'Stufe ' + m.stufe : '';
+  const wort = (zeit || mr ? stufe : [m.name, stufe].filter(Boolean).join(' · '))
+    || (zeit || mr ? '' : {volk: 'Volk', hintergrund: 'Hintergrund', talent: 'Talent', chronik: 'Chronik'}[art] || 'Merkmal');
+  return (
+    <Tasche name={f.name || 'Ohne Namen'} farbe={farbe} tief={tief} heraus={heraus} onZiehen={onZiehen}
+      ruht={(f.effects || []).length > 0 && f.effectsActive === false}>
+      {wort && <span>{wort}</span>}
+      {ZEIT_WORT[zeit] && <em>{ZEIT_WORT[zeit]}</em>}
+      {mr && <strong title={mr.r.name + ': ' + mr.rest + ' von ' + max + ' übrig'}>
+        {max <= 4 ? '●'.repeat(mr.rest) + '○'.repeat(Math.max(0, max - mr.rest)) : mr.rest + '/' + max}</strong>}
+    </Tasche>
+  );
+};
+
+const KarteHeraus = ({ von, onZu, children }) => {
   const karte = React.useRef(null);
   const weg = React.useRef(false);
   const fliegen = (heraus) => {

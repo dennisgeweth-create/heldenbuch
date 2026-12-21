@@ -39,7 +39,7 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 | ↳ `2p-anhang.jsx` | **PDF-Anhänge** an Gegenständen: stückweise hochladen (Server: `anhang_stueck`, `hb_anhang`, Datei unter `planer-dateien/`), das Feld im Gegenstandsdialog und der Leser: eine Seite oder aufgeschlagen als Buch (`pdfOffen`, `pdfBlaettern`), mit pdf.js 3.11 aus `vendor/pdfjs/` — **immer mit `isEvalSupported: false`** (CVE-2024-4367); scheitert pdf.js, liest der Browser selbst |
 | ↳ `2q-ankuendigung.jsx` | **Ankündigungen**: kurze Animation über dem Bildschirm bei Neuigkeiten (Post, Kampfbeginn, am Zug, Probe, Rast, Beute, Laden). `ankuendigen(art, text, unter)` von überall, `AnkuendigungsBuehne` einmal in der App; je Gerät abschaltbar (`hb_animationen`, Mein Konto). Vorschau: `dev/ankuendigung-schau.html` |
 | ↳ `2r-benutzen.jsx` | **Benutzen am Bogen** — das Fenster „Wirken“ (Grad, Ritual, ohne Platz) und der kurze Hinweis danach. Die Rechnung (`zauberWirken`, `gegenstandBenutzen`, `merkmalEinsetzen`, `ressourceEinsetzen`, Ladungen und `ladungenAuffuellen` für die Rast) steht in `js/util.js`; eingetragen wird in der App (`benutzt` → Bogen + `addLog`) |
-| ↳ `2s-buch.jsx` | **Das Buch-Gewand**: `BuchSeite` zeigt immer genau eine Seite und blättert (Umbruch: `buchSeiten` in `js/util.js`), `ZauberTasche` / `ZauberHeraus`. Auf den Seiten **kein `transform`, `filter` oder `container-type`** — das finge die Dialoge ein, die im Bogen aufgehen (`position: fixed`) |
+| ↳ `2s-buch.jsx` | **Das Buch-Gewand**: `BuchSeite` zeigt immer genau eine Seite und blättert (Umbruch: `buchSeiten` in `js/util.js`), die Taschen für Zauber und Merkmale (`Tasche`, `KarteHeraus`; Herkunft: `merkmalGruppen` in `js/util.js`). Auf den Seiten **kein `transform`, `filter` oder `container-type`** — das finge die Dialoge ein, die im Bogen aufgehen (`position: fixed`) |
 | ↳ `3-sheet.jsx` | Charakterbogen mit den sieben Reitern |
 | ↳ `3a-ausruestung.jsx` | Ausrüstungspuppe mit ihren Plätzen |
 | ↳ `3b-aufstieg.jsx` | Stufenaufstieg — Vorschau, dann übernehmen |
@@ -125,7 +125,9 @@ Der Buch-Lauf misst auch die Lesbarkeit (`dev/kontrast.js`, WCAG AA) —
 von Hand in jeder Konsole: `kontrastPruefen('.buch-seiten')`. Wer im Buch
 eine feste helle Farbe einführt, bekommt sie dort als Fund zurück. Die Seite trägt ein
 `viewport`-Meta und laeuft deshalb auch schmal: wer am Layout war, prueft
-sie einmal breit (1400) und einmal wie ein Telefon (390). Sie fährt die richtige
+sie einmal breit (1400) und einmal wie ein Telefon (390). Immer im
+vordersten Tab: im Hintergrund scheitern zwei Prüfungen des Trackers
+(„angefangene Vorbereitung“), ohne dass etwas kaputt ist. Sie fährt die richtige
 Anwendung hoch — dieselbe `js/app.js`, derselbe Startweg wie in der
 `index.html`, nur ohne Server — und klickt sich hindurch: DM-Modus, Held
 wählen, Bogen, „Als Text", kopieren, schließen. Unten steht, was gut war und

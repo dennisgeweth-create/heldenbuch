@@ -1,5 +1,30 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.20.0
+
+### Im Buch: auch die Merkmale stecken in Taschen
+
+- Geordnet nach **Herkunft** — Klasse samt Unterklasse, Volk, Hintergrund,
+  Talente —, jede in ihrer Farbe. Vorn auf dem Leder stehen Stufe, Bonus-
+  oder Reaktion und die Punkte, die noch übrig sind.
+- Ein Klick zieht die Karte heraus: Beschreibung, Effekte, „Einsetzen“ und
+  beim Bearbeiten der Stift. Zurück geht es wie bei den Zaubern — daneben
+  klicken, Esc oder „Zurück in die Tasche“.
+- Sprachen und Übungen stehen im Überblick; unter „Merkmale“ erscheinen
+  sie nur noch beim Bearbeiten.
+
+### Das Buch wie gemalt
+
+- Die Materialien aus v6.19 sahen aus wie Fotos und passten nicht zu
+  Schrift und Symbolen. Jetzt ist das Buch **eine Illustration mit Tiefe**:
+  glattes Leder mit Zwirn in der Rille, Bronze-Ecken mit Knauf und
+  gravierter Ranke, ein Stapel Blätter mit runden Ecken, abgestepptes
+  Satinbändchen, Schiefergrund.
+- **Lesezeichen mit Symbol** und Ziernaht; sie liegen auf dem Einband und
+  kommen zwischen den Blättern hervor, das offene hat einen Goldrand.
+- Karten in Bildrahmen, Kordel um die Attribute, eine Zierlinie unter dem
+  Namen, feine Tuscherahmen um die Werte.
+
 ## v6.19.0
 
 ### Das Buch liegt auf dem Tisch

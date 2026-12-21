@@ -18,10 +18,10 @@ const SheetCtx = React.createContext(null);
 // Knoepfe zum Wirken, nichts nachgebaut.
 // Die Reiter als Lesezeichen am Buchrand, jedes in seiner Farbe.
 const BUCH_REITER = [
-  ["stats", "Überblick", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"],
-  ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"],
-  ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"],
-  ["log", "Logbuch", "lz-rot"],
+  ["stats", "Überblick", "lz-violett", "🎯"], ["aktionen", "Aktionen", "lz-gruen", "⚔"],
+  ["zauber", "Zauber", "lz-petrol", "✨"], ["merkmale", "Merkmale", "lz-braun", "⭐"],
+  ["inventar", "Inventar", "lz-oliv", "🎒"], ["notizen", "Notizen", "lz-weinrot", "📜"],
+  ["log", "Logbuch", "lz-rot", "📖"],
 ];
 
 const Sheet = ({ reiter } = {}) => {
@@ -319,6 +319,86 @@ const Sheet = ({ reiter } = {}) => {
         </div>
       );
     };
+    // heraus: im Buch aus der Tasche gezogen — die Farben ihrer Herkunft.
+    const merkmalKarte = (feat, heraus) => (
+      <div key={feat.id} className={"feature-card"+(exFeature===feat.id?" expanded":"")+(heraus?" heraus":"")} aria-expanded={exFeature===feat.id}
+        {...(heraus ? {style: heraus} : clickable(()=>setExFeature(exFeature===feat.id?null:feat.id), feat.name))}>
+        <div className="feature-card-banner">
+          <div className="feature-card-orb">⭐</div>
+          <div className="feature-card-name">{feat.name}</div>
+          <div className="feature-actions" onClick={e=>e.stopPropagation()}>
+            {/* Was aus der Chronik kommt, wird dort gepflegt.
+                Hier geaendert waere es beim naechsten Tick
+                wieder ueberschrieben — also gar nicht erst
+                anbieten. */}
+            {istChronikMerkmal(feat) ? (
+              <span className="feature-gesperrt" title="Kommt aus der Chronik der Spielleitung">🕰</span>
+            ) : (
+              <>
+                {/* Das ganze Merkmal uebernehmen, nicht nur die drei
+                    Textfelder — sonst faellt beim Bearbeiten weg,
+                    was an Effekten daranhaengt. */}
+                <button className="spell-edit-btn" onClick={e=>{e.stopPropagation();setFf({effects:[],effectsActive:true,...feat});setFfEditId(feat.id);setShowFF(true);}}>✎</button>
+                <button className="spell-delete" onClick={e=>{e.stopPropagation();delFeature(feat.id);}}>✕</button>
+              </>
+            )}
+          </div>
+        </div>
+        <div className="feature-card-body">
+          {/* Quelle, und daneben, wann es drankommt und was es
+              ausloest — das stand bisher erst im aufgeklappten
+              Text, wenn ueberhaupt. */}
+          {(feat.source || aktionsZeit(feat, 'merkmal') || feat.zauber) && (
+            <div className="feature-kopfzeile">
+              {feat.source && <span className="feature-source">{feat.source}</span>}
+              <ZeitMarke zeit={aktionsZeit(feat, 'merkmal')} />
+              {feat.zauber && <span className="feature-zauber" title="Löst diesen Zauber aus">→ {feat.zauber}</span>}
+            </div>
+          )}
+          {/* Zugeklappt der Anfang der Beschreibung: eine Karte
+              mit nur einem Namen sagte nichts. */}
+          {feat.description && exFeature !== feat.id && (
+            <div className="feature-auszug">{textAuszug(feat.description, 150)}</div>
+          )}
+          {(() => {
+            const mr = merkmalRessource(cur, feat);
+            if (!mr) return null;
+            return (
+              <div className="feature-nutzen" onClick={e=>e.stopPropagation()}>
+                <RessourcePunkte r={mr.r} kosten={mr.kosten} />
+                {darfBearbeiten && (
+                  <button type="button" className="btn-benutzen klein" disabled={!mr.reicht}
+                    title={mr.reicht ? 'Einsetzen — ' + mr.r.name + ' −' + mr.kosten : 'Nicht genug ' + mr.r.name + ' übrig'}
+                    onClick={()=>merkmalNutzen(feat.id)}>▶ Einsetzen</button>
+                )}
+              </div>
+            );
+          })()}
+          {(feat.effects||[]).length>0 && (
+            <div className="feature-fx" onClick={e=>e.stopPropagation()}>
+              <div className={"feature-fx-chips"+(feat.effectsActive===false?" ruht":"")}>
+                {(feat.effects||[]).map(e=><span key={e.id} className="fx-chip">{EFFECT_LABELS[e.target]||e.target} {effectText(e)}</span>)}
+              </div>
+              <button className="feature-fx-tog" disabled={istChronikMerkmal(feat)}
+                onClick={()=>{ if (!istChronikMerkmal(feat)) toggleFeatureFx(feat.id); }}
+                aria-pressed={feat.effectsActive!==false}
+                title={istChronikMerkmal(feat) ? 'Läuft mit der Chronik ab'
+                      : feat.effectsActive===false?'Einschalten':'Ausschalten'}>
+                {feat.effectsActive===false ? '◇ Ruht' : '✦ Wirkt'}
+              </button>
+            </div>
+          )}
+        </div>
+        {feat.description && (
+          <div className="feature-card-desc-wrap">
+            {/* Die Beschreibung kommt aus dem Rich-Text-Editor und
+                ist HTML. Als Text ausgegeben stuenden hier die
+                Auszeichnungen selbst. */}
+            <div><div className="feature-card-desc" dangerouslySetInnerHTML={{__html:sanitizeHtml(feat.description)}} /></div>
+          </div>
+        )}
+      </div>
+    );
     // Die Knöpfe am Kopf: im Buch auf dem Lederrand, sonst rechts am Namen.
     const kopfKnoepfe = (
             <div className="header-actions">
@@ -1194,94 +1274,27 @@ const Sheet = ({ reiter } = {}) => {
             Fertigkeitsnachweise (vorher im Attribute-Tab). */}
         {tab==="merkmale" && (
           <>
-            <div style={{marginTop:24}}>
-              <div className="section-title" style={{marginBottom:12}}>⭐ Klassenfähigkeiten &amp; Merkmale</div>
+            {/* Im Buch stecken auch die Merkmale in Taschen, nach Herkunft. */}
+            {buchAn && merkmalGruppen(cur).map(g => (
+              <div className="merkmal-gruppe" key={g.gruppe}>
+                <div className="buch-rubrik">{g.gruppe}</div>
+                <div className="taschen">
+                  {g.liste.map(m => <MerkmalTasche key={m.merkmal.id} held={cur} m={m} art={g.art} heraus={exFeature===m.merkmal.id}
+                    onZiehen={von => { zauberVon.current = von; setExFeature(m.merkmal.id); }} />)}
+                </div>
+              </div>
+            ))}
+            <div style={{marginTop: buchAn ? 10 : 24}}>
+              {!buchAn && <div className="section-title" style={{marginBottom:12}}>⭐ Klassenfähigkeiten &amp; Merkmale</div>}
               {(cur.features||[]).length === 0
                 ? <div style={{color:"var(--text-muted)",fontStyle:"italic",fontSize:13,marginBottom:12}}>Keine Fähigkeiten eingetragen.</div>
-                : <div className="features-grid">{[...(cur.features||[])].sort((a,b)=>(a.source||'').localeCompare(b.source||'','de')||a.name.localeCompare(b.name,'de')).map(feat => (
-                    <div key={feat.id} className={"feature-card"+(exFeature===feat.id?" expanded":"")} aria-expanded={exFeature===feat.id}
-                      {...clickable(()=>setExFeature(exFeature===feat.id?null:feat.id), feat.name)}>
-                      <div className="feature-card-banner">
-                        <div className="feature-card-orb">⭐</div>
-                        <div className="feature-card-name">{feat.name}</div>
-                        <div className="feature-actions" onClick={e=>e.stopPropagation()}>
-                          {/* Was aus der Chronik kommt, wird dort gepflegt.
-                              Hier geaendert waere es beim naechsten Tick
-                              wieder ueberschrieben — also gar nicht erst
-                              anbieten. */}
-                          {istChronikMerkmal(feat) ? (
-                            <span className="feature-gesperrt" title="Kommt aus der Chronik der Spielleitung">🕰</span>
-                          ) : (
-                            <>
-                              {/* Das ganze Merkmal uebernehmen, nicht nur die drei
-                                  Textfelder — sonst faellt beim Bearbeiten weg,
-                                  was an Effekten daranhaengt. */}
-                              <button className="spell-edit-btn" onClick={e=>{e.stopPropagation();setFf({effects:[],effectsActive:true,...feat});setFfEditId(feat.id);setShowFF(true);}}>✎</button>
-                              <button className="spell-delete" onClick={e=>{e.stopPropagation();delFeature(feat.id);}}>✕</button>
-                            </>
-                          )}
-                        </div>
-                      </div>
-                      <div className="feature-card-body">
-                        {/* Quelle, und daneben, wann es drankommt und was es
-                            ausloest — das stand bisher erst im aufgeklappten
-                            Text, wenn ueberhaupt. */}
-                        {(feat.source || aktionsZeit(feat, 'merkmal') || feat.zauber) && (
-                          <div className="feature-kopfzeile">
-                            {feat.source && <span className="feature-source">{feat.source}</span>}
-                            <ZeitMarke zeit={aktionsZeit(feat, 'merkmal')} />
-                            {feat.zauber && <span className="feature-zauber" title="Löst diesen Zauber aus">→ {feat.zauber}</span>}
-                          </div>
-                        )}
-                        {/* Zugeklappt der Anfang der Beschreibung: eine Karte
-                            mit nur einem Namen sagte nichts. */}
-                        {feat.description && exFeature !== feat.id && (
-                          <div className="feature-auszug">{textAuszug(feat.description, 150)}</div>
-                        )}
-                        {(() => {
-                          const mr = merkmalRessource(cur, feat);
-                          if (!mr) return null;
-                          return (
-                            <div className="feature-nutzen" onClick={e=>e.stopPropagation()}>
-                              <RessourcePunkte r={mr.r} kosten={mr.kosten} />
-                              {darfBearbeiten && (
-                                <button type="button" className="btn-benutzen klein" disabled={!mr.reicht}
-                                  title={mr.reicht ? 'Einsetzen — ' + mr.r.name + ' −' + mr.kosten : 'Nicht genug ' + mr.r.name + ' übrig'}
-                                  onClick={()=>merkmalNutzen(feat.id)}>▶ Einsetzen</button>
-                              )}
-                            </div>
-                          );
-                        })()}
-                        {(feat.effects||[]).length>0 && (
-                          <div className="feature-fx" onClick={e=>e.stopPropagation()}>
-                            <div className={"feature-fx-chips"+(feat.effectsActive===false?" ruht":"")}>
-                              {(feat.effects||[]).map(e=><span key={e.id} className="fx-chip">{EFFECT_LABELS[e.target]||e.target} {effectText(e)}</span>)}
-                            </div>
-                            <button className="feature-fx-tog" disabled={istChronikMerkmal(feat)}
-                              onClick={()=>{ if (!istChronikMerkmal(feat)) toggleFeatureFx(feat.id); }}
-                              aria-pressed={feat.effectsActive!==false}
-                              title={istChronikMerkmal(feat) ? 'Läuft mit der Chronik ab'
-                                    : feat.effectsActive===false?'Einschalten':'Ausschalten'}>
-                              {feat.effectsActive===false ? '◇ Ruht' : '✦ Wirkt'}
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                      {feat.description && (
-                        <div className="feature-card-desc-wrap">
-                          {/* Die Beschreibung kommt aus dem Rich-Text-Editor und
-                              ist HTML. Als Text ausgegeben stuenden hier die
-                              Auszeichnungen selbst. */}
-                          <div><div className="feature-card-desc" dangerouslySetInnerHTML={{__html:sanitizeHtml(feat.description)}} /></div>
-                        </div>
-                      )}
-                    </div>
-                  ))}</div>
+                : !buchAn && <div className="features-grid">{[...(cur.features||[])].sort((a,b)=>(a.source||'').localeCompare(b.source||'','de')||a.name.localeCompare(b.name,'de')).map(feat => merkmalKarte(feat))}</div>
               }
               <button className="btn-add" onClick={()=>{setFf({name:'',source:'',description:'',effects:[],effectsActive:true});setFfEditId(null);setShowFF(true);}}>+ Fähigkeit hinzufügen</button>
             </div>
-            {/* Sprachen, Werkzeuge, Waffen & Rüstungen */}
-            <div className="profs-grid">
+            {/* Sprachen, Werkzeuge, Waffen & Rüstungen — im Buch stehen sie
+                im Überblick, hier nur zum Ändern. */}
+            {(!buchAn || bogenModus) && <div className="profs-grid">
               {[
                 {title:'🗣 Sprachen', items:languages, add:addLanguage, del:delLanguage, placeholder:'z.B. Gemeinsprache, Elfisch'},
                 {title:'🔧 Werkzeugsfähigkeiten', items:toolProfs, add:addToolProf, del:delToolProf, placeholder:'z.B. Diebeswerkzeug'},
@@ -1311,7 +1324,7 @@ const Sheet = ({ reiter } = {}) => {
                   </div>
                 </div>
               ))}
-            </div>
+            </div>}
           </>
         )}
 
@@ -1515,7 +1528,7 @@ const Sheet = ({ reiter } = {}) => {
                       const unpreparedSpells = sbl[l].filter(s => s.prepared===false && tagFilterFn(s));
                       const renderSpell = s => zauberKarte(s);
                       // Im Buch stecken die Zauber in Taschen; gezogen liegt
-                      // die Karte auf der Seite (ZauberHeraus, unten).
+                      // die Karte auf der Seite (KarteHeraus, unten).
                       const zauberListe = (liste, ruht) => buchAn ? (
                         <div className="taschen">
                           {liste.map(s => <ZauberTasche key={s.id} s={s} heraus={exSpell===s.id}
@@ -2024,6 +2037,8 @@ const Sheet = ({ reiter } = {}) => {
 
     const ort = Math.max(0, BUCH_REITER.findIndex(r => r[0] === tab));
     const gezogen = buchAn && tab === "zauber" && exSpell ? (cur.spells||[]).find(s => s.id === exSpell) : null;
+    const gezogenM = buchAn && tab === "merkmale" && exFeature ? (cur.features||[]).find(f => f.id === exFeature) : null;
+    const farbenM = gezogenM ? MERKMAL_FARBEN[merkmalHerkunft(cur, gezogenM).art] : null;
     if (buchAn) return (
       <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
                       + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")}>
@@ -2050,18 +2065,22 @@ const Sheet = ({ reiter } = {}) => {
               davor={ort > 0 ? {wort: BUCH_REITER[ort-1][1], tun: ()=>wechseln(BUCH_REITER[ort-1][0])} : null}
               danach={ort < BUCH_REITER.length-1 ? {wort: BUCH_REITER[ort+1][1], tun: ()=>wechseln(BUCH_REITER[ort+1][0])} : null}
               auflage={gezogen ? (
-                <ZauberHeraus key={gezogen.id} von={zauberVon.current} onZu={()=>setExSpell(null)}>
+                <KarteHeraus key={gezogen.id} von={zauberVon.current} onZu={()=>setExSpell(null)}>
                   {zauberKarte(gezogen, true)}
-                </ZauberHeraus>
+                </KarteHeraus>
+              ) : gezogenM ? (
+                <KarteHeraus key={gezogenM.id} von={zauberVon.current} onZu={()=>setExFeature(null)}>
+                  {merkmalKarte(gezogenM, {'--schule': farbenM[0], '--schule-tief': farbenM[1]})}
+                </KarteHeraus>
               ) : null}>
               {inhalt}
             </BuchSeite>
           </div>
         </div>
         <nav className="buch-lesezeichen" aria-label="Lesezeichen">
-          {BUCH_REITER.map(([k, l, farbe]) => (
+          {BUCH_REITER.map(([k, l, farbe, bild]) => (
             <button key={k} type="button" className={"buch-lz " + farbe + (tab === k ? " an" : "")}
-              aria-current={tab === k ? "page" : undefined} onClick={()=>wechseln(k)}>{l}</button>
+              aria-current={tab === k ? "page" : undefined} onClick={()=>wechseln(k)}><span className="buch-lz-bild">{bild}</span><span>{l}</span></button>
           ))}
           {buchWerkzeuge && buchWerkzeuge()}
         </nav>

@@ -1,16 +1,16 @@
-# Heldenbuch — die Materialien des Buch-Gewands, gerechnet statt gemalt.
+# Heldenbuch — die Materialien des Buch-Gewands, gerechnet.
 #
 #   python dev/gewand-bilder.py            alle Bilder nach bilder/gewand/
 #   python dev/gewand-bilder.py leder      nur eines
 #
-# Braucht numpy und Pillow, sonst nichts; keine fremden Vorlagen. Jedes
-# Material ist ein Hoehenprofil, das von links oben beleuchtet wird: aus der
-# Neigung kommt das Streulicht, aus dem Winkel zum Betrachter der Glanz, aus
-# den Tiefen der Schatten. Alles in doppelter Aufloesung (background-size
-# ist die Haelfte), die Kacheln sind nahtlos.
+# Braucht numpy und Pillow, sonst nichts; keine fremden Vorlagen. Der Blick
+# ist der einer Buchillustration: glatte, weich schattierte Flaechen, klare
+# Kanten mit dunkler Kontur, dazu die kleinen Dinge — Naht, Kerben, Nieten.
+# Jede Form ist ein Hoehenprofil, das von links oben beleuchtet wird. Alles
+# in doppelter Aufloesung (background-size ist die Haelfte), Kacheln nahtlos.
 import os, sys
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 ZIEL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'bilder', 'gewand')
 LICHT = np.array([-0.48, -0.60, 0.64]); LICHT = LICHT / np.linalg.norm(LICHT)
@@ -69,94 +69,81 @@ def sichern(name, rgb, alpha=None, guete=84):
     Image.fromarray(b).save(p, quality=guete, method=6)
     print('%-16s %4d x %-4d %5.0f KB' % (name, b.shape[1], b.shape[0], os.path.getsize(p) / 1024))
 
-# ── Leder: grobe Narbung aus zwei Zellgroessen, dazwischen Falten ──
-def lederrelief(n, saat):
+# ── Leder: glatt, mit feiner Pore und Pinselwolken ──
+def feinrelief(n, saat, zelle=9):
     Y, X = np.mgrid[0:n, 0:n].astype(float)
-    vx, vy = rauschen(n, n, 3.0, saat) * 5, rauschen(n, n, 3.0, saat + 1) * 5
-    a1, a2 = zellen(n, 16, saat + 2, X + vx, Y + vy); b1, b2 = zellen(n, 8, saat + 3, X + vx, Y + vy)
-    gross = np.sin(np.clip((a2 - a1) / 9, 0, 1) * np.pi / 2); klein = np.sin(np.clip((b2 - b1) / 5, 0, 1) * np.pi / 2)
-    druck = stufe(-1.2, 1.4, rauschen(n, n, 2.6, saat + 4))      # wo es abgegriffen ist, liegt die Narbe flacher
-    h = gross * (0.9 + 1.7 * druck) + klein * 0.45 + rauschen(n, n, 1.2, saat + 5) * 0.10
-    h += -np.exp(-(rauschen(n, n, 2.8, saat + 6) / 0.03) ** 2) * 0.9
-    return weich(h, 1.25), druck
+    vx, vy = rauschen(n, n, 2.6, saat) * 4, rauschen(n, n, 2.6, saat + 1) * 4
+    a1, a2 = zellen(n, zelle, saat + 2, X + vx, Y + vy)
+    h = np.sin(np.clip((a2 - a1) / (zelle * 0.55), 0, 1) * np.pi / 2)
+    return weich(h, 1.0) + rauschen(n, n, 1.4, saat + 3) * 0.12
 
 def leder():
     n = 1024
-    h, druck = lederrelief(n, 11)
-    N = normalen(h * 1.25); tiefe = np.clip((h - weich(h, 7)) * 0.26 + 0.92, 0.45, 1.10)
-    fleck = rauschen(n, n, 3.0, 40)
-    grund = farbe(112, 65, 37) * (1 + 0.10 * fleck[..., None]) * (1 + 0.07 * (1 - druck))[..., None]
-    c = grund * (0.20 + 1.12 * licht(N))[..., None] * tiefe[..., None]
-    c = c + farbe(255, 214, 170) * (glanz(N, 22) * 0.17 * (0.5 + 0.7 * (1 - druck)))[..., None]
-    sichern('leder', c, guete=80)
-    # Dieselbe Narbe ohne Farbe, um Grau 50 % herum: legt sich mit
+    h = feinrelief(n, 11); N = normalen(h * 0.62)
+    l = 1 + (licht(N) / LICHT[2] - 1) * 0.55
+    wolke = rauschen(n, n, 2.8, 40) * 0.055 + rauschen(n, n, 2.2, 41, sx=0.35) * 0.035
+    kratz = np.exp(-(rauschen(n, n, 2.5, 42, sx=0.5) / 0.018) ** 2) * stufe(0.4, 1.4, rauschen(n, n, 2.8, 43))
+    c = farbe(98, 60, 40) * (l * (1 + wolke) - kratz * 0.10)[..., None]
+    c = c + farbe(255, 205, 160) * (glanz(N, 30) * 0.035)[..., None]
+    sichern('leder', c, guete=74)
+    # Dieselbe Pore ohne Farbe, um Grau 50 % herum: legt sich mit
     # background-blend-mode: hard-light auf jede Lederfarbe. Flach, weil
     # Schrift darauf steht.
-    m = (0.20 + 1.12 * licht(N)) * tiefe + glanz(N, 26) * 0.2
-    m = 0.5 + (m - m.mean()) * 0.34
-    sichern('narbe', np.asarray(Image.fromarray((np.clip(m, 0, 1) * 255).astype('uint8')).resize((640, 640), Image.LANCZOS)) / 255.0, guete=76)
+    m = 0.5 + (l - l.mean()) * 0.42 + rauschen(n, n, 2.4, 44) * 0.022
+    sichern('narbe', np.asarray(Image.fromarray((np.clip(m, 0, 1) * 255).astype('uint8')).resize((512, 512), Image.LANCZOS)) / 255.0, guete=70)
 
-# ── Pergament: Wolken, Fasern, feines Korn ──
+# ── Pergament: warm und glatt, mit weichen Wolken und wenigen Fasern ──
 def pergament():
     n = 1200; r = np.random.default_rng(7)
-    def fasern(zahl, lang, dick):
-        b = Image.new('L', (n, n), 0); d = ImageDraw.Draw(b)
-        for _ in range(zahl):
-            x, y = r.uniform(0, n, 2); w = r.uniform(0, 2 * np.pi); k = r.normal(0, 0.05); p = []
-            for _ in range(int(r.uniform(0.4, 1) * lang / 5)):
-                p.append((x, y)); x += 5 * np.cos(w); y += 5 * np.sin(w); w += k + r.normal(0, 0.05)
-            t = int(r.uniform(60, 255))
-            for ox in (-n, 0, n):
-                for oy in (-n, 0, n):
-                    q = [(a + ox, b2 + oy) for a, b2 in p]
-                    if any(-20 < a < n + 20 and -20 < b2 < n + 20 for a, b2 in q): d.line(q, fill=t, width=dick)
-        return weich(np.asarray(b) / 255.0, 0.8)
-    hell, dunkel = fasern(900, 150, 1), fasern(620, 90, 1)
-    wolke = rauschen(n, n, 2.9, 21); fein = rauschen(n, n, 1.7, 22); korn = rauschen(n, n, 0.7, 23, tief=60)
-    N = normalen(weich(rauschen(n, n, 1.25, 24), 0.9) * 0.23 + (hell - dunkel) * 0.30)
-    l = (licht(N) / LICHT[2] - 1) * 0.42
-    ton = 0.022 * wolke + 0.010 * fein + 0.006 * korn + l + 0.020 * hell - 0.055 * dunkel
-    c = farbe(240, 226, 194) * (1 + ton)[..., None]
-    c = c - farbe(4, 12, 26) * np.clip(rauschen(n, n, 3.1, 25), 0, 3)[..., None] * 0.36      # Vergilbung
-    stock = stufe(2.55, 3.4, rauschen(n, n, 1.9, 26))                                         # Stockflecken
-    c = c * (1 - stock[..., None] * farbe(20, 42, 70))
-    sichern('pergament', c, guete=78)
+    b = Image.new('L', (n, n), 0); d = ImageDraw.Draw(b)
+    for _ in range(420):
+        x, y = r.uniform(0, n, 2); w = r.uniform(0, 2 * np.pi); k = r.normal(0, 0.06); p = []
+        for _ in range(int(r.uniform(5, 20))):
+            p.append((x, y)); x += 5 * np.cos(w); y += 5 * np.sin(w); w += k + r.normal(0, 0.05)
+        for ox in (-n, 0, n):
+            for oy in (-n, 0, n):
+                q = [(a + ox, c + oy) for a, c in p]
+                if any(-20 < a < n + 20 and -20 < c < n + 20 for a, c in q): d.line(q, fill=int(r.uniform(50, 220)), width=1)
+    faser = weich(np.asarray(b) / 255.0, 0.8)
+    N = normalen(weich(rauschen(n, n, 1.3, 24), 1.0) * 0.12)
+    ton = 0.020 * rauschen(n, n, 3.0, 21) + 0.009 * rauschen(n, n, 2.0, 22) + (licht(N) / LICHT[2] - 1) * 0.32 - 0.045 * faser
+    c = farbe(241, 222, 184) * (1 + ton)[..., None]
+    c = c - farbe(5, 14, 28) * np.clip(rauschen(n, n, 3.1, 25), 0, 3)[..., None] * 0.42
+    sichern('pergament', c, guete=74)
 
-# ── Der Tisch: Nussbaumbretter ──
-def tisch():
-    h, w, zahl = 1250, 2000, 5; bh = h // zahl
-    raus = np.zeros((h, w, 3)); r = np.random.default_rng(3)
-    for i in range(zahl):
-        Y, X = np.mgrid[0:bh, 0:w].astype(float); s = 100 + i * 17
-        biege = rauschen(bh, w, 3.4, s, sx=5, sy=0.6) * 34 + rauschen(bh, w, 2.4, s + 1, sx=9, sy=1) * 5
-        mitte = r.uniform(-120, bh + 120)
-        ring = np.abs(Y - mitte + biege)
-        lage = ring / 15 + 0.55 * np.sin(ring / 43)
-        jahr = (lage % 1.0); jahr = stufe(0, 0.72, jahr) * (1 - stufe(0.86, 1.0, jahr))
-        strich = rauschen(bh, w, 1.3, s + 2, sx=70, sy=1)
-        poren = stufe(1.15, 2.4, rauschen(bh, w, 0.75, s + 3, sx=42, sy=1))
-        ton = 0.62 + 0.40 * jahr + 0.085 * strich - 0.34 * poren + 0.05 * rauschen(bh, w, 3, s + 4, sx=3)
-        ton *= r.uniform(0.84, 1.12)
-        N = normalen(strich * 0.10 - poren * 0.85 + jahr * 0.5)
-        rand = np.minimum(Y, bh - 1 - Y); fuge = stufe(0, 9, rand)
-        kante = np.where(Y < 11, 0.10 * np.exp(-((Y - 6) / 2.6) ** 2), 0)
-        b = farbe(88, 55, 34) * ton[..., None] * (0.35 + 0.95 * licht(N) / 1.0)[..., None]
-        b = b * (0.14 + 0.86 * fuge)[..., None] + farbe(255, 215, 165) * (glanz(N, 18) * 0.035 + kante * 0.5)[..., None]
-        raus[i * bh:(i + 1) * bh] = b
-    sichern('tisch', raus, guete=68)
+# ── Der Grund unter dem Buch: Schiefer, kaum mehr als ein Hauch ──
+def grund():
+    n = 1024
+    N = normalen(weich(rauschen(n, n, 1.5, 50), 1.2) * 0.35)
+    ton = 0.035 * rauschen(n, n, 2.8, 51) + 0.02 * rauschen(n, n, 2.2, 52, sx=4) + (licht(N) / LICHT[2] - 1) * 0.35
+    sichern('grund', farbe(56, 62, 72) * (1 + ton)[..., None], guete=70)
 
-# ── Messing: Umgebung spiegeln statt nur beleuchten ──
-def messing(h, mask, patina=1.0, saat=5, kratzer=0.05, grund=(196, 150, 72)):
-    k = rauschen(*h.shape, 1.0, saat) * kratzer
-    N = normalen(h + k, 'rand')
-    oben = -N[1] * 0.80 - N[0] * 0.58
-    # Heller Himmel links oben, dunkler Horizont, warmer Abglanz vom Tisch.
-    um = 0.40 + 0.75 * stufe(0.02, 0.62, oben) - 0.33 * np.exp(-((oben + 0.12) / 0.16) ** 2) * (N[2] < 0.985) + 0.16 * stufe(0.35, 0.9, -oben)
-    c = farbe(*grund) * um[..., None]
-    c = c + farbe(255, 236, 190) * (glanz(N, 70) * 0.75 + stufe(0.55, 0.8, oben) * 0.18)[..., None]
-    tief = np.clip((weich(h, 5) - h) * 0.22, 0, 1) * patina
-    fleck = np.clip(rauschen(*h.shape, 2.2, saat + 1) * 0.10 + 0.08, 0, 0.4) * patina
-    return c * (1 - tief[..., None] * farbe(205, 215, 225)) * (1 - fleck[..., None] * farbe(120, 140, 170))
+# ── Metall: matte, warme Bronze mit dunkler Kontur ──
+def bezier(p0, p1, p2, p3, n=14):
+    t = np.linspace(0, 1, n)[:, None]; p0, p1, p2, p3 = map(np.array, (p0, p1, p2, p3))
+    return list(map(tuple, (1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3))
+
+def abstand(X, Y, pts):
+    """Abstand zum geschlossenen Linienzug, innen positiv."""
+    f = np.full(X.shape, 9e9); innen = np.zeros(X.shape, bool)
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+        vx, vy = x1 - x0, y1 - y0; l = vx * vx + vy * vy
+        if l < 1e-9: continue
+        t = np.clip(((X - x0) * vx + (Y - y0) * vy) / l, 0, 1)
+        f = np.minimum(f, np.hypot(X - x0 - t * vx, Y - y0 - t * vy))
+        if y0 != y1: innen ^= ((y0 > Y) != (y1 > Y)) & (X < (x1 - x0) * (Y - y0) / (y1 - y0) + x0)
+    return np.where(innen, f, -f)
+
+def metall(h, d, saat, grund=(133, 110, 88)):
+    N = normalen(h, 'rand')
+    L = licht(N)
+    fleck = rauschen(*h.shape, 2.4, saat) * 0.05 + rauschen(*h.shape, 1.6, saat + 1) * 0.025
+    kratz = np.exp(-(rauschen(*h.shape, 2.4, saat + 2, sx=0.4, sy=1.4) / 0.02) ** 2) * 0.10
+    c = farbe(*grund) * ((0.30 + 1.05 * L) * (1 + fleck) - kratz)[..., None]
+    c = c + farbe(255, 240, 214) * (glanz(N, 16) * 0.22 + glanz(N, 60) * 0.34)[..., None] * stufe(0.62, 0.95, L)[..., None]
+    tief = np.clip((weich(h, 7) - h) * 0.10, 0, 0.55)
+    c = c * (1 - tief[..., None] * farbe(200, 215, 230))
+    return c * (0.34 + 0.66 * stufe(0.4, 3.4, d))[..., None]                    # die Kontur
 
 def mit_schatten(c, a, dx, dy, s, staerke):
     p = np.zeros_like(a); p[dy:, dx:] = a[:a.shape[0] - dy, :a.shape[1] - dx]
@@ -164,119 +151,102 @@ def mit_schatten(c, a, dx, dy, s, staerke):
     al = a + sch * (1 - a)
     return c * (a / np.maximum(al, 1e-6))[..., None], al
 
-def kuppel(X, Y, x, y, r, hoch): return hoch * np.sqrt(np.clip(1 - ((X - x) ** 2 + (Y - y) ** 2) / r ** 2, 0, 1))
+def verkleinern(a, n): return np.asarray(Image.fromarray(a.astype('float32')).resize((n, n), Image.BOX))
+
+def knauf(h, X, Y, x, y, r, hoch, ring):
+    q = np.hypot(X - x, Y - y)
+    h = h - 2.2 * np.exp(-((q - r - ring) / 1.8) ** 2)                          # eingelassene Rille
+    k = hoch * np.sqrt(np.clip(1 - (q / r) ** 2, 0, 1)) ** 0.9
+    return np.where(q < r, 8 + k, h), q
 
 def ecken():
-    n = 232; U = 3
+    n = 224; U = 3
     Y, X = np.mgrid[0:n * U, 0:n * U].astype(float) / U
-    x, y = X - 10, Y - 10                                        # Ecke aussen links oben
-    w = np.arctan2(y, x)
-    bogen = 176 + 13 * np.cos((w - np.pi / 4) * 8) - 34 * np.cos((w - np.pi / 4) * 2) ** 6
-    innen = bogen - np.hypot(np.maximum(x, 0), np.maximum(y, 0)) # > 0 innerhalb
-    R = 22; eck = R - np.hypot(np.minimum(x - R, 0), np.minimum(y - R, 0))
-    aussen = np.where((x < R) & (y < R), eck, np.minimum(x, y))
-    d = np.minimum(innen, aussen)
-    mask = stufe(-0.4, 0.6, d)
-    h = 7 * np.sqrt(np.clip(d / 6, 0, 1)) + 3.2 * np.exp(-((d - 10) / 3.0) ** 2) - 2.0 * np.exp(-((d - 17) / 1.7) ** 2)
-    # Getriebenes Rankenwerk: Schnoerkel laengs der Diagonale, gespiegelt
-    feld = np.full(X.shape, 99.0)
-    def linie(pts):
-        nonlocal feld
-        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            vx, vy = x1 - x0, y1 - y0; t = np.clip(((x - x0) * vx + (y - y0) * vy) / (vx * vx + vy * vy + 1e-9), 0, 1)
-            feld = np.minimum(feld, np.hypot(x - x0 - t * vx, y - y0 - t * vy))
-    t = np.linspace(0, 1, 26)
-    for sp in (0, 1):
-        ran = [(62 + 66 * a, 30 + 9 * np.sin(a * 5.2)) for a in t]
-        sch = [(128 - 15 * np.sin(a * 5.6) * (1 - a * 0.62), 36 + 15 * (1 - np.cos(a * 5.6)) * (1 - a * 0.62) * 0.62) for a in t]
-        blatt = [(66 + 26 * a, 58 + 13 * np.sin(a * 3.1)) for a in t]
-        for p in (ran, sch, blatt): linie([(b, a) for a, b in p] if sp else p)
-    h += 3.6 * np.exp(-(feld / 3.1) ** 2) * stufe(12, 24, d)
-    for px, py, r, ho in ((46, 46, 19, 13), (150, 20, 8, 6), (20, 150, 8, 6)):
-        q = np.hypot(x - px, y - py)
-        h += 2.6 * np.exp(-((q - r - 4) / 2.2) ** 2)
-        k = kuppel(x, y, px, py, r, ho); h = np.where(q < r, h * 0.25 + k + 3, h)
-    # Hammerschlag
-    h += rauschen(*h.shape, 3.2, 60, tief=5) * 0.42
-    klein = lambda a: np.asarray(Image.fromarray(a.astype('float32')).resize((n, n), Image.BOX))
+    x, y = X - 12, Y - 12
+    lang, breit = 178, 56
+    bogen = bezier((0, 30), (0, 10), (10, 0), (30, 0), 12)
+    ende = bezier((lang - 8, 0), (lang + 3, 0), (lang + 2, 10), (lang - 2, 18), 7)
+    zunge = bezier((lang - 2, 18), (lang - 8, 36), (lang - 18, 40), (lang - 34, 42), 10)
+    kehle = bezier((lang - 34, 42), (breit + 44, 44), (breit + 34, breit + 4), (breit + 16, breit + 16), 14)
+    halb = ende + zunge + kehle
+    pts = bogen + halb + [(b, a) for a, b in reversed(halb)]
+    d = abstand(x, y, pts)
+    h = 8 * np.sqrt(np.clip(1 - (1 - np.clip(d / 8, 0, 1)) ** 2, 0, 1))         # gerundete Kante
+    h = h - 1.9 * np.exp(-((d - 14) / 1.5) ** 2) + 0.9 * np.exp(-((d - 17.5) / 1.6) ** 2)   # Zierrille
+    # Ranke auf beiden Armen: gravierte Welle mit Tropfen
+    for a, b in ((x, y), (y, x)):
+        im = stufe(82, 90, a) * stufe(lang - 26, lang - 34, a) * stufe(19, 22, d)
+        welle = np.abs(b - 25 - 4.2 * np.sin((a - 82) / 9.2))
+        h = h - 1.7 * np.exp(-(welle / 1.5) ** 2) * im
+    h, q = knauf(h, x, y, 46, 46, 21, 16, 5)
+    for px, py in ((lang - 17, 17), (17, lang - 17)):
+        h, _ = knauf(h, x, y, px, py, 5.6, 4.5, 2.6)
+    h = h + rauschen(*h.shape, 3.0, 60, tief=5) * 0.22
+    mask = stufe(-0.5, 0.5, d)
     for name, fx, fy in (('lo', 0, 0), ('ro', 1, 0), ('lu', 0, 1), ('ru', 1, 1)):
         dreh = lambda a: (a[:, ::-1] if fx else a)[::-1 if fy else 1]
-        c = messing(dreh(h) * U * 0.62, None, saat=70 + fx + 2 * fy, kratzer=0.022)
-        c = np.dstack([klein(np.clip(c[..., i], 0, 1.2)) for i in range(3)]); a = np.clip(klein(dreh(mask)), 0, 1)
-        c, al = mit_schatten(c, a, 3, 5, 4, 0.62)
-        sichern('ecke-' + name, c, al, guete=86)
+        kontur = np.minimum(d, np.abs(q - 21) * 1.3 + 0.9)
+        c = metall(dreh(h) * U * 0.40, dreh(kontur), 70)
+        c = np.dstack([verkleinern(np.clip(c[..., i], 0, 1.2), n) for i in range(3)]); a = np.clip(verkleinern(dreh(mask), n), 0, 1)
+        c, al = mit_schatten(c, a, 2, 5, 4, 0.60)
+        sichern('ecke-' + name, c, al, guete=88)
 
 def medaille():
     n = 176; U = 3; Y, X = np.mgrid[0:n * U, 0:n * U].astype(float) / U
-    m = n / 2 - 3; x, y = X - n / 2, Y - n / 2 + 1; q = np.hypot(x, y); w = np.arctan2(y, x)
-    r = m - 5
-    ring = 6.5 * np.sqrt(np.clip(1 - ((q - (r - 9)) / 9.5) ** 2, 0, 1))
-    k = 44; wk = (w / (2 * np.pi) * k) % 1 - 0.5
-    perl = np.hypot(wk * 2 * np.pi * (r - 9) / k, q - (r - 9)); ring = np.where(np.abs(q - (r - 9)) < 5.6, 3.4 + 5.2 * np.sqrt(np.clip(1 - (perl / 4.9) ** 2, 0, 1)), ring)
-    steg = 3.4 * np.sqrt(np.clip(1 - ((q - (r - 21)) / 2.6) ** 2, 0, 1))
-    c = messing((ring + steg) * U * 0.7, None, saat=90, kratzer=0.05)
-    # Innen: Elfenbein, leicht gewoelbt, mit dem Schatten des Rings
-    ri = r - 23; hi = 7 * np.sqrt(np.clip(1 - (q / (ri * 1.9)) ** 2, 0, 1)) * 4
-    Ni = normalen(hi * U * 0.55 + rauschen(n * U, n * U, 1.6, 95) * 0.05, 'rand')
-    elf = farbe(250, 239, 212) * (0.60 + 0.58 * licht(Ni))[..., None]
-    sch = np.exp(-np.clip(ri - np.hypot(x - 2.5, y - 3.5), 0, 99) / 5.0) * 0.55 + np.exp(-np.clip(ri - q, 0, 99) / 2.2) * 0.35
-    elf = elf * (1 - np.clip(sch, 0, 0.8)[..., None] * farbe(150, 190, 235))
-    t = stufe(ri - 0.5, ri + 0.5, q)[..., None]; c = elf * (1 - t) + c * t
-    kl = lambda a: np.asarray(Image.fromarray(a.astype('float32')).resize((n, n), Image.BOX))
-    a = np.clip(kl(stufe(r + 0.6, r - 0.6, q)), 0, 1); c = np.dstack([kl(np.clip(c[..., i], 0, 1.2)) for i in range(3)])
-    c, al = mit_schatten(c, a, 1, 3, 2.2, 0.55)
-    sichern('medaille', c, al, guete=88)
+    x, y = X - n / 2, Y - n / 2 + 1; q = np.hypot(x, y); w = np.arctan2(y, x); r = n / 2 - 8
+    band_ = 15.0
+    t = np.clip((r - q) / band_, 0, 1); ring = 7 * np.sqrt(np.clip(1 - (2 * t - 1) ** 2, 0, 1))
+    seil = np.sin(w * 40 + (r - q) * 0.42)                                       # gedrehte Kordel im Reif
+    ring = ring + 0.9 * seil * stufe(0.12, 0.3, t) * stufe(0.88, 0.7, t)
+    steg = 2.6 * np.sqrt(np.clip(1 - ((q - (r - band_ - 3)) / 2.4) ** 2, 0, 1))
+    d = np.minimum(r - q, np.abs(q - (r - band_)) + 0.6)
+    c = metall((ring + steg) * U * 0.55, np.where(q > r - band_ - 5, d, 9), 90, grund=(150, 118, 74))
+    ri = r - band_ - 5
+    elf = farbe(249, 236, 205) * (1.02 - 0.10 * np.clip((x + y) / (2 * ri) + 0.3, 0, 1))[..., None]
+    sch = np.exp(-np.clip(ri - np.hypot(x - 2.5, y - 3.5), 0, 99) / 6.0) * 0.50 + np.exp(-np.clip(ri - q, 0, 99) / 2.0) * 0.40
+    elf = elf * (1 - np.clip(sch, 0, 0.85)[..., None] * farbe(140, 185, 230))
+    m = stufe(ri - 0.6, ri + 0.6, q)[..., None]; c = elf * (1 - m) + c * m
+    a = np.clip(verkleinern(stufe(r + 0.6, r - 0.6, q), n), 0, 1); c = np.dstack([verkleinern(np.clip(c[..., i], 0, 1.2), n) for i in range(3)])
+    c, al = mit_schatten(c, a, 1, 3, 2.2, 0.50)
+    sichern('medaille', c, al, guete=90)
 
-# ── Das Lesebaendchen: Seidensatin mit weichen Falten ──
+# ── Das Lesebaendchen: Satin mit abgesteppten Kanten ──
 def band():
-    h, w = 768, 48; Y, X = np.mgrid[0:h, 0:w].astype(float)
-    zug = rauschen(h, 1, 3.0, 31)[:, 0]; zug2 = rauschen(h, 1, 3.0, 32)[:, 0]
-    u = (X + 0.5) / w
-    woelb = 9 * np.sin(np.pi * u) ** 0.8 + 2.6 * np.sin(2 * np.pi * (u * 1.35 + 0.10 * zug[:, None])) + 1.4 * np.sin(2 * np.pi * (u * 2.4 + 0.16 * zug2[:, None]))
-    gy = (np.roll(woelb, -1, 0) - np.roll(woelb, 1, 0)) / 2; gx = np.gradient(woelb, axis=1)
-    l = np.sqrt(gx ** 2 + gy ** 2 + 1); N = (-gx / l, -gy / l, 1 / l)
-    faden = 1 + 0.055 * np.sin(Y * np.pi * 2 / 3) + 0.035 * np.random.default_rng(4).standard_normal((h, 1)) + 0.03 * np.random.default_rng(5).standard_normal((h, w))
-    # Satin glaenzt quer zum Faden: der Glanz haengt nur an der Neigung in x
-    satin = np.exp(-((N[0] - 0.22 * -1) / 0.20) ** 2)
-    c = farbe(158, 20, 24) * ((0.30 + 0.92 * licht(N)) * faden)[..., None] + farbe(255, 120, 100) * (satin * faden * 0.34)[..., None]
-    kante = stufe(0, 3.2, np.minimum(X, w - 1 - X)); c = c * (0.42 + 0.58 * kante)[..., None]
+    h, w = 768, 56; Y, X = np.mgrid[0:h, 0:w].astype(float); u = (X + 0.5) / w
+    zug = rauschen(h, 1, 3.4, 31)[:, 0][:, None] * 0.030
+    hell = np.exp(-((u - 0.34 - zug) / 0.115) ** 2) * 0.62 + np.exp(-((u - 0.74 + zug * 0.7) / 0.075) ** 2) * 0.20
+    form = 0.52 + 0.50 * np.sin(np.pi * np.clip(u, 0, 1)) ** 0.7
+    faden = 1 + 0.020 * np.sin(Y * np.pi * 2 / 4) + 0.018 * np.random.default_rng(4).standard_normal((h, 1))
+    c = farbe(150, 14, 30) * (form * faden)[..., None] + farbe(236, 60, 72) * (hell * faden)[..., None] * 0.55
+    for kx in (6.5, w - 6.5):                                                      # Steppnaht
+        an = ((Y % 12) < 7.5) * np.exp(-((X - kx) / 1.1) ** 2)
+        c = c * (1 - 0.40 * np.exp(-((X - kx) / 2.0) ** 2))[..., None] + farbe(214, 70, 74) * (an * 0.55)[..., None]
+    rand = np.minimum(X, w - 1 - X); c = c * (0.40 + 0.60 * stufe(0, 3.4, rand))[..., None]
     sichern('band', c, guete=86)
 
-# ── Die Naht: gewachster Faden, als Rahmen fuer border-image (32 je Seite) ──
+# ── Die Naht: Zwirn in einer gedrueckten Rille, fuer border-image (32 je Seite) ──
 def naht():
     n = 96; U = 4; Y, X = np.mgrid[0:n * U, 0:n * U].astype(float) / U
     rgb = np.zeros((n * U, n * U, 3)); al = np.zeros((n * U, n * U))
-    def stich(cx, cy, quer):
+    def dazu(farbe_, a):
         nonlocal rgb, al
-        u, v = (X - cx, Y - cy) if not quer else (Y - cy, X - cx)
-        v = v - 0.10 * u; lang, r = 9.0, 3.1
-        d = np.hypot(np.maximum(np.abs(u) - lang, 0), v)
-        rille = np.exp(-(np.hypot(np.maximum(np.abs(u) - lang - 2, 0), v) / 4.8) ** 2) * 0.55
-        loch = np.exp(-((np.hypot(np.abs(u) - lang - 3.6, v)) / 2.2) ** 2) * 0.9
-        a = np.maximum(rille, loch); al = np.maximum(al, a)
-        m = stufe(r + 0.4, r - 0.4, d); ho = np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1))
-        dreh = 0.5 + 0.5 * np.sin((u * 1.0 + v * 1.5) * 2.1)
-        lage = -v / r * (0.75 if not quer else 0.6)
-        ton = 0.42 + 0.42 * ho + 0.30 * lage * ho + 0.16 * dreh * ho - 0.32 * stufe(lang - 3.5, lang + 2.5, np.abs(u))
-        c = farbe(226, 198, 146) * ton[..., None]
-        rgb = rgb * (1 - m[..., None]) + c * m[..., None]; al = al * (1 - m) + m
-    for q in (48,): stich(q, 16, False); stich(q, 80, False); stich(16, q, True); stich(80, q, True)
-    kl = lambda a: np.asarray(Image.fromarray(a.astype('float32')).resize((n, n), Image.BOX))
-    a = kl(al); c = np.dstack([kl(rgb[..., i] * al) for i in range(3)]) / np.maximum(a, 1e-6)[..., None]
+        neu = a + al * (1 - a)
+        rgb = (farbe_ * a[..., None] + rgb * (al * (1 - a))[..., None]) / np.maximum(neu, 1e-6)[..., None]; al = neu
+    for m, quer, vor in ((16, 0, 1), (80, 0, -1), (16, 1, 1), (80, 1, -1)):
+        A, B = (X, Y) if not quer else (Y, X)
+        # Die Rille laeuft als Rahmen durch, in den Ecken schliesst sie sich
+        innen = stufe(14.5, 16, A) * stufe(81.5, 80, A)
+        dazu(farbe(24, 12, 6), np.exp(-((B - m) / 2.6) ** 2) * 0.55 * innen)
+        dazu(farbe(255, 214, 170), np.exp(-((B - m - 3.6) / 1.1) ** 2) * 0.16 * innen)
+    for m, quer in ((16, 0), (80, 0), (16, 1), (80, 1)):
+        A, B = (X, Y) if not quer else (Y, X)
+        d = np.hypot(np.maximum(np.abs(A - 48) - 8.2, 0), B - m); r = 1.9
+        ho = np.sqrt(np.clip(1 - (d / r) ** 2, 0, 1))
+        ton = 0.62 + 0.42 * ho - 0.20 * (B - m) / r + 0.10 * np.sin((A + B * 1.4) * 1.9)
+        dazu(farbe(188, 132, 88) * ton[..., None], stufe(r + 0.4, r - 0.4, d))
+    a = verkleinern(al, n); c = np.dstack([verkleinern(rgb[..., i] * al, n) for i in range(3)]) / np.maximum(a, 1e-6)[..., None]
     sichern('naht', c, a, guete=90)
 
-# ── Der Buchschnitt: Blatt auf Blatt ──
-def schnitt():
-    r = np.random.default_rng(9); h, w = 28, 1024
-    blatt = np.repeat(r.uniform(0.62, 1.06, 40), 2)[:h + 8]
-    wog = rauschen(1, w, 2.6, 33)[0] * 1.1; zeile = np.arange(h)[:, None] + wog[None, :]
-    i = np.clip(zeile, 0, h + 5); lo = np.floor(i).astype(int); t = i - lo
-    ton = blatt[lo] * (1 - t) + blatt[lo + 1] * t
-    ton = ton * (1 + 0.05 * rauschen(h, w, 1.2, 34, sx=8)) * (1 - 0.50 * (np.arange(h) / h) ** 1.4)[:, None]
-    c = farbe(232, 212, 170) * ton[..., None]
-    sichern('schnitt-unten', c, guete=82)
-    sichern('schnitt-seite', c.transpose(1, 0, 2), guete=82)
-
-ALLE = dict(leder=leder, pergament=pergament, tisch=tisch, ecken=ecken, medaille=medaille, band=band, naht=naht, schnitt=schnitt)
+ALLE = dict(leder=leder, pergament=pergament, grund=grund, ecken=ecken, medaille=medaille, band=band, naht=naht)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or ALLE): ALLE[n]()

@@ -2494,3 +2494,41 @@ const buchSeiten = (teile, gesamt, hoehe) => {
   if (ende - von > 1 || !seiten.length) seiten.push({von: Math.round(von), bis: ende});
   return seiten;
 };
+
+// ── Woher ein Merkmal kommt ─────────────────────────────────────
+// Die Quelle ist freier Text: „Kämpfer 3", „SRD 5.1 · Champion 3",
+// „Bergzwergin", „Talent · Mensch 4". Fuer die Taschen im Buch wird daraus
+// eine Gruppe — die Unterklasse steckt bei ihrer Klasse — und die Stufe.
+const MERKMAL_GRUPPEN = ['klasse', 'volk', 'hintergrund', 'talent', 'chronik', 'sonst'];
+const merkmalHerkunft = (held, merkmal) => {
+  const c = held || {}, roh = String((merkmal && merkmal.source) || '').trim();
+  const teile = roh.split(/\s+·\s+/).filter(Boolean);
+  const m = /^(.*?)[\s,]*(?:Stufe\s*)?(\d+)$/i.exec(teile[teile.length - 1] || '');
+  const name = m && m[1].trim() ? m[1].trim() : (teile[teile.length - 1] || '');
+  const stufe = m ? +m[2] : 0;
+  if (typeof istChronikMerkmal === 'function' && istChronikMerkmal(merkmal)) return {art: 'chronik', gruppe: 'Aus der Chronik', name: '', stufe: 0};
+  if (/^talent/i.test(roh)) return {art: 'talent', gruppe: 'Talente', name: /^talent/i.test(name) ? '' : name, stufe};
+  const gleich = (a) => !!a && !!name && String(a).toLowerCase() === name.toLowerCase();
+  for (const k of [{charClass: c.charClass, subclass: c.subclass}, ...(c.multiclasses || [])]) {
+    if (gleich(k.charClass)) return {art: 'klasse', gruppe: k.charClass, name: '', stufe};
+    if (gleich(k.subclass)) return {art: 'klasse', gruppe: k.charClass, name, stufe};
+  }
+  // „Halbling" gehoert zum Volk „Halbling (Leichtfuß)".
+  if (gleich(c.race) || (name.length > 3 && String(c.race || '').toLowerCase().startsWith(name.toLowerCase())))
+    return {art: 'volk', gruppe: c.race, name: '', stufe};
+  if (gleich(c.background)) return {art: 'hintergrund', gruppe: c.background, name: '', stufe};
+  return {art: 'sonst', gruppe: name || 'Sonstiges', name: '', stufe};
+};
+const merkmalGruppen = (held) => {
+  const gruppen = [];
+  ((held && held.features) || []).forEach(f => {
+    const h = merkmalHerkunft(held, f);
+    let g = gruppen.find(x => x.gruppe === h.gruppe);
+    if (!g) { g = {gruppe: h.gruppe, art: h.art, liste: []}; gruppen.push(g); }
+    g.liste.push({merkmal: f, name: h.name, stufe: h.stufe});
+  });
+  gruppen.forEach(g => g.liste.sort((a, b) => a.stufe - b.stufe
+    || String(a.merkmal.name || '').localeCompare(String(b.merkmal.name || ''), 'de')));
+  return gruppen.sort((a, b) => MERKMAL_GRUPPEN.indexOf(a.art) - MERKMAL_GRUPPEN.indexOf(b.art)
+    || a.gruppe.localeCompare(b.gruppe, 'de'));
+};

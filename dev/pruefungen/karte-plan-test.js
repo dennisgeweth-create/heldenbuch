@@ -196,5 +196,23 @@ const gross = buchSeiten([{o: 0, u: 1000}, ...reihe(50, 18, 2)], 1000, 400);
 wahr('ein Teil, der hoeher ist als die Seite, bricht an seinen Zeilen', gross.length === 3 && gross[1].von === 400);
 wahr('ohne messbare Hoehe eine Seite', buchSeiten(karten, 990, 0).length === 1);
 
+// ── Woher ein Merkmal kommt ──────────────────────────────────────
+const hk = {charClass: 'Kämpfer', subclass: 'Champion', race: 'Halbling (Leichtfuß)', background: 'Soldat',
+  multiclasses: [{charClass: 'Magier', level: 2, subclass: 'Erkenntnis'}]};
+const her = (source) => { const h = merkmalHerkunft(hk, {source}); return [h.art, h.gruppe, h.name, h.stufe]; };
+ist('Klasse mit Stufe', her('Kämpfer 3'), ['klasse', 'Kämpfer', '', 3]);
+ist('die Unterklasse steckt bei ihrer Klasse', her('SRD 5.1 · Champion 3'), ['klasse', 'Kämpfer', 'Champion', 3]);
+ist('  … auch bei der zweiten Klasse', her('Erkenntnis 2'), ['klasse', 'Magier', 'Erkenntnis', 2]);
+ist('das Volk ohne seinen Zusatz', her('Halbling'), ['volk', 'Halbling (Leichtfuß)', '', 0]);
+ist('der Hintergrund', her('Soldat'), ['hintergrund', 'Soldat', '', 0]);
+ist('ein Talent', her('Talent · Kämpfer 4'), ['talent', 'Talente', 'Kämpfer', 4]);
+ist('ohne Quelle: Sonstiges', her(''), ['sonst', 'Sonstiges', '', 0]);
+ist('was niemand kennt, behaelt seinen Namen', her('Segen des Mondes'), ['sonst', 'Segen des Mondes', '', 0]);
+const gr = merkmalGruppen({...hk, features: [{name: 'B', source: 'Soldat'}, {name: 'Z', source: 'Kämpfer 1'},
+  {name: 'A', source: 'Champion 3'}, {name: 'C', source: 'Kämpfer 1'}]});
+ist('Gruppen: Klasse zuerst, darin nach Stufe und Name', gr.map(g => [g.gruppe, g.liste.map(x => x.merkmal.name).join('')]),
+  [['Kämpfer', 'CZA'], ['Soldat', 'B']]);
+ist('ohne Merkmale keine Gruppe', merkmalGruppen({}), []);
+
 console.log('\n' + gut + ' Pruefungen gut, ' + schlecht + ' schlecht.');
 process.exit(schlecht ? 1 : 0);
