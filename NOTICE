@@ -75,3 +75,16 @@ Marken
 Dungeons & Dragons und D&D sind Marken von Wizards of the Coast LLC.
 Das Heldenbuch ist ein unabhängiges Werkzeug und steht in keiner
 Verbindung zu Wizards of the Coast.
+
+
+Schriften des Buch-Gewands
+--------------------------
+
+Im Ordner vendor/fonts/ liegen die Schriften
+
+    Alegreya, Alegreya SC   © The Alegreya Project Authors
+    Cormorant SC            © The Cormorant Project Authors
+
+unter der SIL Open Font License 1.1 — der Wortlaut steht daneben in
+vendor/fonts/OFL-alegreya.txt, OFL-alegreyasc.txt und OFL-cormorantsc.txt.
+Geladen von Google Fonts, nur der lateinische Zeichensatz.

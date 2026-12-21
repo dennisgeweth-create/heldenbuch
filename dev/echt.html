@@ -350,6 +350,7 @@
   <script src="../js/icons.js?v=dev"></script>
   <script src="../js/gegenstaende.js?v=dev"></script>
   <script src="../js/app.js?v=dev"></script>
+  <script src="kontrast.js?v=dev"></script>
   <script>
     // ── Der Durchgang ──────────────────────────────────────────────
     // Geklickt wird, was ein Mensch klicken wuerde: gesucht wird nach
@@ -593,6 +594,16 @@
             if (zu) { zu.click(); await ruhe(100); }
             ja('  … und schließt wieder', !document.querySelector('.buch-wahl-schwebe'));
           }
+          // Lesbar auf Pergament: jeder Reiter, gegen WCAG AA (dev/kontrast.js).
+          const unlesbar = [];
+          for (const lz of [...document.querySelectorAll('.buch-lz')]) {
+            lz.click(); await ruhe(120);
+            kontrastPruefen('.buch-seiten, .buch-kopfleiste').filter(x => !x.aus)
+              .forEach(x => unlesbar.push(lz.textContent + ': ' + x.wo + ' «' + x.text.slice(0, 20) + '» ' + x.v));
+          }
+          const attrLz = [...document.querySelectorAll('.buch-lz')].find(b => /Attribute/.test(b.textContent));
+          if (attrLz) { attrLz.click(); await ruhe(120); }
+          ja('  … jeder Reiter ist lesbar (Kontrast ≥ 4,5:1)', unlesbar.length === 0, unlesbar.slice(0, 4).join(' | '));
         }
         const notizReiter = reiter('Notizen');
         if (ja('Der Reiter Notizen steht da', !!notizReiter)) {

@@ -53,7 +53,10 @@ Options -Indexes
   ExpiresByType text/css "access plus 1 year"
   ExpiresByType application/javascript "access plus 1 year"
   ExpiresByType text/javascript "access plus 1 year"
+  # Die Schriften des Buchs (vendor/fonts/) ändern sich nie unter ihrem Namen.
+  ExpiresByType font/woff2 "access plus 1 year"
 </IfModule>
+AddType font/woff2 .woff2
 
 # PHP-Dateien schützen (außer api.php)
 <FilesMatch "^(?!api\.php$).*\.php$">

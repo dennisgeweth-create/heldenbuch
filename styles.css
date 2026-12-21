@@ -5645,8 +5645,24 @@
      Buch — links der Held, rechts der Reiter, die Reiter als Lesezeichen.
      Die Pergamentfarben gelten nur im Buch; was darin aufgeht (Dialoge
      des Bogens), nimmt sie mit. Konzept: dev/buch-ansichten.html */
+  /* Die Schriften des Buchs — mitgeliefert, SIL Open Font License
+     (vendor/fonts/OFL-*.txt). Der Browser lädt sie erst, wenn das Buch an ist. */
+  @font-face { font-family: 'Alegreya'; src: url('vendor/fonts/alegreya.woff2') format('woff2');
+    font-weight: 400 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Alegreya'; src: url('vendor/fonts/alegreya-kursiv.woff2') format('woff2');
+    font-weight: 400 900; font-style: italic; font-display: swap; }
+  @font-face { font-family: 'Alegreya SC'; src: url('vendor/fonts/alegreya-sc-500.woff2') format('woff2');
+    font-weight: 400 600; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Alegreya SC'; src: url('vendor/fonts/alegreya-sc-700.woff2') format('woff2');
+    font-weight: 700 900; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Cormorant SC'; src: url('vendor/fonts/cormorant-sc-600.woff2') format('woff2');
+    font-weight: 400 600; font-style: normal; font-display: swap; }
+  @font-face { font-family: 'Cormorant SC'; src: url('vendor/fonts/cormorant-sc-700.woff2') format('woff2');
+    font-weight: 700 900; font-style: normal; font-display: swap; }
   body.buch-an {
-    --buch-schrift: 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, 'Times New Roman', serif;
+    --buch-schrift: 'Alegreya', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
+    --buch-kapital: 'Alegreya SC', 'Alegreya', 'Palatino Linotype', Georgia, serif;
+    --buch-titel: 'Cormorant SC', 'Alegreya SC', 'Palatino Linotype', Georgia, serif;
     --buch-leder: linear-gradient(160deg, #6a4029 0%, #5b3621 45%, #3a2214 100%);
     --buch-tinte: #33241a;
     --buch-rot: #8f1d1d;
@@ -5658,7 +5674,7 @@
   .buch-kopfleiste { position: sticky; top: 0; z-index: 15; display: flex; align-items: center; gap: 12px;
     flex-wrap: wrap; padding: 7px 16px; background: linear-gradient(180deg, #4a2c1a, #2f1b10);
     border-bottom: 1px solid rgba(201,168,76,0.5); box-shadow: 0 4px 12px rgba(0,0,0,0.35); }
-  .buch-marke { font-family: var(--buch-schrift); font-variant: small-caps; letter-spacing: 0.08em; font-size: 20px;
+  .buch-marke { font-family: var(--buch-titel); font-weight: 700; letter-spacing: 0.08em; font-size: 22px;
     color: #e6cf8a; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   .buch-kopfleiste .sidebar-tools { display: flex; flex-wrap: wrap; gap: 5px; flex: 1; min-width: 0; }
   .buch-kopfleiste .sidebar-tools > :last-child:nth-child(odd) { grid-column: auto; }
@@ -5669,21 +5685,54 @@
   .buch-kopf-rechts { display: flex; align-items: center; gap: 10px; margin-left: auto; }
   .buch-kopf-rechts .sync-actions { margin: 0; }
 
-  /* Die Pergamentfarben: dieselben Namen wie im dunklen Gewand */
-  .buch-seiten, .buch-leer-blatt {
+  /* Die Pergamentfarben: dieselben Namen wie im dunklen Gewand. Sie gelten
+     im Buch und in den Fenstern darüber — Dialoge, Kampf, Tracker, Karte. */
+  .buch-seiten, .buch-leer-blatt,
+  body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm,
+  body.buch-an .sf-fenster, body.buch-an .wert-fenster, body.buch-an .zug-fenster {
     color-scheme: light;
     --bg-void: #e6d4ab; --bg-deep: #e9d8b2; --bg-card: #f5ead0;
     --bg-panel: #efe1c0; --bg-hover: #e8d6ae;
     --border: #c9ae7c; --border-bright: #a88b58;
-    --gold: #8f1d1d; --gold-bright: #b3312a; --gold-dim: #c49a6c;
+    --gold: #8f1d1d; --gold-bright: #a82b25; --gold-dim: #6f5128;
     --crimson: #8f1d1d; --crimson-bright: #a82b25;
     --parchment: #33241a; --parchment-dim: #6e5a45;
-    --text-primary: #33241a; --text-secondary: #4f3d2c; --text-muted: #77634d;
+    --text-primary: #33241a; --text-secondary: #4a3828; --text-muted: #5e4b38;
     --arcane: #d3c0e6; --arcane-bright: #6a3fa0;
-    --inspiration: #9a6d12; --inspiration-dim: #e3cf9c;
+    --inspiration: #5c4005; --inspiration-dim: #e3cf9c;
     color: var(--text-primary);
   }
-  .sheet.buch-bogen, .sheet.buch-bogen *, .buch-leer-blatt, .buch-leer-blatt * { font-family: var(--buch-schrift) !important; }
+  .sheet.buch-bogen, .sheet.buch-bogen *, .buch-leer-blatt, .buch-leer-blatt *,
+  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .wert-fenster, .zug-fenster),
+  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .wert-fenster, .zug-fenster) * {
+    font-family: var(--buch-schrift) !important; }
+
+  /* ── Die Fenster im Buch: Pergament in einem Lederrahmen ── */
+  body.buch-an :is(.form-modal, .ks-fenster, .sf-fenster, .wert-fenster) {
+    background: radial-gradient(ellipse at 50% 30%, #f6ecd2 0%, #efe1c0 60%, #e3cfa4 100%) !important;
+    border: 6px solid #5b3621 !important; border-radius: 10px;
+    box-shadow: 0 0 0 1px #2a170d, inset 0 0 0 1px rgba(201,168,76,0.45), 0 24px 60px rgba(0,0,0,0.6) !important; }
+  body.buch-an .zug-fenster:not(.eingebettet) { background: radial-gradient(ellipse at 50% 30%, #f6ecd2 0%, #efe1c0 60%, #e3cfa4 100%) !important;
+    border: 6px solid #5b3621 !important; }
+  body.buch-an .kampf-schirm { background: radial-gradient(ellipse at 50% 20%, #f4e8cb 0%, #ead9b3 70%, #dcc596 100%) !important; }
+  body.buch-an .sf-kopf, body.buch-an .ks-kopf, body.buch-an .kampf-kopf {
+    background: linear-gradient(180deg, #5b3621, #3f2516) !important; color: #efe0bf !important;
+    border-color: rgba(201,168,76,0.45) !important; }
+  body.buch-an :is(.sf-kopf, .ks-kopf, .kampf-kopf) :is(span, b, i, div):not(.marke):not(.zahl) { color: inherit; }
+  body.buch-an .form-title { font-family: var(--buch-titel) !important; font-weight: 700; font-size: 22px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere;
+    color: var(--buch-rot); letter-spacing: 0.03em; border-bottom: 1px solid #c3a877; }
+  body.buch-an .form-label { font-family: var(--buch-kapital) !important; text-transform: none; letter-spacing: 0.06em;
+    font-size: 12.5px; color: #6e5a45; }
+
+  /* Knöpfe auf Pergament: der wichtige rot mit hellem Wort, die übrigen Tinte */
+  .buch-seiten .btn-save, .buch-leer-blatt .btn-save, body.buch-an .form-modal .btn-save,
+  body.buch-an :is(.ks-fenster, .kampf-schirm, .sf-fenster, .zug-fenster) .btn-save,
+  .buch-seiten .btn-new, .buch-leer-blatt .btn-new, body.buch-an .form-modal .btn-new {
+    background: linear-gradient(180deg, #a42a24, #761717) !important; color: #f8ead0 !important; border-color: #5c1010 !important; }
+  .buch-seiten .btn-save:disabled, body.buch-an .form-modal .btn-save:disabled { opacity: 0.55; }
+  :is(.buch-seiten, .buch-leer-blatt, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm,
+      body.buch-an .sf-fenster, body.buch-an .zug-fenster) :is(.btn-cancel, .btn-icon, .bj-taste) {
+    background: rgba(255,250,235,0.55); color: #3b2b1e; border-color: #a88b58; }
 
   /* Das Buch */
   .sheet.buch-bogen { max-width: 1520px; padding: 26px 24px 40px; display: grid;
@@ -5721,7 +5770,7 @@
   /* Links: der Held */
   .buch-bogen .sheet-header { flex-direction: column; gap: 10px; margin-bottom: 14px; padding-bottom: 12px; }
   .buch-bogen .sheet-header-right { align-items: flex-start !important; }
-  .buch-bogen .char-name { font-variant: small-caps; font-size: 32px; color: var(--buch-tinte); letter-spacing: 0.02em; line-height: 1.05; }
+  .buch-bogen .char-name { font-family: var(--buch-titel) !important; font-weight: 700; font-size: 34px; color: var(--buch-tinte); letter-spacing: 0.02em; line-height: 1.05; }
   .buch-bogen .char-meta { font-style: italic; color: var(--buch-rot); font-size: 15px; }
   .buch-bogen .char-name-btn { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0;
     cursor: pointer; text-align: left; border-bottom: 1px dashed transparent; }
@@ -5731,8 +5780,8 @@
   .buch-bogen .sticky-header { position: static; margin: 0 0 6px; padding: 0; background: none; }
   .buch-bogen .hp-bar-container { margin-bottom: 14px; }
   .buch-attr { margin-top: 4px; }
-  .buch-rubrik { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-variant: small-caps;
-    font-weight: 700; letter-spacing: 0.12em; font-size: 14px; color: var(--buch-rot); }
+  .buch-rubrik { display: flex; align-items: center; gap: 8px; margin: 14px 0 8px; font-family: var(--buch-kapital) !important;
+    font-weight: 700; letter-spacing: 0.1em; font-size: 14px; color: var(--buch-rot); }
   .buch-rubrik::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #b89a68, transparent); }
   .buch-rubrik i { order: 2; font-weight: 400; font-style: normal; letter-spacing: 0; font-variant: normal;
     color: var(--text-muted); font-size: 13px; }
@@ -5744,20 +5793,20 @@
   .buch-rund b { font-size: 22px; line-height: 1; color: var(--buch-tinte); }
   .buch-wert { display: inline-block; margin-top: -8px; position: relative; padding: 0 7px; border-radius: 8px;
     background: var(--buch-rot); color: #f6e7c4; font-size: 12px; font-weight: 700; }
-  .buch-attr-name { display: block; font-variant: small-caps; font-size: 12px; letter-spacing: 0.04em; color: var(--text-muted);
+  .buch-attr-name { display: block; font-family: var(--buch-kapital) !important; font-size: 12px; letter-spacing: 0.04em; color: var(--text-muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .buch-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, auto); grid-auto-flow: column; gap: 0 24px; font-size: 15px; }
   .buch-liste li { display: flex; align-items: baseline; gap: 6px; padding: 1.5px 0; min-width: 0; }
   .buch-liste li.an { font-weight: 600; }
-  .buch-p { font-size: 9px; color: #b39a72; width: 10px; flex: none; }
+  .buch-p { font-size: 9px; color: #6e5a45; width: 10px; flex: none; }
   .buch-liste li.an .buch-p { color: var(--buch-rot); }
   .buch-f { flex: 1; border-bottom: 1px dotted #b39a72; transform: translateY(-4px); min-width: 8px; }
   .buch-liste b { font-variant-numeric: tabular-nums; font-weight: 600; }
 
   /* Farben, die das dunkle Gewand fest im Code trägt, auf Pergament lesbar */
-  .buch-bogen .class-badge { background: none !important; color: var(--buch-rot) !important; border-color: currentColor !important; }
-  .buch-bogen .fx-chip { background: rgba(106,63,160,0.1) !important; color: #4f2a78 !important; border-color: rgba(106,63,160,0.45) !important; }
+  :is(.buch-bogen, body.buch-an .ks-fenster) .class-badge { background: none !important; color: var(--buch-rot) !important; border-color: currentColor !important; }
+  :is(.buch-bogen, body.buch-an .ks-fenster, body.buch-an .kampf-schirm, body.buch-an .form-modal) .fx-chip { background: rgba(106,63,160,0.1) !important; color: #4f2a78 !important; border-color: rgba(106,63,160,0.45) !important; }
   .buch-bogen .beutel-zahl, .buch-bogen .beutel-name { color: var(--text-primary) !important; }
   .buch-bogen .beutel-name { color: var(--text-muted) !important; }
   .buch-bogen .beutel-muenze { border-color: var(--border) !important; background: rgba(255,250,235,0.45); }
@@ -5789,7 +5838,7 @@
     box-shadow: 0 18px 40px rgba(40,25,10,0.45); }
   .buch-wahl { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
   .buch-wahl-spalte { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .buch-wahl-kopf { font-variant: small-caps; font-weight: 700; letter-spacing: 0.12em; font-size: 14px; color: var(--buch-rot);
+  .buch-wahl-kopf { font-family: var(--buch-kapital) !important; font-weight: 700; letter-spacing: 0.12em; font-size: 14px; color: var(--buch-rot);
     border-bottom: 1px solid #c9ae7c; padding-bottom: 3px; margin-bottom: 2px; }
   .buch-wahl-suche { width: 100%; box-sizing: border-box; }
   .buch-wahl-liste { max-height: 48vh; overflow-y: auto; }
@@ -5803,7 +5852,7 @@
   .buch-leer-blatt { width: 100%; max-width: 860px; padding: 26px 30px; border-radius: 6px;
     background: radial-gradient(ellipse at 50% 40%, #f6ecd2 0%, #efe1c0 60%, #d9c193 100%);
     box-shadow: 0 2px 0 #c7ab78, 0 4px 0 #b39361, 0 18px 34px rgba(0,0,0,0.45); }
-  .buch-leer-titel { text-align: center; font-variant: small-caps; font-size: 32px; margin-bottom: 14px; color: var(--buch-tinte); }
+  .buch-leer-titel { text-align: center; font-family: var(--buch-titel) !important; font-weight: 700; font-size: 34px; margin-bottom: 14px; color: var(--buch-tinte); }
 
   @media (max-width: 1320px) {
     .sheet.buch-bogen { grid-template-columns: minmax(0, 1fr) 128px; padding: 22px 14px 40px; }
@@ -5814,3 +5863,58 @@
     .buch-lz { font-size: 14px; padding-right: 8px; }
     .buch-leder-kopf .kopf-wort { display: none; }
   }
+
+  /* Kapitälchen und Titel im Buch — mit Vorrang vor der Grundschrift oben */
+  :is(.sheet.buch-bogen, .buch-leer-blatt, body.buch-an .form-modal) :is(.buch-rubrik, .buch-attr-name, .buch-wahl-kopf) {
+    font-family: var(--buch-kapital) !important; }
+  :is(.sheet.buch-bogen, .buch-leer-blatt) :is(.char-name, .buch-leer-titel) { font-family: var(--buch-titel) !important; }
+
+  /* ── Lesbarkeit im Buch ────────────────────────────────────────────
+     Geprüft mit dev/kontrast.js (WCAG AA: 4,5:1, große Schrift 3:1).
+     Das dunkle Gewand trägt helle Pastellfarben fest im Code — als Klasse
+     oder als style am Element (Zustand, Ressource, Attribut). Auf Pergament
+     werden sie abgedunkelt; Farbton und Bedeutung bleiben. */
+  :is(.buch-seiten, .buch-leer-blatt, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm,
+      body.buch-an .sf-fenster, body.buch-an .zug-fenster, body.buch-an .wert-fenster)
+    :is(.ks-marke, .ks-zahl, .ks-zustand, .skill-attr-tag, .res-mini-label, .rp-name, .rp-zahl,
+        .resource-name, .resource-count, .zk-zeit, .kampf-effekt, .kampf-zustand, .beutel-ein, .beutel-aus,
+        .btn-icon[style*="color"], .an-typ, .tp-zustand, .zug-marke, .kampf-marke,
+        .spell-card-stat-label, .spell-card-school-footer) {
+    filter: brightness(0.45) saturate(1.25); background: none !important; }
+  :is(.buch-seiten, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm) .tb-fehler { color: #8f1d1d; }
+  :is(.buch-seiten, .buch-leer-blatt) :is(.class-badge-unter, .beutel-name) { opacity: 1; }
+  /* Die Übungspunkte der Fertigkeiten: ohne Fläche, nur das Zeichen */
+  :is(.buch-seiten, body.buch-an .ks-fenster) .skill-prof-btn { background: none !important; opacity: 1 !important; }
+  /* Merkmalskarten: das Band hell statt dunkel */
+  :is(.buch-seiten, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm) .feature-card-banner {
+    background: linear-gradient(90deg, rgba(143,29,29,0.13), rgba(143,29,29,0.02)) !important; }
+  /* Dunkle Inseln (Waffenkarte, Mitte der Puppe): dort gilt wieder helle Schrift */
+  :is(.buch-seiten, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm) :is(.weapon-card, .gear-mid-info, .spell-card-header) {
+    --text-primary: #efe4cc; --text-secondary: #ddd0b4; --text-muted: #c9bc9e; --parchment: #efe4cc; --parchment-dim: #ddd0b4;
+    --gold: #f0a89c; --gold-bright: #f6c0b4; --crimson-bright: #f0a89c; color: #efe4cc; }
+  /* Die Lederköpfe: helle Schrift auf Leder */
+  .buch-kopfleiste .app-version { color: #e6cf8a; border-color: rgba(201,168,76,0.5); }
+  body.buch-an :is(.ks-kopf, .kampf-kopf, .sf-kopf) :is(button, .ks-kartenknopf, .fl-mini, .kampf-kopf-x) {
+    color: #efe0bf !important; border-color: rgba(201,168,76,0.5) !important; background: rgba(0,0,0,0.22) !important; }
+  body.buch-an :is(.ks-kopf, .kampf-kopf) .ks-kartenknopf.an { background: rgba(201,168,76,0.22) !important; }
+
+  /* Der Tracker: Knöpfe und Zahlen in dunklen Tönen derselben Farbe */
+  body.buch-an :is(.kampf-schirm, .form-modal, .buch-seiten) .kt { background: rgba(255,250,235,0.55); }
+  body.buch-an :is(.kampf-schirm, .form-modal, .buch-seiten) .kt.dmg { color: #8f1d1d; border-color: rgba(143,29,29,0.5); }
+  body.buch-an :is(.kampf-schirm, .form-modal, .buch-seiten) :is(.kt.heal, .kt.gestalt) { color: #2c6640; border-color: rgba(44,102,64,0.5); }
+  body.buch-an :is(.kampf-schirm, .form-modal, .buch-seiten) .kt.temp { color: #24507e; border-color: rgba(36,80,126,0.5); }
+  body.buch-an :is(.kampf-schirm, .form-modal, .buch-seiten) .kt.max { color: #6b2f5c; border-color: rgba(107,47,92,0.5); }
+  body.buch-an .kampf-schirm :is(.kampf-ac, .kampf-zwischen-knopf, .kampf-temp) { color: #24507e; border-color: rgba(36,80,126,0.45); }
+  body.buch-an .kampf-schirm :is(.kampf-hp-zahl b, .kampf-seite-zahl, .kampf-seite-text b, .kampf-seite-text i,
+    .kampf-seite-kopf span, .kampf-hp-zahl i) { filter: brightness(0.45) saturate(1.25); }
+  /* Der DM-Schalter in der Leiste über dem Buch: hell auf Leder */
+  .buch-kopfleiste .btn-sync.dm { color: #f2b6de; border-color: rgba(242,182,222,0.6); }
+  /* Der Fuß der Zauberkarte: hell wie die Karte, die Schule darin abgedunkelt */
+  :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .spell-card-footer {
+    background: rgba(90,54,33,0.08) !important; }
+  /* Einzelne Marken mit fester heller Farbe */
+  :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .spell-wirken-btn {
+    background: linear-gradient(180deg, #a42a24, #761717); color: #f8ead0; border-color: #5c1010; }
+  :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .feature-zauber { color: #5a2f8a; border-color: #8a63b8; }
+  :is(.buch-seiten, body.buch-an .ks-fenster, body.buch-an .form-modal) .inv-wert { color: #5c4005; background: #f5ead0; border-color: #a88b58; }
+  :is(.buch-seiten, body.buch-an .form-modal) .bild-ablage-text i { opacity: 1; }

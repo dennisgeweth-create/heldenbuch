@@ -1,5 +1,26 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.17.0
+
+### Das Buch: eigene Schriften, Fenster aus Pergament, lesbare Farben
+
+- Das Buch hat jetzt seine **eigenen Schriften**: Alegreya für den Text,
+  Alegreya SC für Rubriken, Cormorant SC für Namen und Titel. Sie werden
+  mitgeliefert und erst geladen, wenn die Buch-Ansicht an ist.
+- **Die Fenster sind Pergament im Lederrahmen** — alle Dialoge (Beute,
+  Laden, Post, Tagebuch, Datenbank, Rast, Bearbeiten …), das Kampffenster
+  der Spieler, der Tracker der Spielleitung und die Karte. Kopfleisten in
+  Leder, Titel in Kapitälchen, der wichtige Knopf siegelrot.
+- **Lesbarkeit:** jeder Text im Buch und in den Fenstern ist gegen den
+  Hintergrund nachgemessen (WCAG AA: 4,5 : 1). Die hellen Farben des
+  dunklen Gewands — grüne Trefferpunkte, lila Wirkungen, blaue Temp-TP,
+  Attributkürzel, Ressourcen — stehen auf Pergament jetzt im selben
+  Farbton, aber dunkel genug. Grau für Nebentext und Gold als Schrift
+  sind kräftiger.
+- Der Tracker: Schaden rot, Heilen grün, Temp blau, Max violett — als
+  Umriss auf Pergament statt Pastell auf Dunkel.
+- Die Taverne mit ihren Spieltischen bleibt, wie sie ist.
+
 ## v6.16.0
 
 ### Das Buch — eine zweite Ansicht, zum Ausprobieren
