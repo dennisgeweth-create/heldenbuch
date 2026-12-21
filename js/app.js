@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.18.0';
+const HB_VERSION = 'v6.19.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -23294,37 +23294,40 @@ const Sheet = ({
   const buchAttribute = !buchAn ? null : React.createElement("div", {
     className: "buch-attr"
   }, React.createElement("div", {
-    className: "buch-rubrik"
-  }, "Attribute"), React.createElement("div", {
-    className: "buch-medaillen"
-  }, ["str", "dex", "con", "int", "wis", "cha"].map(a => React.createElement("div", {
-    className: "buch-medaille",
-    key: a,
-    title: fxTitle(a) || undefined
+    className: "buch-spalte"
   }, React.createElement("div", {
-    className: "buch-rund" + (fxOn(a) ? " fx-touched" : "")
-  }, React.createElement("b", null, fmod(effCur[a]))), React.createElement("span", {
-    className: "buch-wert"
-  }, effCur[a]), React.createElement("span", {
-    className: "buch-attr-name"
-  }, ATTR_NAMEN[a])))), React.createElement("div", {
     className: "buch-rubrik"
-  }, "Rettungsw\xFCrfe"), React.createElement("div", {
-    className: "buch-retten"
+  }, "Attribute ", React.createElement("i", null, "Rettungswurf")), React.createElement("div", {
+    className: "buch-medaillen"
   }, ["str", "dex", "con", "int", "wis", "cha"].map(a => {
     const isP = (cur.savingThrowProfs || []).includes(a);
     const val = fx('save_' + a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
     const tip = [fxTitle(a), fxTitle('profBonus'), fxTitle('saveAll'), fxTitle('save_' + a)].filter(Boolean).join('\n');
     return React.createElement("div", {
-      key: a,
+      className: "buch-medaille",
+      key: a
+    }, React.createElement("div", {
+      className: "buch-rund" + (fxOn(a) ? " fx-touched" : ""),
+      title: fxTitle(a) || undefined
+    }, React.createElement("b", null, fmod(effCur[a]))), React.createElement("div", {
+      className: "buch-attr-wort"
+    }, React.createElement("span", {
+      className: "buch-attr-name"
+    }, ATTR_NAMEN[a]), React.createElement("span", {
+      className: "buch-wert"
+    }, effCur[a])), React.createElement("div", {
       className: "buch-rettung" + (isP ? " an" : ""),
       title: 'Rettungswurf ' + ATTR_NAMEN[a] + (isP ? ' — geübt' : '') + (tip ? '\n' + tip : '')
     }, React.createElement("span", {
       className: "buch-p"
-    }, isP ? "◆" : "◇"), React.createElement("span", null, AL[a]), React.createElement("b", null, fnum(val)));
-  })), React.createElement("div", {
+    }, isP ? "◆" : "◇"), React.createElement("b", null, fnum(val))));
+  }))), React.createElement("div", {
+    className: "buch-spalte"
+  }, React.createElement("div", {
     className: "buch-rubrik"
-  }, "Fertigkeiten ", React.createElement("i", null, "\u25C6 ge\xFCbt \xB7 \u25C6\u25C6 Expertise")), React.createElement("ul", {
+  }, "Fertigkeiten ", React.createElement("i", {
+    className: "lang"
+  }, "\u25C6 ge\xFCbt \xB7 \u25C6\u25C6 Expertise")), React.createElement("ul", {
     className: "buch-liste buch-fertigkeiten"
   }, [...SKILLS].sort((a, b) => a.label.localeCompare(b.label, 'de')).map(sk => {
     const f = fertigkeit(sk);
@@ -23346,7 +23349,7 @@ const Sheet = ({
       className: "buch-vt",
       title: "Vorteil und Nachteil heben sich auf"
     }, "\u21C5"), React.createElement("b", null, fnum(f.tot)));
-  })));
+  }))));
   const namensTeil = React.createElement(React.Fragment, null, !darfBearbeiten && React.createElement("div", {
     className: "nur-lesen-band"
   }, "\uD83D\uDD12 Fremder Bogen \u2014 nur zum Ansehen.", React.createElement("i", null, "\xC4ndern darf ihn sein Konto und die Spielleitung des Abenteuers.")), React.createElement("div", {

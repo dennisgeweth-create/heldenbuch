@@ -1,5 +1,19 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.19.0
+
+### Das Buch liegt auf dem Tisch
+
+- **Echte Materialien statt Farbverläufen:** genarbtes Leder mit
+  gewachster Naht, getriebene Messingecken, faseriges Pergament, das sich
+  zum Falz wölbt, der Buchschnitt mit seinen Blättern, ein Lesebändchen
+  aus Seide — und darunter ein Tisch aus Nussbaum. Auch Lesezeichen,
+  Zaubertaschen, Werkzeugstreifen und die Rahmen der Fenster sind aus
+  diesem Leder, die Attribute sitzen in Messingfassungen.
+- **Die linke Seite ist geteilt:** links die Attribute, jedes mit seinem
+  Rettungswurf in derselben Zeile, rechts die achtzehn Fertigkeiten
+  untereinander. Die Zeilen werden höher, wenn der Schirm es hergibt.
+
 ## v6.18.0
 
 ### Das Buch blättert

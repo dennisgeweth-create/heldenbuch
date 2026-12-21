@@ -15,6 +15,23 @@
     return {r: z[0], g: z[1], b: z[2], a: z.length > 3 ? z[3] : 1};
   };
   const verlaufMittel = (bild) => {
+    // Stehen die Stellen der Farben dabei, zaehlt jede nach ihrer Breite:
+    // ein schmaler Schatten am Rand ist nicht der Grund der ganzen Seite.
+    const ebenen = bild.split(/(?=(?:linear|radial)-gradient\()/).map(v => {
+      const st = [...v.matchAll(/(rgba?\([^)]+\))\s+(-?[\d.]+)%/g)].map(m => ({c: farbe(m[1]), p: +m[2]}));
+      if (st.length < 2 || st.length !== (v.match(/rgba?\(/g) || []).length) return null;
+      let a = 0, r = 0, g = 0, b = 0, br = 0;
+      const nimm = (c, w) => { r += c.r * c.a * w; g += c.g * c.a * w; b += c.b * c.a * w; a += c.a * w; br += w; };
+      nimm(st[0].c, Math.max(0, st[0].p)); nimm(st[st.length - 1].c, Math.max(0, 100 - st[st.length - 1].p));
+      for (let i = 1; i < st.length; i++) { const w = (st[i].p - st[i - 1].p) / 2; nimm(st[i - 1].c, w); nimm(st[i].c, w); }
+      return a ? {r: r / a, g: g / a, b: b / a, a: a / br} : {r: 0, g: 0, b: 0, a: 0};
+    }).filter(Boolean);
+    const zahl = (bild.match(/gradient\(/g) || []).length;
+    if (zahl && ebenen.length === zahl) return ebenen.reverse().reduce((u, o) => {
+      const al = o.a + u.a * (1 - o.a);
+      return al ? {r: (o.r * o.a + u.r * u.a * (1 - o.a)) / al, g: (o.g * o.a + u.g * u.a * (1 - o.a)) / al,
+        b: (o.b * o.a + u.b * u.a * (1 - o.a)) / al, a: al} : o;
+    });
     const alle = (bild.match(/rgba?\([^)]+\)/g) || []).map(farbe).filter(Boolean);
     if (!alle.length) return null;
     const s = alle.reduce((x, c) => ({r: x.r + c.r, g: x.g + c.g, b: x.b + c.b, a: x.a + c.a}), {r: 0, g: 0, b: 0, a: 0});

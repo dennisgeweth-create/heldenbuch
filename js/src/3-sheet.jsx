@@ -383,31 +383,31 @@ const Sheet = ({ reiter } = {}) => {
     // Im Buch links unter dem Namen: Attribute und Rettungswürfe, immer da.
     const buchAttribute = !buchAn ? null : (
       <div className="buch-attr">
-        <div className="buch-rubrik">Attribute</div>
-        <div className="buch-medaillen">
-          {["str","dex","con","int","wis","cha"].map(a => (
-            <div className="buch-medaille" key={a} title={fxTitle(a) || undefined}>
-              <div className={"buch-rund" + (fxOn(a) ? " fx-touched" : "")}><b>{fmod(effCur[a])}</b></div>
-              <span className="buch-wert">{effCur[a]}</span>
-              <span className="buch-attr-name">{ATTR_NAMEN[a]}</span>
-            </div>
-          ))}
+        <div className="buch-spalte">
+          <div className="buch-rubrik">Attribute <i>Rettungswurf</i></div>
+          <div className="buch-medaillen">
+            {["str","dex","con","int","wis","cha"].map(a => {
+              const isP = (cur.savingThrowProfs||[]).includes(a);
+              const val = fx('save_'+a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
+              const tip = [fxTitle(a),fxTitle('profBonus'),fxTitle('saveAll'),fxTitle('save_'+a)].filter(Boolean).join('\n');
+              return (
+                <div className="buch-medaille" key={a}>
+                  <div className={"buch-rund" + (fxOn(a) ? " fx-touched" : "")} title={fxTitle(a) || undefined}><b>{fmod(effCur[a])}</b></div>
+                  <div className="buch-attr-wort">
+                    <span className="buch-attr-name">{ATTR_NAMEN[a]}</span>
+                    <span className="buch-wert">{effCur[a]}</span>
+                  </div>
+                  <div className={"buch-rettung" + (isP ? " an" : "")}
+                    title={'Rettungswurf ' + ATTR_NAMEN[a] + (isP ? ' — geübt' : '') + (tip ? '\n' + tip : '')}>
+                    <span className="buch-p">{isP ? "◆" : "◇"}</span><b>{fnum(val)}</b>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
-        <div className="buch-rubrik">Rettungswürfe</div>
-        <div className="buch-retten">
-          {["str","dex","con","int","wis","cha"].map(a => {
-            const isP = (cur.savingThrowProfs||[]).includes(a);
-            const val = fx('save_'+a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
-            const tip = [fxTitle(a),fxTitle('profBonus'),fxTitle('saveAll'),fxTitle('save_'+a)].filter(Boolean).join('\n');
-            return (
-              <div key={a} className={"buch-rettung" + (isP ? " an" : "")}
-                title={'Rettungswurf ' + ATTR_NAMEN[a] + (isP ? ' — geübt' : '') + (tip ? '\n' + tip : '')}>
-                <span className="buch-p">{isP ? "◆" : "◇"}</span><span>{AL[a]}</span><b>{fnum(val)}</b>
-              </div>
-            );
-          })}
-        </div>
-        <div className="buch-rubrik">Fertigkeiten <i>◆ geübt · ◆◆ Expertise</i></div>
+        <div className="buch-spalte">
+        <div className="buch-rubrik">Fertigkeiten <i className="lang">◆ geübt · ◆◆ Expertise</i></div>
         <ul className="buch-liste buch-fertigkeiten">
           {[...SKILLS].sort((a,b)=>a.label.localeCompare(b.label,'de')).map(sk => {
             const f = fertigkeit(sk);
@@ -424,6 +424,7 @@ const Sheet = ({ reiter } = {}) => {
             );
           })}
         </ul>
+        </div>
       </div>
     );
     const namensTeil = (<>

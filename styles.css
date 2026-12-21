@@ -5663,11 +5663,13 @@
     --buch-schrift: 'Alegreya', 'Palatino Linotype', 'Book Antiqua', Palatino, Georgia, serif;
     --buch-kapital: 'Alegreya SC', 'Alegreya', 'Palatino Linotype', Georgia, serif;
     --buch-titel: 'Cormorant SC', 'Alegreya SC', 'Palatino Linotype', Georgia, serif;
-    --buch-leder: linear-gradient(160deg, #6a4029 0%, #5b3621 45%, #3a2214 100%);
+    --buch-haut: url('bilder/gewand/leder.webp') 0 0 / 512px;
+    --buch-papier: url('bilder/gewand/pergament.webp') 0 0 / 600px;
+    --buch-narbe: url('bilder/gewand/narbe.webp') 0 0 / 320px;
     --buch-tinte: #33241a;
     --buch-rot: #8f1d1d;
   }
-  body.buch-an .main { background: radial-gradient(ellipse at 50% 0%, #343a44 0%, #2a2f37 45%, #20242b 100%); }
+  body.buch-an .main { background: radial-gradient(ellipse at 35% 20%, rgba(255,205,140,0.16) 0%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.55) 100%), url('bilder/gewand/tisch.webp') center / cover, #2a1a10; }
   body.buch-an .mobile-bottom-nav { display: none; }
 
   /* Die Pergamentfarben: dieselben Namen wie im dunklen Gewand. Sie gelten
@@ -5694,14 +5696,14 @@
 
   /* ── Die Fenster im Buch: Pergament in einem Lederrahmen ── */
   body.buch-an :is(.form-modal, .ks-fenster, .sf-fenster, .wert-fenster) {
-    background: radial-gradient(ellipse at 50% 30%, #f6ecd2 0%, #efe1c0 60%, #e3cfa4 100%) !important;
-    border: 6px solid #5b3621 !important; border-radius: 10px;
+    background: var(--buch-papier) padding-box, var(--buch-haut) border-box, #ecdcb8 !important;
+    border: 9px solid transparent !important; border-radius: 12px;
     box-shadow: 0 0 0 1px #2a170d, inset 0 0 0 1px rgba(201,168,76,0.45), 0 24px 60px rgba(0,0,0,0.6) !important; }
-  body.buch-an .zug-fenster:not(.eingebettet) { background: radial-gradient(ellipse at 50% 30%, #f6ecd2 0%, #efe1c0 60%, #e3cfa4 100%) !important;
-    border: 6px solid #5b3621 !important; }
-  body.buch-an .kampf-schirm { background: radial-gradient(ellipse at 50% 20%, #f4e8cb 0%, #ead9b3 70%, #dcc596 100%) !important; }
+  body.buch-an .zug-fenster:not(.eingebettet) { background: var(--buch-papier) padding-box, var(--buch-haut) border-box, #ecdcb8 !important;
+    border: 9px solid transparent !important; }
+  body.buch-an .kampf-schirm { background: var(--buch-papier), #ead9b3 !important; }
   body.buch-an .sf-kopf, body.buch-an .ks-kopf, body.buch-an .kampf-kopf {
-    background: linear-gradient(180deg, #5b3621, #3f2516) !important; color: #efe0bf !important;
+    background: linear-gradient(180deg, rgba(20,8,0,0.38), rgba(20,8,0,0.62)), var(--buch-haut), #3f2516 !important; color: #efe0bf !important;
     border-color: rgba(201,168,76,0.45) !important; }
   body.buch-an :is(.sf-kopf, .ks-kopf, .kampf-kopf) :is(span, b, i, div):not(.marke):not(.zahl) { color: inherit; }
   body.buch-an .form-title { font-family: var(--buch-titel) !important; font-weight: 700; font-size: 22px; line-height: 1.15; white-space: normal; overflow-wrap: anywhere;
@@ -5724,22 +5726,25 @@
   body.buch-an .main { padding-bottom: 0; overflow: hidden; }
   body.buch-an .desktop-sheet { height: 100%; }
   .sheet.buch-bogen { max-width: 1560px; height: 100%; box-sizing: border-box; padding: 16px 16px 28px 20px; display: grid;
-    grid-template-columns: minmax(0, 1fr) 150px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-  .buch-buch { position: relative; min-height: 0; display: flex; flex-direction: column; padding: 38px 20px 22px; border-radius: 12px; background: var(--buch-leder);
-    box-shadow: 0 16px 34px rgba(0,0,0,0.45), inset 0 0 0 2px rgba(0,0,0,0.35); }
+    grid-template-columns: minmax(0, 1fr) 162px; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .buch-buch { position: relative; min-height: 0; display: flex; flex-direction: column; padding: 43px 20px 22px; border-radius: 12px; background: linear-gradient(150deg, rgba(255,225,180,0.10), rgba(0,0,0,0) 30%, rgba(0,0,0,0.30)), var(--buch-haut), #5b3621;
+    box-shadow: 0 2px 3px rgba(0,0,0,0.7), 0 10px 14px rgba(0,0,0,0.5), 0 26px 44px rgba(0,0,0,0.55),
+      inset 0 1px 1px rgba(255,220,175,0.35), inset 0 -3px 5px rgba(0,0,0,0.55), inset 3px 0 5px rgba(0,0,0,0.25), inset -3px 0 5px rgba(0,0,0,0.4); }
   @media (max-height: 560px) {
     body.buch-an .main { overflow-y: auto; }
     .sheet.buch-bogen { height: 580px; }
   }
-  .buch-buch::before { content: ''; position: absolute; inset: 8px; border-radius: 8px; pointer-events: none;
-    border: 1.5px dashed rgba(232,200,150,0.33); }
-  .buch-niete { position: absolute; width: 16px; height: 16px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 30%, #f1dca2, #a8843c 45%, #5c4317 100%); box-shadow: 0 2px 3px rgba(0,0,0,0.55); }
-  .buch-niete.lo { left: 9px; top: 9px; } .buch-niete.ro { right: 9px; top: 9px; }
-  .buch-niete.lu { left: 9px; bottom: 9px; } .buch-niete.ru { right: 9px; bottom: 9px; }
-  .buch-leder-kopf { position: absolute; left: 34px; right: 34px; top: 7px; height: 28px; display: flex;
+  .buch-buch::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+    border: 16px solid transparent; border-image: url('bilder/gewand/naht.webp') 32 / 16px round; }
+  /* Messingbeschläge an den vier Ecken, jeder für sich beleuchtet */
+  .buch-niete { position: absolute; z-index: 2; width: 88px; height: 88px; pointer-events: none; background: center / 100% no-repeat; }
+  .buch-niete.lo { left: -7px; top: -7px; background-image: url('bilder/gewand/ecke-lo.webp'); }
+  .buch-niete.ro { right: -7px; top: -7px; background-image: url('bilder/gewand/ecke-ro.webp'); }
+  .buch-niete.lu { left: -7px; bottom: -7px; background-image: url('bilder/gewand/ecke-lu.webp'); }
+  .buch-niete.ru { right: -7px; bottom: -7px; background-image: url('bilder/gewand/ecke-ru.webp'); }
+  .buch-leder-kopf { position: absolute; z-index: 3; left: 88px; right: 88px; top: 14px; height: 26px; display: flex;
     align-items: center; justify-content: space-between; gap: 12px; color: #d8c49d; }
-  .buch-leder-titel { font-style: italic; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .buch-leder-titel { text-shadow: 0 1px 2px #000; font-style: italic; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .buch-leder-kopf .header-actions { flex-wrap: nowrap; gap: 5px; }
   .buch-leder-kopf .kopf-knopf { min-height: 24px; padding: 2px 9px; font-size: 12.5px; color: #ecdcb8;
     background: rgba(0,0,0,0.22); border-color: rgba(201,168,76,0.4); }
@@ -5749,12 +5754,14 @@
   .buch-leder-kopf .fremder-bogen { color: #e6cf8a; }
 
   .buch-seiten { position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
-    border-radius: 6px; background: radial-gradient(ellipse at 50% 45%, #f6ecd2 0%, #efe1c0 55%, #d9c193 100%);
-    box-shadow: 0 2px 0 #c7ab78, 0 4px 0 #b99b66, 0 6px 0 #a88b58, 0 8px 12px rgba(0,0,0,0.4); }
-  .buch-seiten::after { content: ''; position: absolute; left: 50%; top: -14px; width: 16px; margin-left: -8px;
-    height: calc(100% + 58px); pointer-events: none;
-    background: linear-gradient(90deg, #6e1010, #b4231f 30%, #d0423a 50%, #a51d19 70%, #6e1010);
-    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 12px), 0 100%); }
+    /* Der Buchschnitt: links, rechts und unten schauen die Blätter hervor */
+    padding: 0 9px 11px; border-radius: 4px;
+    background: url('bilder/gewand/schnitt-unten.webp') 0 100% / 512px 14px repeat-x,
+      url('bilder/gewand/schnitt-seite.webp') 0 0 / 14px 512px repeat-y, url('bilder/gewand/schnitt-seite.webp') 100% 0 / 14px 512px repeat-y, #cbb384;
+    box-shadow: 0 0 0 1px rgba(30,14,4,0.6), 0 3px 9px rgba(0,0,0,0.65), 0 0 16px rgba(0,0,0,0.5); }
+  .buch-seiten::after { content: ''; position: absolute; left: 50%; top: -20px; width: 24px; margin-left: -12px;
+    height: calc(100% + 62px); pointer-events: none; background: url('bilder/gewand/band.webp') 0 0 / 24px 384px repeat-y, #8f1d1d;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 13px), 0 100%); }
   .buch-seite { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 20px 30px 8px; }
   .buch-platz { flex: 1; min-height: 0; margin: 0 -6px; }
   .buch-ausschnitt { overflow: hidden; }
@@ -5770,7 +5777,7 @@
   .buch-blaettern:focus-visible { outline: 2px solid var(--buch-rot); }
   /* Das Blatt, das beim Umblättern fällt — leeres Pergament über der Seite */
   .buch-wende { position: absolute; inset: 0; z-index: 6; pointer-events: none; transform-origin: left center;
-    background: linear-gradient(90deg, #d5bd8d 0%, #ecdcb8 12%, #f4e8cb 60%, #e4d0a5 100%); border-radius: 0 6px 6px 0;
+    background: linear-gradient(90deg, rgba(60,34,10,0.5) 0%, rgba(110,72,30,0.14) 10%, rgba(255,250,232,0.3) 45%, rgba(96,62,24,0.22) 100%), var(--buch-papier), #ecdcb8; border-radius: 0 4px 4px 0;
     box-shadow: 0 0 24px rgba(60,35,10,0.35); }
   .buch-wende.vor { animation: buch-vor 0.5s ease-in-out forwards; }
   .buch-wende.zurueck { animation: buch-zurueck 0.5s ease-in-out forwards; }
@@ -5779,8 +5786,13 @@
   @keyframes buch-zurueck { from { transform: perspective(5000px) rotateY(-178deg); opacity: 0; }
     30% { opacity: 1; } 80% { opacity: 1; } to { transform: perspective(5000px) rotateY(0); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .buch-wende { display: none; } }
-  .buch-links { border-radius: 6px 0 0 6px; box-shadow: inset -38px 0 40px -28px rgba(90,60,25,0.45); }
-  .buch-rechts { border-radius: 0 6px 6px 0; box-shadow: inset 38px 0 40px -28px rgba(90,60,25,0.45); }
+  /* Das Papier wölbt sich zum Falz hin: erst fängt es Licht, dann fällt es ab */
+  .buch-links { border-radius: 3px 0 0 2px; box-shadow: -1px 1px 2px rgba(50,28,8,0.45);
+    background: linear-gradient(90deg, rgba(96,62,24,0.16) 0%, rgba(96,62,24,0) 7%, rgba(255,250,232,0) 58%, rgba(255,250,232,0.30) 80%, rgba(110,72,30,0.10) 91%, rgba(70,40,12,0.40) 97%, rgba(35,16,3,0.72) 100%),
+      linear-gradient(180deg, rgba(96,62,24,0) 88%, rgba(96,62,24,0.13) 100%), var(--buch-papier), #ecdcb8; }
+  .buch-rechts { border-radius: 0 3px 2px 0; box-shadow: 1px 1px 2px rgba(50,28,8,0.45);
+    background: linear-gradient(270deg, rgba(96,62,24,0.20) 0%, rgba(96,62,24,0) 7%, rgba(255,250,232,0) 58%, rgba(255,250,232,0.22) 80%, rgba(110,72,30,0.14) 91%, rgba(70,40,12,0.46) 97%, rgba(35,16,3,0.76) 100%),
+      linear-gradient(180deg, rgba(96,62,24,0) 88%, rgba(96,62,24,0.13) 100%), url('bilder/gewand/pergament.webp') 260px 340px / 600px, #ecdcb8; }
 
   /* Links: der Held */
   .sheet.buch-bogen .sheet-header { flex: none; align-items: center; gap: 12px; margin-bottom: 10px; padding-bottom: 8px; }
@@ -5801,25 +5813,30 @@
   .buch-rubrik::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, #b89a68, transparent); }
   .buch-rubrik i { order: 2; font-weight: 400; font-style: normal; letter-spacing: 0; font-variant: normal;
     color: var(--text-muted); font-size: 13px; }
-  .buch-medaillen { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-  .buch-medaille { text-align: center; min-width: 0; }
-  .buch-rund { width: 56px; height: 56px; margin: 0 auto; border-radius: 50%; display: grid; place-items: center;
-    background: radial-gradient(circle at 40% 35%, #fbf3dd, #e6d3aa 70%, #cdb27c); border: 2px solid #8a6a3e;
-    box-shadow: inset 0 0 0 3px #f3e7c9, inset 0 0 0 4px rgba(138,106,62,0.6); }
+  /* Links Attribute mit Rettungswurf, rechts die Fertigkeiten. Beide
+     Spalten sind achtzehn Zeilen hoch — je Attribut drei —, und die Zeile
+     wächst mit dem Schirm. --neben: was auf der Seite sonst noch steht. */
+  .buch-attr { --neben: 474px; --zeile: clamp(16px, calc((100vh - var(--neben) - var(--fl-h, 0px)) / 18), 32px);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 0 24px; }
+  .buch-links:has(.tp-tasten) .buch-attr { --neben: 520px; }
+  .buch-medaillen { display: grid; grid-template-rows: repeat(6, calc(var(--zeile) * 3)); }
+  .buch-medaille { display: flex; align-items: center; gap: 8px; min-width: 0; border-bottom: 1px dotted #c9ae7c; }
+  .buch-medaille:last-child { border-bottom: 0; }
+  .buch-attr-wort { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+  .buch-rund { flex: none; width: min(70px, calc(var(--zeile) * 2.75)); height: min(70px, calc(var(--zeile) * 2.75)); display: grid; place-items: center;
+    background: url('bilder/gewand/medaille.webp') center / 100% no-repeat; }
   .buch-rund b { font-size: 22px; line-height: 1; color: var(--buch-tinte); }
-  .buch-wert { display: inline-block; margin-top: -8px; position: relative; padding: 0 7px; border-radius: 8px;
+  .buch-wert { padding: 0 8px; border-radius: 8px;
     background: var(--buch-rot); color: #f6e7c4; font-size: 12px; font-weight: 700; }
-  .buch-attr-name { display: block; font-family: var(--buch-kapital) !important; font-size: 12px; letter-spacing: 0.04em; color: var(--text-muted);
+  .buch-attr-name { max-width: 100%; font-family: var(--buch-kapital) !important; font-size: 15px; line-height: 1.1; letter-spacing: 0.02em; color: var(--text-primary);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .buch-retten { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
-  .buch-rettung { display: flex; align-items: baseline; justify-content: center; gap: 4px; padding: 3px 0; border-radius: 4px;
+  .buch-rettung { flex: none; display: flex; align-items: baseline; justify-content: center; gap: 4px; width: 50px; padding: 2px 0; border-radius: 4px;
     font-size: 13px; color: var(--text-muted); background: rgba(255,250,235,0.45); border: 1px solid #cdb585; }
   .buch-rettung b { font-size: 16px; color: var(--buch-tinte); font-variant-numeric: tabular-nums; }
   .buch-rettung .buch-p { width: auto; }
   .buch-rettung.an { border-color: var(--buch-rot); color: var(--buch-rot); }
   .buch-rettung.an :is(b, .buch-p) { color: var(--buch-rot); }
-  .buch-liste { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(9, auto); grid-auto-flow: column; gap: 0 28px; font-size: 15px; line-height: 1.3; }
+  .buch-liste { list-style: none; margin: 0; padding: 0; font-size: min(16px, max(13px, calc(var(--zeile) * 0.74))); line-height: 1.1; }
   .buch-liste small { font-size: 11px; color: var(--text-muted); font-weight: 400; }
   .buch-liste li.fx-touched b { color: var(--arcane-bright); }
   .buch-fertigkeiten .buch-p { width: 17px; text-align: right; letter-spacing: -1px; }
@@ -5834,11 +5851,11 @@
   .buch-sinne b { font-size: 22px; line-height: 1.1; } .buch-sinne span { font-size: 13px; color: var(--text-muted); }
   .buch-uebungen { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 15px; }
   .buch-uebungen dt { color: var(--text-muted); } .buch-uebungen dd { margin: 0; }
-  .buch-liste li { display: flex; align-items: baseline; gap: 6px; padding: 1px 0; min-width: 0; white-space: nowrap; }
+  .buch-liste li { display: flex; align-items: center; gap: 6px; height: var(--zeile); min-width: 0; white-space: nowrap; }
   .buch-liste li.an { font-weight: 600; }
   .buch-p { font-size: 9px; color: #6e5a45; width: 10px; flex: none; }
   .buch-liste li.an .buch-p { color: var(--buch-rot); }
-  .buch-f { flex: 1; border-bottom: 1px dotted #b39a72; transform: translateY(-4px); min-width: 8px; }
+  .buch-f { flex: 1; border-bottom: 1px dotted #b39a72; transform: translateY(4px); min-width: 8px; }
   .buch-liste b { font-variant-numeric: tabular-nums; font-weight: 600; }
 
   /* Farben, die das dunkle Gewand fest im Code trägt, auf Pergament lesbar */
@@ -5860,14 +5877,14 @@
   .taschen { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px 12px; }
   .tasche { position: relative; display: block; width: 100%; height: 82px; padding: 0; border: 0; background: none; cursor: pointer; text-align: center; }
   .tasche-karte { position: absolute; left: 7px; right: 7px; top: 8px; height: 66px; padding: 5px 6px 0; border-radius: 6px 6px 0 0;
-    border: 1px solid var(--schule-tief); background: linear-gradient(180deg, var(--schule), var(--schule-tief) 80%); color: #fff6e2;
+    border: 1px solid var(--schule-tief); background: url('bilder/gewand/pergament.webp') 0 0 / 300px, linear-gradient(180deg, var(--schule), var(--schule-tief) 80%); background-blend-mode: multiply, normal; background-color: var(--schule-tief); color: #fff6e2; text-shadow: 0 1px 2px rgba(0,0,0,0.8);
     box-shadow: 0 -1px 5px rgba(60,35,10,0.35); transition: top 0.18s ease; }
   .tasche-karte b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 14.5px; font-weight: 700; line-height: 1.12; }
   .tasche-karte i { display: none; }
   .tasche-vorn { position: absolute; left: 0; right: 0; bottom: 0; height: 36px; display: flex; align-items: center; justify-content: center; gap: 7px;
     padding: 5px 8px 0; border-radius: 3px 3px 9px 9px; font-size: 12.5px; color: #f0dfba;
-    background: linear-gradient(180deg, #7a4b2f, #5b3621 60%, #4a2b19); box-shadow: 0 3px 5px rgba(60,35,10,0.4), inset 0 1px 0 rgba(255,225,180,0.25); }
-  .tasche-vorn::before { content: ''; position: absolute; inset: 4px; border: 1px dashed rgba(236,206,155,0.5); border-top: 0; border-radius: 0 0 6px 6px; pointer-events: none; }
+    text-shadow: 0 1px 2px #000; background: linear-gradient(180deg, rgba(18,8,0,0.22), rgba(18,8,0,0.5)), var(--buch-haut), #4a2b19; box-shadow: 0 2px 4px rgba(45,24,6,0.6), inset 0 1px 1px rgba(255,225,180,0.45), inset 0 -2px 3px rgba(0,0,0,0.45); }
+  .tasche-vorn::before { content: ''; position: absolute; inset: 0 1px 1px; border: 8px solid transparent; border-top: 0; border-image: url('bilder/gewand/naht.webp') 32 / 8px round; pointer-events: none; }
   .tasche-vorn > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tasche-vorn em { font-style: normal; font-size: 11px; padding: 0 5px; border: 1px solid rgba(240,223,186,0.6); border-radius: 7px; }
   .tasche:hover .tasche-karte, .tasche:focus-visible .tasche-karte { top: 1px; }
@@ -5892,30 +5909,31 @@
   .zauber-heraus .spell-card-school-footer { font-size: 13px; text-transform: none; }
   .zauber-heraus .spell-wirken-btn { font-size: 15px; padding: 6px 14px; }
   .zauber-zurueck { flex: none; align-self: center; padding: 6px 16px; border-radius: 5px; border: 1px solid #c9a84c; cursor: pointer;
-    font-size: 14.5px; color: #f6e7c4; background: linear-gradient(180deg, #6a4029, #3f2516); }
+    font-size: 14.5px; color: #f6e7c4; text-shadow: 0 1px 2px #000; background: linear-gradient(180deg, rgba(18,8,0,0.25), rgba(18,8,0,0.5)), var(--buch-haut), #3f2516; }
 
   /* Die Lesezeichen */
   .buch-lesezeichen { min-height: 0; display: flex; flex-direction: column; gap: 6px; padding-top: 34px; }
-  .buch-lz { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px 0 20px; border: 0; border-radius: 0 17px 17px 0;
-    color: #f3e6c8; font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
-    box-shadow: 0 3px 6px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.18), inset 0 -2px 0 rgba(0,0,0,0.2); }
+  .buch-lz { flex: none; display: flex; align-items: center; height: 34px; padding: 0 12px 0 20px; border: 0; border-radius: 0 9px 9px 0; background: var(--buch-narbe), var(--lz); background-blend-mode: hard-light;
+    color: #fbf0d6; text-shadow: 0 1px 2px rgba(0,0,0,0.85); font-size: 15px; font-weight: 500; text-align: left; cursor: pointer;
+    box-shadow: 1px 3px 5px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.28), inset 0 -2px 3px rgba(0,0,0,0.45), inset 9px 0 9px -6px rgba(0,0,0,0.7); }
   .buch-lz:hover { filter: brightness(1.12); }
-  .buch-lz.an { padding-left: 30px; box-shadow: 0 0 0 2px #c9a84c, 0 5px 10px rgba(0,0,0,0.45); }
-  .lz-violett { background: linear-gradient(180deg, #6c3a73, #4a2450); }
-  .lz-gruen   { background: linear-gradient(180deg, #2f6b4a, #1f4a32); }
-  .lz-rot     { background: linear-gradient(180deg, #b13a2c, #7d1f17); }
-  .lz-petrol  { background: linear-gradient(180deg, #1f6a72, #134850); }
-  .lz-braun   { background: linear-gradient(180deg, #7a4c27, #573417); }
-  .lz-oliv    { background: linear-gradient(180deg, #5d6e2c, #3e4b1a); }
-  .lz-weinrot { background: linear-gradient(180deg, #7b2c46, #561b30); }
+  .buch-lz.an { padding-left: 30px; box-shadow: 0 0 0 1.5px #d8b45a, 2px 5px 9px rgba(0,0,0,0.65), inset 0 1px 1px rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.4); }
+  .lz-violett { --lz: linear-gradient(180deg, #6c3a73, #4a2450); background-color: #4a2450; }
+  .lz-gruen   { --lz: linear-gradient(180deg, #2f6b4a, #1f4a32); background-color: #1f4a32; }
+  .lz-rot     { --lz: linear-gradient(180deg, #b13a2c, #7d1f17); background-color: #7d1f17; }
+  .lz-petrol  { --lz: linear-gradient(180deg, #1f6a72, #134850); background-color: #134850; }
+  .lz-braun   { --lz: linear-gradient(180deg, #7a4c27, #573417); background-color: #573417; }
+  .lz-oliv    { --lz: linear-gradient(180deg, #5d6e2c, #3e4b1a); background-color: #3e4b1a; }
+  .lz-weinrot { --lz: linear-gradient(180deg, #7b2c46, #561b30); background-color: #561b30; }
 
   /* Rechts unten am Buch: Werkzeuge und Konto, schmale Lederstreifen */
   .buch-werkzeuge { margin-top: auto; min-height: 0; display: flex; flex-direction: column; gap: 5px; padding: 14px 0 6px; overflow-y: auto; scrollbar-width: thin; }
   .buch-werkzeuge .sidebar-tools { display: flex; flex-direction: column; gap: 3px; }
   .buch-werkzeuge .btn-tool { justify-content: flex-start; gap: 7px; min-height: 27px; padding: 2px 8px 2px 12px; font-size: 14px; letter-spacing: 0; text-align: left;
-    overflow: hidden; color: #efe0bf; background: linear-gradient(180deg, #4d2f1d, #38210f); border: 1px solid rgba(201,168,76,0.38); border-left: 0; border-radius: 0 6px 6px 0; }
-  .buch-werkzeuge .btn-tool:hover { color: #fff3d6; border-color: rgba(201,168,76,0.85); background: #5b3621; }
-  .buch-werkzeuge .btn-tool.blinkt { color: #f8dd8c; border-color: #e0b85a; }
+    overflow: hidden; color: #f3e6c8; text-shadow: 0 1px 2px #000; background: linear-gradient(180deg, rgba(18,8,0,0.42), rgba(18,8,0,0.62)), var(--buch-haut), #38210f; border: 0; border-radius: 0 6px 6px 0;
+    box-shadow: 1px 2px 4px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,225,180,0.22), inset 0 -1px 2px rgba(0,0,0,0.5); }
+  .buch-werkzeuge .btn-tool:hover { color: #fff3d6; background: linear-gradient(180deg, rgba(18,8,0,0.18), rgba(18,8,0,0.38)), var(--buch-haut), #5b3621; }
+  .buch-werkzeuge .btn-tool.blinkt { color: #f8dd8c; }
   .buch-werkzeuge .sync-actions { flex-wrap: wrap; gap: 3px; margin: 0; padding-left: 4px; }
   .buch-werkzeuge .btn-konto { flex: 1 0 100%; padding: 4px 8px; background: none; border-color: rgba(201,168,76,0.3); color: #e4d5b3; }
   .buch-werkzeuge .btn-konto-name { font-size: 13px; } .buch-werkzeuge .btn-konto-rolle { font-size: 11px; letter-spacing: 0.04em; color: #e6cf8a; text-transform: none; }
@@ -5937,8 +5955,8 @@
   .buch-name-wahl { position: relative; }
   .buch-wahl-schwebe { position: absolute; top: 66px; left: 22px; z-index: 40; width: min(680px, 78vw);
     max-height: calc(100% - 80px); overflow-y: auto; padding: 16px 18px; border-radius: 6px;
-    background: radial-gradient(ellipse at 50% 30%, #fbf3dd, #efe1c0 70%); border: 1px solid #a88b58;
-    box-shadow: 0 18px 40px rgba(40,25,10,0.45); }
+    background: linear-gradient(rgba(255,252,240,0.35), rgba(255,252,240,0.35)), var(--buch-papier), #efe1c0; border: 0;
+    box-shadow: 0 0 0 1px rgba(110,76,34,0.55), 0 2px 4px rgba(40,22,6,0.4), 0 18px 34px rgba(30,16,4,0.6); }
   .buch-wahl { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; align-items: start; }
   .buch-wahl-spalte { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .buch-wahl-kopf { font-family: var(--buch-kapital) !important; font-weight: 700; letter-spacing: 0.12em; font-size: 14px; color: var(--buch-rot);
@@ -5952,32 +5970,41 @@
 
   /* Ohne Held: das Wahlblatt liegt offen da */
   .buch-leer-blatt { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 40px; border-radius: 6px;
-    background: radial-gradient(ellipse at 50% 40%, #f6ecd2 0%, #efe1c0 60%, #d9c193 100%);
-    box-shadow: 0 2px 0 #c7ab78, 0 4px 0 #b39361, 0 6px 10px rgba(0,0,0,0.4); }
+    background: radial-gradient(ellipse at 50% 40%, rgba(96,62,24,0) 55%, rgba(96,62,24,0.22) 100%), var(--buch-papier), #ecdcb8;
+    box-shadow: 0 0 0 1px rgba(30,14,4,0.6), 0 3px 9px rgba(0,0,0,0.65); }
   .buch-leer-blatt .buch-wahl { max-width: 860px; margin: 0 auto; }
   .buch-leer-titel { text-align: center; font-family: var(--buch-titel) !important; font-weight: 700; font-size: 34px; margin-bottom: 14px; color: var(--buch-tinte); }
 
   @media (max-width: 1320px), (max-height: 860px) {
     .buch-seite { padding: 14px 22px 6px; }
-    .buch-rund { width: 46px; height: 46px; }
     .buch-rund b { font-size: 18px; }
     .sheet.buch-bogen .char-name { font-size: 27px; }
-    .buch-liste { font-size: 14px; line-height: 1.22; }
+    .buch-attr { --neben: 432px; }
+    .buch-links:has(.tp-tasten) .buch-attr { --neben: 478px; }
   }
   @media (max-width: 1320px) {
     .sheet.buch-bogen { grid-template-columns: minmax(0, 1fr) 128px; padding: 14px 10px 28px 14px; }
-    .buch-liste { gap: 0 14px; }
-    .buch-liste small { display: none; }
+    .buch-attr { gap: 0 18px; }
+    .buch-spalte .buch-rubrik i.lang { display: none; }
     .buch-lz { font-size: 14px; padding-right: 8px; }
     .buch-leder-kopf .kopf-wort { display: none; }
   }
 
+  /* Niedrig: kurze Namen in der Werteleiste, damit jede einzeilig bleibt */
+  @media (max-height: 860px) {
+    .buch-links .combat-label { display: none; }
+    .buch-links .combat-label-short { display: block; }
+    .buch-links .combat-box { padding: 3px 4px; }
+    .buch-links .tp-tasten { margin-top: 5px; gap: 4px; }
+    .buch-links .tp-tasten .kt { min-height: 24px; padding-block: 2px; }
+    .buch-links .hp-bar-container { margin-bottom: 7px; }
+    .sheet.buch-bogen .sheet-header { margin-bottom: 7px; padding-bottom: 5px; }
+    .buch-links .buch-rubrik { margin: 5px 0 3px; }
+  }
   /* Sehr niedriger Schirm: die linke Seite rückt noch einmal zusammen */
   @media (max-height: 740px) {
-    .buch-rund { width: 38px; height: 38px; box-shadow: inset 0 0 0 2px #f3e7c9; }
     .buch-rund b { font-size: 16px; }
     .buch-rubrik { margin: 5px 0 3px; }
-    .buch-liste { font-size: 13.5px; line-height: 1.12; }
     .sheet.buch-bogen .sheet-header { margin-bottom: 6px; padding-bottom: 4px; }
     .buch-bogen .combat-box { padding: 2px 4px; }
     .buch-bogen .hp-bar-container { margin-bottom: 6px; }
@@ -6037,3 +6064,5 @@
   :is(.buch-seiten, body.buch-an .form-modal) .bild-ablage-text i { opacity: 1; }
   /* Temporäre Trefferpunkte am Balken: blau und violett, aber lesbar */
   .buch-seiten .hp-bar-label span > span[style*="color"] { filter: brightness(0.45) saturate(1.25); }
+  /* Titel und Fuß kleben beim Rollen im Fenster — auf demselben Papier */
+  body.buch-an .form-modal > :is(.form-title, .form-actions, .fenster-kopf) { background: var(--buch-papier), #ecdcb8; }
