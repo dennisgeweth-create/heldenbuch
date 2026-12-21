@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.15.0';
+const HB_VERSION = 'v6.16.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -22385,6 +22385,7 @@ const BenutztHinweis = ({
 
 // ==== js/src/3-sheet.jsx ====
 const SheetCtx = React.createContext(null);
+const BUCH_REITER = [["stats", "Attribute", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"], ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"], ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"], ["log", "Chronik", "lz-rot"]];
 const Sheet = ({
   reiter
 } = {}) => {
@@ -22529,10 +22530,15 @@ const Sheet = ({
     zauberBenutzen,
     gegenstandEinsetzen,
     merkmalNutzen,
-    ressourceNutzen
+    ressourceNutzen,
+    buchAn: buchKontext,
+    buchWahl,
+    advName
   } = React.useContext(SheetCtx);
   const tab = reiter || bogenReiter;
+  const buchAn = !!buchKontext && !reiter;
   const [leisteWahlOffen, setLeisteWahlOffen] = useState(false);
+  const [buchWahlOffen, setBuchWahlOffen] = useState(false);
   const [tpDlg, setTpDlg] = useState(null);
   const [nachgetragen, setNachgetragen] = useState(null);
   const fensterLeiste = React.useContext(FensterLeisteCtx);
@@ -22546,6 +22552,13 @@ const Sheet = ({
     setInvTagFilter([]);
     if (invSucheRef.current) invSucheRef.current.focus();
   };
+  if (!cur && buchAn && buchWahl) return React.createElement("div", {
+    className: "buch-leer"
+  }, React.createElement("div", {
+    className: "buch-leer-blatt"
+  }, React.createElement("div", {
+    className: "buch-leer-titel"
+  }, "Welcher Held?"), buchWahl(null)));
   if (!cur) return React.createElement("div", {
     className: "empty-state"
   }, React.createElement("div", {
@@ -22732,9 +22745,113 @@ const Sheet = ({
       stickyFields: drin ? stickyWahl.filter(x => x !== k) : [...stickyWahl, k]
     });
   };
-  return React.createElement("div", {
-    className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "")
-  }, !reiter && React.createElement(React.Fragment, null, !darfBearbeiten && React.createElement("div", {
+  const kopfKnoepfe = React.createElement("div", {
+    className: "header-actions"
+  }, isDmMode && React.createElement("button", {
+    className: "kopf-knopf",
+    title: "Den ganzen Bogen als Text \u2014 zum Weitergeben an eine KI",
+    onClick: () => {
+      setTextOffen(true);
+      if (fensterLeiste) fensterLeiste.zeigen('heldtext');
+    }
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\uD83D\uDCCB"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "Als Text")), isDmMode && React.createElement("button", {
+    className: "kopf-knopf",
+    title: "Diesen Bogen als Textdatei sichern \u2014 sie l\xE4sst sich wieder einlesen",
+    onClick: () => bogenHerunterladen(bogenDateiname(cur), bogenAlsText(cur))
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\u2B07"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "Textbogen")), darfBearbeiten ? React.createElement(React.Fragment, null, React.createElement("button", {
+    className: "kopf-knopf auf",
+    title: "Stufenaufstieg",
+    onClick: openAufstieg
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\u21E7"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "Aufstieg")), bogenModus && React.createElement("button", {
+    className: "kopf-knopf",
+    title: "Name, Klasse, Volk, Trefferpunkte \u2026",
+    onClick: openEdit
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\uD83E\uDEAA"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "Stammdaten")), React.createElement("button", {
+    className: "kopf-knopf" + (bogenModus ? " modus" : ""),
+    title: bogenModus ? "Bearbeiten beenden" : "Bearbeiten",
+    "aria-pressed": bogenModus,
+    onClick: () => setBogenModus(!bogenModus)
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, bogenModus ? "✓" : "✎"), React.createElement("span", {
+    className: "kopf-wort"
+  }, bogenModus ? "Fertig" : "Bearbeiten")), cur.archived ? React.createElement("button", {
+    className: "kopf-knopf aktiv",
+    title: "Reaktivieren",
+    onClick: () => unarchiveChar(cur.id)
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\u21A9"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "Aktiv")) : React.createElement("button", {
+    className: "kopf-knopf",
+    title: "Archivieren",
+    onClick: () => appConfirm("Charakter \"" + cur.name + "\" archivieren?", archiveChar, "Archivieren")
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\uD83D\uDCE6"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "Archiv")), React.createElement("button", {
+    className: "kopf-knopf weg",
+    title: "L\xF6schen",
+    onClick: deleteChar
+  }, React.createElement("span", {
+    className: "kopf-zeichen"
+  }, "\u2715"), React.createElement("span", {
+    className: "kopf-wort"
+  }, "L\xF6schen"))) : React.createElement("span", {
+    className: "fremder-bogen",
+    title: "Dieser Bogen geh\xF6rt jemand anderem \u2014 \xE4ndern darf ihn sein Konto und die Spielleitung"
+  }, "\uD83D\uDD12"));
+  const buchAttribute = !buchAn ? null : React.createElement("div", {
+    className: "buch-attr"
+  }, React.createElement("div", {
+    className: "buch-rubrik"
+  }, "Attribute"), React.createElement("div", {
+    className: "buch-medaillen"
+  }, ["str", "dex", "con", "int", "wis", "cha"].map(a => React.createElement("div", {
+    className: "buch-medaille",
+    key: a,
+    title: fxTitle(a) || undefined
+  }, React.createElement("div", {
+    className: "buch-rund" + (fxOn(a) ? " fx-touched" : "")
+  }, React.createElement("b", null, fmod(effCur[a]))), React.createElement("span", {
+    className: "buch-wert"
+  }, effCur[a]), React.createElement("span", {
+    className: "buch-attr-name"
+  }, ATTR_NAMEN[a])))), React.createElement("div", {
+    className: "buch-rubrik"
+  }, "Rettungsw\xFCrfe ", React.createElement("i", null, "\xDCbung ", fnum(effCur.profBonus))), React.createElement("ul", {
+    className: "buch-liste"
+  }, ["str", "dex", "con", "int", "wis", "cha"].map(a => {
+    const isP = (cur.savingThrowProfs || []).includes(a);
+    const val = fx('save_' + a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
+    return React.createElement("li", {
+      key: a,
+      className: isP ? "an" : undefined
+    }, React.createElement("span", {
+      className: "buch-p"
+    }, isP ? "◆" : "◇"), ATTR_NAMEN[a], React.createElement("span", {
+      className: "buch-f"
+    }), React.createElement("b", null, fnum(val)));
+  })));
+  const kopfTeil = React.createElement(React.Fragment, null, !darfBearbeiten && React.createElement("div", {
     className: "nur-lesen-band"
   }, "\uD83D\uDD12 Fremder Bogen \u2014 nur zum Ansehen.", React.createElement("i", null, "\xC4ndern darf ihn sein Konto und die Spielleitung des Abenteuers.")), React.createElement("div", {
     className: "sheet-header"
@@ -22743,7 +22860,27 @@ const Sheet = ({
       minWidth: 0,
       flex: 1
     }
-  }, switchList.length < 2 ? React.createElement("div", {
+  }, buchAn ? React.createElement("div", {
+    className: "char-switch buch-name-wahl" + (buchWahlOffen ? " open" : "")
+  }, React.createElement("button", {
+    className: "char-name-btn",
+    title: "Held oder Abenteuer wechseln",
+    "aria-expanded": buchWahlOffen,
+    onClick: () => setBuchWahlOffen(o => !o)
+  }, React.createElement("div", {
+    className: "char-name"
+  }, cur.name), React.createElement("span", {
+    className: "char-name-caret"
+  }, "\u25BE")), buchWahlOffen && buchWahl && React.createElement(React.Fragment, null, React.createElement("div", {
+    style: {
+      position: 'fixed',
+      inset: 0,
+      zIndex: 39
+    },
+    onClick: () => setBuchWahlOffen(false)
+  }), React.createElement("div", {
+    className: "buch-wahl-schwebe"
+  }, buchWahl(() => setBuchWahlOffen(false))))) : switchList.length < 2 ? React.createElement("div", {
     className: "char-name"
   }, cur.name) : React.createElement("div", {
     className: "char-switch" + (charMenuOpen ? " open" : "")
@@ -22819,80 +22956,7 @@ const Sheet = ({
     }, mc.charClass, " ", mc.level, mc.subclass ? React.createElement("i", {
       className: "class-badge-unter"
     }, mc.subclass) : null);
-  })), React.createElement("div", {
-    className: "header-actions"
-  }, isDmMode && React.createElement("button", {
-    className: "kopf-knopf",
-    title: "Den ganzen Bogen als Text \u2014 zum Weitergeben an eine KI",
-    onClick: () => {
-      setTextOffen(true);
-      if (fensterLeiste) fensterLeiste.zeigen('heldtext');
-    }
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\uD83D\uDCCB"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "Als Text")), isDmMode && React.createElement("button", {
-    className: "kopf-knopf",
-    title: "Diesen Bogen als Textdatei sichern \u2014 sie l\xE4sst sich wieder einlesen",
-    onClick: () => bogenHerunterladen(bogenDateiname(cur), bogenAlsText(cur))
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\u2B07"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "Textbogen")), darfBearbeiten ? React.createElement(React.Fragment, null, React.createElement("button", {
-    className: "kopf-knopf auf",
-    title: "Stufenaufstieg",
-    onClick: openAufstieg
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\u21E7"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "Aufstieg")), bogenModus && React.createElement("button", {
-    className: "kopf-knopf",
-    title: "Name, Klasse, Volk, Trefferpunkte \u2026",
-    onClick: openEdit
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\uD83E\uDEAA"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "Stammdaten")), React.createElement("button", {
-    className: "kopf-knopf" + (bogenModus ? " modus" : ""),
-    title: bogenModus ? "Bearbeiten beenden" : "Bearbeiten",
-    "aria-pressed": bogenModus,
-    onClick: () => setBogenModus(!bogenModus)
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, bogenModus ? "✓" : "✎"), React.createElement("span", {
-    className: "kopf-wort"
-  }, bogenModus ? "Fertig" : "Bearbeiten")), cur.archived ? React.createElement("button", {
-    className: "kopf-knopf aktiv",
-    title: "Reaktivieren",
-    onClick: () => unarchiveChar(cur.id)
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\u21A9"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "Aktiv")) : React.createElement("button", {
-    className: "kopf-knopf",
-    title: "Archivieren",
-    onClick: () => appConfirm("Charakter \"" + cur.name + "\" archivieren?", archiveChar, "Archivieren")
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\uD83D\uDCE6"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "Archiv")), React.createElement("button", {
-    className: "kopf-knopf weg",
-    title: "L\xF6schen",
-    onClick: deleteChar
-  }, React.createElement("span", {
-    className: "kopf-zeichen"
-  }, "\u2715"), React.createElement("span", {
-    className: "kopf-wort"
-  }, "L\xF6schen"))) : React.createElement("span", {
-    className: "fremder-bogen",
-    title: "Dieser Bogen geh\xF6rt jemand anderem \u2014 \xE4ndern darf ihn sein Konto und die Spielleitung"
-  }, "\uD83D\uDD12")))), React.createElement("div", {
+  })), !buchAn && kopfKnoepfe)), React.createElement("div", {
     className: "hp-bar-container"
   }, React.createElement("div", {
     className: "hp-bar-label"
@@ -23263,7 +23327,8 @@ const Sheet = ({
         }
       }))));
     }));
-  })()), React.createElement("div", {
+  })()));
+  const reiterTeil = React.createElement("div", {
     className: "tabs"
   }, [["stats", "🎯 Attribute"], ["aktionen", "⚔️ Aktionen"], ["zauber", "✨ Zauber"], ["merkmale", "⭐ Merkmale"], ["inventar", "🎒 Inventar"], ["notizen", "📜 Notizen"], ["log", "📋 Log"]].map(([k, l]) => React.createElement("div", _extends({
     key: k,
@@ -23275,7 +23340,8 @@ const Sheet = ({
       setTransferMode(false);
       setTransferSel(new Set());
     }
-  }, l)), l)))), tab === "stats" && React.createElement(React.Fragment, null, cur.konzentration && cur.konzentration.name && React.createElement("div", {
+  }, l)), l)));
+  const inhalt = React.createElement(React.Fragment, null, tab === "stats" && React.createElement(React.Fragment, null, cur.konzentration && cur.konzentration.name && React.createElement("div", {
     className: "konz-zeile"
   }, React.createElement("span", {
     className: "konz-zeichen"
@@ -25512,6 +25578,49 @@ const Sheet = ({
     addLog: addLog,
     isDmMode: isDmMode
   }));
+  const stufe = (cur.level || 1) + (cur.multiclasses || []).reduce((s, m) => s + (m.level || 0), 0);
+  const wechseln = k => {
+    setTab(k);
+    if (k !== "inventar") {
+      setTransferMode(false);
+      setTransferSel(new Set());
+    }
+  };
+  if (buchAn) return React.createElement("div", {
+    className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
+  }, React.createElement("div", {
+    className: "buch-buch"
+  }, React.createElement("span", {
+    className: "buch-niete lo"
+  }), React.createElement("span", {
+    className: "buch-niete ro"
+  }), React.createElement("span", {
+    className: "buch-niete lu"
+  }), React.createElement("span", {
+    className: "buch-niete ru"
+  }), React.createElement("div", {
+    className: "buch-leder-kopf"
+  }, React.createElement("span", {
+    className: "buch-leder-titel"
+  }, cur.name, " \xB7 ", cur.charClass, " \xB7 Stufe ", stufe, advName ? " · " + advName : ""), kopfKnoepfe), React.createElement("div", {
+    className: "buch-seiten"
+  }, React.createElement("div", {
+    className: "buch-seite buch-links"
+  }, kopfTeil, buchAttribute), React.createElement("div", {
+    className: "buch-seite buch-rechts"
+  }, inhalt))), React.createElement("nav", {
+    className: "buch-lesezeichen",
+    "aria-label": "Lesezeichen"
+  }, BUCH_REITER.map(([k, l, farbe]) => React.createElement("button", {
+    key: k,
+    type: "button",
+    className: "buch-lz " + farbe + (tab === k ? " an" : ""),
+    "aria-current": tab === k ? "page" : undefined,
+    onClick: () => wechseln(k)
+  }, l))));
+  return React.createElement("div", {
+    className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
+  }, !reiter && React.createElement(React.Fragment, null, kopfTeil, reiterTeil), inhalt);
 };
 
 // ==== js/src/3a-ausruestung.jsx ====
@@ -26824,6 +26933,12 @@ function App() {
   }, []);
   const TOUCH_MQ = '(max-width:1024px)';
   const [isTouchLayout, setIsTouchLayout] = useState(() => window.matchMedia(TOUCH_MQ).matches);
+  const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
+  const buchBreit = buchAn && !isTouchLayout;
+  useEffect(() => {
+    document.body.classList.toggle('buch-an', buchBreit);
+    return () => document.body.classList.remove('buch-an');
+  }, [buchBreit]);
   useEffect(() => {
     const mq = window.matchMedia(TOUCH_MQ);
     const onChange = e => setIsTouchLayout(e.matches);
@@ -31393,6 +31508,61 @@ function App() {
       title: "Charakter reaktivieren"
     }, "\u21A9 aktiv")))));
   };
+  const buchWahl = schliessen => React.createElement("div", {
+    className: "buch-wahl"
+  }, React.createElement("div", {
+    className: "buch-wahl-spalte"
+  }, React.createElement("div", {
+    className: "buch-wahl-kopf"
+  }, "Helden"), React.createElement("input", {
+    className: "form-input buch-wahl-suche",
+    placeholder: "\uD83D\uDD0D Held suchen...",
+    value: charSearch,
+    onChange: e => setCharSearch(e.target.value)
+  }), React.createElement("div", {
+    className: "buch-wahl-liste",
+    onClick: e => {
+      if (schliessen && e.target.closest && e.target.closest('.char-item')) schliessen();
+    }
+  }, React.createElement(CharList, null)), React.createElement("button", {
+    className: "btn-new",
+    onClick: () => {
+      if (schliessen) schliessen();
+      openAssistent();
+    }
+  }, "\u2726 Neuer Charakter")), abenteuer.length > 0 && React.createElement("div", {
+    className: "buch-wahl-spalte"
+  }, React.createElement("div", {
+    className: "buch-wahl-kopf"
+  }, "Abenteuer"), abenteuer.map(a => {
+    const n = chars.filter(c => (c.adventure || abenteuer[0].id) === a.id && !c.archived).length;
+    return React.createElement("button", {
+      key: a.id,
+      className: "adv-menu-eintrag" + (a.id === advId ? " aktiv" : ""),
+      onClick: () => {
+        if (a.id !== advId) advWechseln(a.id);
+      }
+    }, React.createElement("span", {
+      className: "adv-menu-name"
+    }, a.name), React.createElement("span", {
+      className: "adv-menu-zahl"
+    }, n));
+  }), (isDmMode || konto && konto.ist_admin) && React.createElement("button", {
+    className: "adv-menu-verwalten",
+    onClick: () => {
+      if (schliessen) schliessen();
+      const a = abenteuer.find(x => x.id === advId);
+      if (a) setAdvEinstellung({
+        ...a
+      });
+    }
+  }, "\u2699 Einstellungen \xB7 ", advName), React.createElement("button", {
+    className: "adv-menu-verwalten",
+    onClick: () => {
+      if (schliessen) schliessen();
+      setShowAdvVerwaltung(true);
+    }
+  }, "\u2699 Abenteuer verwalten")));
   const sheetCtx = {
     addArmorProf,
     addLanguage,
@@ -31544,7 +31714,10 @@ function App() {
     zauberBenutzen,
     gegenstandEinsetzen,
     merkmalNutzen,
-    ressourceNutzen
+    ressourceNutzen,
+    buchAn: buchBreit,
+    buchWahl,
+    advName
   };
   const ansageImVollbild = ksVoll && showKampfSicht && !isDmMode;
   const ansageFensterBau = (eingebettet, fuer) => React.createElement(AnsageFenster, {
@@ -31574,8 +31747,8 @@ function App() {
   }, React.createElement(SheetCtx.Provider, {
     value: sheetCtx
   }, React.createElement("div", {
-    className: "app" + (sidebarCollapsed ? " sb-collapsed" : "")
-  }, React.createElement("button", {
+    className: "app" + (sidebarCollapsed || buchBreit ? " sb-collapsed" : "") + (buchBreit ? " buch-app" : "")
+  }, !buchBreit && React.createElement("button", {
     className: "sidebar-toggle" + (sidebarCollapsed ? " open" : ""),
     onClick: () => setSidebarCollapsed(c => !c),
     title: sidebarCollapsed ? "Heldenübersicht einblenden" : "Heldenübersicht ausblenden",
@@ -31587,7 +31760,7 @@ function App() {
     className: "sidebar-toggle-pfeil"
   }, "\u25B6"), React.createElement("span", {
     className: "sidebar-toggle-text"
-  }, "Helden")) : '◀'), React.createElement("div", {
+  }, "Helden")) : '◀'), !buchBreit && React.createElement("div", {
     className: "sidebar" + (sidebarCollapsed ? " collapsed" : "")
   }, React.createElement("div", {
     className: "sidebar-header"
@@ -31692,7 +31865,36 @@ function App() {
     }
   }, "\uD83D\uDC64 Anmelden"))), React.createElement("div", {
     className: "main"
-  }, isTouchLayout && mv === "list" && React.createElement("div", {
+  }, buchBreit && React.createElement("div", {
+    className: "buch-kopfleiste"
+  }, React.createElement("div", {
+    className: "buch-marke"
+  }, "Heldenbuch", React.createElement("button", {
+    className: "app-version",
+    onClick: () => {
+      setPatchnotesOffen(true);
+      leiste.zeigen('patchnotes');
+    },
+    title: "Was sich ge\xE4ndert hat"
+  }, HB_VERSION)), werkzeuge(), React.createElement("div", {
+    className: "buch-kopf-rechts"
+  }, svCode && (offeneAenderungen > 0 || syncStatus === "busy" || syncStatus === "err") && React.createElement("div", {
+    className: "sync-line"
+  }, React.createElement("div", {
+    className: "sync-dot " + (offeneAenderungen > 0 ? "err" : syncStatus === "busy" ? "busy" : "err")
+  }), React.createElement("span", {
+    className: "sync-line-msg" + (offeneAenderungen > 0 ? " offen" : "")
+  }, offeneAenderungen > 0 ? offeneAenderungen + " nicht gesichert" : syncMsg || "…")), svCode ? kontoLeiste() : React.createElement("button", {
+    className: "btn-sync",
+    onClick: () => {
+      setSetupErr('');
+      setSetupForm(f => ({
+        ...f,
+        pass: ''
+      }));
+      setShowSetup(true);
+    }
+  }, "\uD83D\uDC64 Anmelden"))), isTouchLayout && mv === "list" && React.createElement("div", {
     className: "mobile-list-screen"
   }, React.createElement("div", {
     style: {
@@ -31858,7 +32060,7 @@ function App() {
   }), React.createElement("nav", {
     className: "mobile-bottom-nav",
     style: {
-      left: isTouchLayout || sidebarCollapsed ? 0 : 260,
+      left: isTouchLayout || sidebarCollapsed || buchBreit ? 0 : 260,
       right: !isTouchLayout && isDmMode && showChronik ? 300 : 0
     }
   }, React.createElement("div", {
@@ -36762,6 +36964,12 @@ function App() {
   }, React.createElement("div", {
     className: "einst-titel"
   }, "\u2726 Auf diesem Ger\xE4t"), React.createElement("label", {
+    className: "zug-lauf-an"
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: buchAn,
+    onChange: e => setBuchAn(e.target.checked)
+  }), React.createElement("span", null, "Buch-Ansicht (Vorschau) \u2014 der Bogen als aufgeschlagenes Buch, Held und Abenteuer wechselt man am Namen. Nur am breiten Schirm.")), React.createElement("label", {
     className: "zug-lauf-an"
   }, React.createElement("input", {
     type: "checkbox",

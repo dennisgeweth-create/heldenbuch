@@ -172,6 +172,8 @@
       localStorage.setItem('dnd_chars', JSON.stringify(d.helden));
       localStorage.setItem('hb_library', JSON.stringify(d.bibliothek));
       localStorage.setItem('hb_adventure', 'demo');
+      // demo.html#buch zeigt die Vorführung im Buch-Gewand.
+      if (/\bbuch\b/.test(location.hash)) localStorage.setItem('hb_buch', '1');
       // Mit offenem Bogen anfangen. „Kein Held ausgewählt" wäre ein
       // leerer erster Eindruck — und ausgerechnet der Bogen ist das,
       // wonach hier jemand sucht.

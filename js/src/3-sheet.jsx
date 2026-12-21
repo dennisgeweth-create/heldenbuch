@@ -16,6 +16,14 @@ const SheetCtx = React.createContext(null);
 // Leiste und Reiterzeile. So steht er rechts im Vollbild des Kampfes
 // (2g-kampfsicht.jsx): dieselben Zauber, Plaetze und Merkmale, dieselben
 // Knoepfe zum Wirken, nichts nachgebaut.
+// Die Reiter als Lesezeichen am Buchrand, jedes in seiner Farbe.
+const BUCH_REITER = [
+  ["stats", "Attribute", "lz-violett"], ["aktionen", "Aktionen", "lz-gruen"],
+  ["zauber", "Zauber", "lz-petrol"], ["merkmale", "Merkmale", "lz-braun"],
+  ["inventar", "Inventar", "lz-oliv"], ["notizen", "Notizen", "lz-weinrot"],
+  ["log", "Chronik", "lz-rot"],
+];
+
 const Sheet = ({ reiter } = {}) => {
   const {
     addArmorProf, addLanguage, addLog, addResource, addToolProf,
@@ -42,13 +50,19 @@ const Sheet = ({ reiter } = {}) => {
     toggleWsFav, togResourcePip, togSlot, togSP, toolProfs, tplData,
     transferMode, transferSel, unarchiveChar, updResource, updSP,
     weaponProfs, weaponStats, wsExpand,
-    zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen
+    zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen,
+    buchAn: buchKontext, buchWahl, advName
   } = React.useContext(SheetCtx);
   const tab = reiter || bogenReiter;
+  // Das Buch: links der Held, rechts der Reiter, die Reiter als Lesezeichen.
+  // Nicht im Kampffenster — dort steht nur ein Reiter.
+  const buchAn = !!buchKontext && !reiter;
 
   // Eigener Zustand in Sheet — moeglich, seit Sheet eine eigenstaendige
   // Komponente ist. Vorher haette ihn jedes Rendern zurueckgesetzt.
   const [leisteWahlOffen, setLeisteWahlOffen] = useState(false);
+  // Im Buch: das Blatt am Namen, auf dem man Held und Abenteuer wechselt.
+  const [buchWahlOffen, setBuchWahlOffen] = useState(false);
   // Schaden und Heilung ausserhalb des Kampfes. Dieselben Regeln und
   // dasselbe Fenster wie im Kampftracker — wer beides bedient, soll nicht
   // zwei Bedienungen lernen muessen.
@@ -71,6 +85,14 @@ const Sheet = ({ reiter } = {}) => {
     if (invSucheRef.current) invSucheRef.current.focus();
   };
 
+    if (!cur && buchAn && buchWahl) return (
+      <div className="buch-leer">
+        <div className="buch-leer-blatt">
+          <div className="buch-leer-titel">Welcher Held?</div>
+          {buchWahl(null)}
+        </div>
+      </div>
+    );
     if (!cur) return (
       <div className="empty-state">
         <div className="empty-rune">⚔</div>
@@ -193,76 +215,8 @@ const Sheet = ({ reiter } = {}) => {
     // ueber die Klasse sheet-nur-lesen ausgeblendet. Der Server weist es
     // ohnehin ab; hier steht es, damit niemand etwas anklickt, das nichts
     // tun kann.
-    return (
-      <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
-                      + (reiter ? " sheet-im-kampf" : "")}>
-        {!reiter && (<>
-        {!darfBearbeiten && (
-          <div className="nur-lesen-band">
-            🔒 Fremder Bogen — nur zum Ansehen.
-            <i>Ändern darf ihn sein Konto und die Spielleitung des Abenteuers.</i>
-          </div>
-        )}
-        <div className="sheet-header">
-          <div style={{minWidth:0,flex:1}}>
-            {switchList.length < 2 ? (
-              <div className="char-name">{cur.name}</div>
-            ) : (
-              /* Ohne Blaetterpfeile: gewechselt wird ueber das Menue am
-                 Namen. Sich durch die Gruppe zu klicken, um zu einem
-                 bestimmten Helden zu kommen, brauchte niemand. */
-              <div className={"char-switch"+(charMenuOpen?" open":"")}>
-                <button className="char-name-btn" title="Held wählen" onClick={()=>setCharMenuOpen(o=>!o)}>
-                  <div className="char-name">{cur.name}</div>
-                  <span className="char-name-caret">▾</span>
-                </button>
-                {charMenuOpen && (
-                  <>
-                    <div style={{position:'fixed',inset:0,zIndex:29}} onClick={()=>setCharMenuOpen(false)} />
-                    <div className="char-switch-menu">
-                      {switchList.map(c=>{
-                        const ccc = klassenStil(c.charClass || 'Kämpfer', klassen);
-                        return (
-                          <button key={c.id} className={"char-switch-item"+(c.id===sel?" current":"")}
-                            onClick={()=>{ selectChar(c.id); setCharMenuOpen(false); }}>
-                            <span className="char-switch-item-dot" style={{background:ccc.bg,borderColor:ccc.border}} />
-                            <span className="char-switch-item-name">{c.name}</span>
-                            <span className="char-switch-item-sub">Lv {(c.level||1)+(c.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-            <div className="char-meta">
-              {cur.race}
-              {" · Stufe "}{(cur.level||1) + (cur.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0)}
-              {cur.background?" · "+cur.background:""}
-            </div>
-          </div>
-          <div className="sheet-header-right" style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end",flexShrink:0}}>
-            <div className="class-badges">
-              {/* Die Unterklasse steht unter der Klasse — sie gehoert
-                  dorthin und nicht in eine eigene Zeile. */}
-              <div className="class-badge" style={{backgroundColor:cc.bg,borderColor:cc.border,color:cc.text}}>
-                {cur.charClass} {cur.level}
-                {cur.subclass ? <i className="class-badge-unter">{cur.subclass}</i> : null}
-              </div>
-              {(cur.multiclasses||[]).map((mc,i)=>{
-                const mcc = klassenStil(mc.charClass || 'Kämpfer', klassen);
-                return (
-                  <div key={i} className="class-badge" style={{backgroundColor:mcc.bg,borderColor:mcc.border,color:mcc.text}}>
-                    {mc.charClass} {mc.level}
-                    {mc.subclass ? <i className="class-badge-unter">{mc.subclass}</i> : null}
-                  </div>
-                );
-              })}
-            </div>
-            {/* Wer den Bogen nicht aendern darf, bekommt die Knoepfe nicht
-                hingestellt. Der Server weist es ohnehin ab; eine Tuer
-                anzubieten, die zu ist, waere nur aergerlich. */}
+    // Die Knöpfe am Kopf: im Buch auf dem Lederrand, sonst rechts am Namen.
+    const kopfKnoepfe = (
             <div className="header-actions">
               {/* Steht auch bei einem fremden Bogen da: Abschreiben ist
                   kein Ändern, und gerade den fremden Bogen will die
@@ -321,6 +275,117 @@ const Sheet = ({ reiter } = {}) => {
                 <span className="fremder-bogen" title="Dieser Bogen gehört jemand anderem — ändern darf ihn sein Konto und die Spielleitung">🔒</span>
               )}
             </div>
+    );
+    // Im Buch links unter dem Namen: Attribute und Rettungswürfe, immer da.
+    const buchAttribute = !buchAn ? null : (
+      <div className="buch-attr">
+        <div className="buch-rubrik">Attribute</div>
+        <div className="buch-medaillen">
+          {["str","dex","con","int","wis","cha"].map(a => (
+            <div className="buch-medaille" key={a} title={fxTitle(a) || undefined}>
+              <div className={"buch-rund" + (fxOn(a) ? " fx-touched" : "")}><b>{fmod(effCur[a])}</b></div>
+              <span className="buch-wert">{effCur[a]}</span>
+              <span className="buch-attr-name">{ATTR_NAMEN[a]}</span>
+            </div>
+          ))}
+        </div>
+        <div className="buch-rubrik">Rettungswürfe <i>Übung {fnum(effCur.profBonus)}</i></div>
+        <ul className="buch-liste">
+          {["str","dex","con","int","wis","cha"].map(a => {
+            const isP = (cur.savingThrowProfs||[]).includes(a);
+            const val = fx('save_'+a, fx('saveAll', mod(effCur[a]) + (isP ? effCur.profBonus : 0)));
+            return (
+              <li key={a} className={isP ? "an" : undefined}>
+                <span className="buch-p">{isP ? "◆" : "◇"}</span>{ATTR_NAMEN[a]}
+                <span className="buch-f" /><b>{fnum(val)}</b>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    );
+    const kopfTeil = (<>
+        {!darfBearbeiten && (
+          <div className="nur-lesen-band">
+            🔒 Fremder Bogen — nur zum Ansehen.
+            <i>Ändern darf ihn sein Konto und die Spielleitung des Abenteuers.</i>
+          </div>
+        )}
+        <div className="sheet-header">
+          <div style={{minWidth:0,flex:1}}>
+            {buchAn ? (
+              <div className={"char-switch buch-name-wahl" + (buchWahlOffen ? " open" : "")}>
+                <button className="char-name-btn" title="Held oder Abenteuer wechseln"
+                  aria-expanded={buchWahlOffen} onClick={()=>setBuchWahlOffen(o=>!o)}>
+                  <div className="char-name">{cur.name}</div>
+                  <span className="char-name-caret">▾</span>
+                </button>
+                {buchWahlOffen && buchWahl && (
+                  <>
+                    <div style={{position:'fixed',inset:0,zIndex:39}} onClick={()=>setBuchWahlOffen(false)} />
+                    <div className="buch-wahl-schwebe">{buchWahl(()=>setBuchWahlOffen(false))}</div>
+                  </>
+                )}
+              </div>
+            ) : switchList.length < 2 ? (
+              <div className="char-name">{cur.name}</div>
+            ) : (
+              /* Ohne Blaetterpfeile: gewechselt wird ueber das Menue am
+                 Namen. Sich durch die Gruppe zu klicken, um zu einem
+                 bestimmten Helden zu kommen, brauchte niemand. */
+              <div className={"char-switch"+(charMenuOpen?" open":"")}>
+                <button className="char-name-btn" title="Held wählen" onClick={()=>setCharMenuOpen(o=>!o)}>
+                  <div className="char-name">{cur.name}</div>
+                  <span className="char-name-caret">▾</span>
+                </button>
+                {charMenuOpen && (
+                  <>
+                    <div style={{position:'fixed',inset:0,zIndex:29}} onClick={()=>setCharMenuOpen(false)} />
+                    <div className="char-switch-menu">
+                      {switchList.map(c=>{
+                        const ccc = klassenStil(c.charClass || 'Kämpfer', klassen);
+                        return (
+                          <button key={c.id} className={"char-switch-item"+(c.id===sel?" current":"")}
+                            onClick={()=>{ selectChar(c.id); setCharMenuOpen(false); }}>
+                            <span className="char-switch-item-dot" style={{background:ccc.bg,borderColor:ccc.border}} />
+                            <span className="char-switch-item-name">{c.name}</span>
+                            <span className="char-switch-item-sub">Lv {(c.level||1)+(c.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+            <div className="char-meta">
+              {cur.race}
+              {" · Stufe "}{(cur.level||1) + (cur.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0)}
+              {cur.background?" · "+cur.background:""}
+            </div>
+          </div>
+          <div className="sheet-header-right" style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end",flexShrink:0}}>
+            <div className="class-badges">
+              {/* Die Unterklasse steht unter der Klasse — sie gehoert
+                  dorthin und nicht in eine eigene Zeile. */}
+              <div className="class-badge" style={{backgroundColor:cc.bg,borderColor:cc.border,color:cc.text}}>
+                {cur.charClass} {cur.level}
+                {cur.subclass ? <i className="class-badge-unter">{cur.subclass}</i> : null}
+              </div>
+              {(cur.multiclasses||[]).map((mc,i)=>{
+                const mcc = klassenStil(mc.charClass || 'Kämpfer', klassen);
+                return (
+                  <div key={i} className="class-badge" style={{backgroundColor:mcc.bg,borderColor:mcc.border,color:mcc.text}}>
+                    {mc.charClass} {mc.level}
+                    {mc.subclass ? <i className="class-badge-unter">{mc.subclass}</i> : null}
+                  </div>
+                );
+              })}
+            </div>
+            {/* Wer den Bogen nicht aendern darf, bekommt die Knoepfe nicht
+                hingestellt. Der Server weist es ohnehin ab; eine Tuer
+                anzubieten, die zu ist, waere nur aergerlich. */}
+            {!buchAn && kopfKnoepfe}
           </div>
         </div>
 
@@ -535,13 +600,16 @@ const Sheet = ({ reiter } = {}) => {
         })()}
 
         </div>
+    </>);
+    const reiterTeil = (
         <div className="tabs">
           {[["stats","🎯 Attribute"],["aktionen","⚔️ Aktionen"],["zauber","✨ Zauber"],["merkmale","⭐ Merkmale"],["inventar","🎒 Inventar"],["notizen","📜 Notizen"],["log","📋 Log"]].map(([k,l]) => (
             <div key={k} className={"tab"+(tab===k?" active":"")} aria-current={tab===k?"page":undefined}
               {...clickable(()=>{setTab(k);if(k!=="inventar"){setTransferMode(false);setTransferSel(new Set());}}, l)}>{l}</div>
           ))}
         </div>
-        </>)}
+    );
+    const inhalt = (<>
 
         {tab==="stats" && (
           <>
@@ -1887,6 +1955,44 @@ const Sheet = ({ reiter } = {}) => {
         {tab==="log" && (
           <LogTab charId={sel} charName={cur?.name} addLog={addLog} isDmMode={isDmMode} />
         )}
+    </>);
+    const stufe = (cur.level||1) + (cur.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0);
+    const wechseln = (k) => { setTab(k); if (k !== "inventar") { setTransferMode(false); setTransferSel(new Set()); } };
+
+    if (buchAn) return (
+      <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
+                      + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")}>
+        <div className="buch-buch">
+          <span className="buch-niete lo" /><span className="buch-niete ro" />
+          <span className="buch-niete lu" /><span className="buch-niete ru" />
+          <div className="buch-leder-kopf">
+            <span className="buch-leder-titel">{cur.name} · {cur.charClass} · Stufe {stufe}{advName ? " · " + advName : ""}</span>
+            {kopfKnoepfe}
+          </div>
+          <div className="buch-seiten">
+            <div className="buch-seite buch-links">
+              {kopfTeil}
+              {buchAttribute}
+            </div>
+            <div className="buch-seite buch-rechts">
+              {inhalt}
+            </div>
+          </div>
+        </div>
+        <nav className="buch-lesezeichen" aria-label="Lesezeichen">
+          {BUCH_REITER.map(([k, l, farbe]) => (
+            <button key={k} type="button" className={"buch-lz " + farbe + (tab === k ? " an" : "")}
+              aria-current={tab === k ? "page" : undefined} onClick={()=>wechseln(k)}>{l}</button>
+          ))}
+        </nav>
+      </div>
+    );
+
+    return (
+      <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
+                      + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")}>
+        {!reiter && (<>{kopfTeil}{reiterTeil}</>)}
+        {inhalt}
       </div>
     );
 };

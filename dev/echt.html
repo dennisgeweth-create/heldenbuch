@@ -123,6 +123,9 @@
     // einen Ort hat. Der Held steht ohne eigenes darin.
     localStorage.setItem('hb_library', JSON.stringify({_adventures: [{id: 'wb', name: 'Werkbank', rastRegel: 'grr'}]}));
     localStorage.setItem('hb_adventure', 'wb');
+    // echt.html?buch: derselbe Lauf im Buch-Gewand — ohne Seitenleiste.
+    const WB_BUCH = /\bbuch\b/.test(location.search);
+    if (WB_BUCH) localStorage.setItem('hb_buch', '1');
     // Der DM-Modus vom letzten Lauf in diesem Tab gilt nicht: die
     // Werkbank betritt ihn selbst, als erste Prüfung.
     try { sessionStorage.removeItem('hb_dm_modus'); } catch (e) {}
@@ -566,7 +569,31 @@
 
         // Die Notizen: was der Editor schreibt, steht als Absaetze da und
         // nicht als <div> im Text.
-        const reiter = (wort) => [...document.querySelectorAll('.tab')].find(t => t.textContent.includes(wort));
+        const reiter = (wort) => [...document.querySelectorAll('.tab, .buch-lz')].find(t => t.textContent.includes(wort));
+
+        // Im Buch-Gewand (echt.html?buch): keine Seitenleiste, die Reiter als
+        // Lesezeichen, Held und Abenteuer hinter dem Namen.
+        if (WB_BUCH) {
+          melden('lauf', 'Das Buch');
+          ja('Im Buch steht keine Seitenleiste', !document.querySelector('.sidebar'));
+          const kl = document.querySelector('.buch-kopfleiste');
+          ja('  … die Werkzeuge stehen über dem Buch', !!kl && !!kl.querySelector('.btn-tool') && /Taverne/.test(kl.textContent));
+          ja('  … das Konto auch', !!kl && !!kl.querySelector('.btn-konto'));
+          ja('  … sieben Lesezeichen', document.querySelectorAll('.buch-lz').length === 7,
+             String(document.querySelectorAll('.buch-lz').length));
+          ja('  … links Attribute und Rettungswürfe', document.querySelectorAll('.buch-links .buch-medaille').length === 6
+             && document.querySelectorAll('.buch-links .buch-liste li').length === 6);
+          const nameK = document.querySelector('.buch-name-wahl .char-name-btn');
+          if (ja('  … der Name ist ein Knopf', !!nameK)) {
+            nameK.click(); await ruhe(150);
+            const blatt = document.querySelector('.buch-wahl-schwebe');
+            ja('  … er öffnet das Wahlblatt mit Helden und Abenteuer', !!blatt
+               && /Brunhilde/.test(blatt.textContent) && /Abenteuer/.test(blatt.textContent) && /Neuer Charakter/.test(blatt.textContent));
+            const zu = blatt && blatt.previousElementSibling;
+            if (zu) { zu.click(); await ruhe(100); }
+            ja('  … und schließt wieder', !document.querySelector('.buch-wahl-schwebe'));
+          }
+        }
         const notizReiter = reiter('Notizen');
         if (ja('Der Reiter Notizen steht da', !!notizReiter)) {
           notizReiter.click();
@@ -1718,7 +1745,10 @@
 
         // ── NSC: der Bogen, der nie in der Heldenauswahl steht ──────
         melden('lauf', 'NSC');
-        const listeKnopf = (t) => [...document.querySelectorAll('.char-list button')].find(b => b.textContent.includes(t));
+        const listeKnopf = (t) => [...document.querySelectorAll('.char-list button, .buch-wahl button')].find(b => b.textContent.includes(t));
+        // Im Buch liegt die Heldenliste im Wahlblatt hinter dem Namen.
+        const buchNameK = WB_BUCH && document.querySelector('.buch-name-wahl .char-name-btn');
+        if (buchNameK && !document.querySelector('.buch-wahl-schwebe')) { buchNameK.click(); await ruhe(150); }
         const nscTab = await warten(() => listeKnopf('🎭 NSC'));
         if (ja('Die Spielleitung hat einen eigenen Reiter für NSC', !!nscTab)) {
           nscTab.click(); await ruhe(150);
@@ -1755,6 +1785,8 @@
                ![...document.querySelectorAll('.char-item-name')].some(e => /Wirt Arik/.test(e.textContent)));
           }
         }
+        { const blatt = document.querySelector('.buch-wahl-schwebe');
+          if (blatt && blatt.previousElementSibling) { blatt.previousElementSibling.click(); await ruhe(100); } }
 
         // ── Der NSC im Kampf: ein Verbündeter, kein Gegner ──
         const kampfK2 = knopfMit('⚔ Kampf');

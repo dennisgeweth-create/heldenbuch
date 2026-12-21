@@ -189,6 +189,15 @@ function App() {
   // aktive Bogen wird gerendert, statt beide zu bauen und einen zu verstecken.
   const TOUCH_MQ = '(max-width:1024px)';
   const [isTouchLayout, setIsTouchLayout] = useState(() => window.matchMedia(TOUCH_MQ).matches);
+  // Das Buch-Gewand (v6.16): neben dem dunklen, je Gerät umschaltbar in
+  // „Mein Konto". Vorerst nur am breiten Schirm — dort fällt die
+  // Seitenleiste weg, Held und Abenteuer wechselt man am Namen im Buch.
+  const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
+  const buchBreit = buchAn && !isTouchLayout;
+  useEffect(() => {
+    document.body.classList.toggle('buch-an', buchBreit);
+    return () => document.body.classList.remove('buch-an');
+  }, [buchBreit]);
   useEffect(() => {
     const mq = window.matchMedia(TOUCH_MQ);
     const onChange = e => setIsTouchLayout(e.matches);
@@ -4221,6 +4230,48 @@ function App() {
     );
   };
 
+  // ── Das Wahlblatt im Buch ───────────────────────────────────────
+  // Was im dunklen Gewand die Seitenleiste trägt — Helden, Archiv, NSC,
+  // neuer Held, Abenteuer —, steht im Buch hinter dem Namen des Helden.
+  // schliessen ist null, wenn das Blatt ohne Held offen auf der Seite steht.
+  const buchWahl = (schliessen) => (
+    <div className="buch-wahl">
+      <div className="buch-wahl-spalte">
+        <div className="buch-wahl-kopf">Helden</div>
+        <input className="form-input buch-wahl-suche" placeholder="🔍 Held suchen..."
+          value={charSearch} onChange={e=>setCharSearch(e.target.value)} />
+        <div className="buch-wahl-liste" onClick={e => {
+          if (schliessen && e.target.closest && e.target.closest('.char-item')) schliessen(); }}>
+          <CharList />
+        </div>
+        <button className="btn-new" onClick={()=>{ if (schliessen) schliessen(); openAssistent(); }}>✦ Neuer Charakter</button>
+      </div>
+      {abenteuer.length > 0 && (
+        <div className="buch-wahl-spalte">
+          <div className="buch-wahl-kopf">Abenteuer</div>
+          {abenteuer.map(a => {
+            const n = chars.filter(c => (c.adventure||abenteuer[0].id) === a.id && !c.archived).length;
+            return (
+              <button key={a.id} className={"adv-menu-eintrag"+(a.id===advId?" aktiv":"")}
+                onClick={()=>{ if (a.id !== advId) advWechseln(a.id); }}>
+                <span className="adv-menu-name">{a.name}</span>
+                <span className="adv-menu-zahl">{n}</span>
+              </button>
+            );
+          })}
+          {(isDmMode || (konto && konto.ist_admin)) && (
+            <button className="adv-menu-verwalten"
+              onClick={()=>{ if (schliessen) schliessen();
+                const a = abenteuer.find(x=>x.id===advId);
+                if (a) setAdvEinstellung({...a}); }}>⚙ Einstellungen · {advName}</button>
+          )}
+          <button className="adv-menu-verwalten"
+            onClick={()=>{ if (schliessen) schliessen(); setShowAdvVerwaltung(true); }}>⚙ Abenteuer verwalten</button>
+        </div>
+      )}
+    </div>
+  );
+
   // Wird bei jedem Rendern neu gebaut — genau wie zuvor die
   // Closure-Variablen von Sheet.
   const sheetCtx = {
@@ -4254,7 +4305,8 @@ function App() {
     togSlot, togSP, toolProfs, tplData, transferMode, transferSel,
     unarchiveChar, updResource, updSP, weaponProfs, weaponStats,
     wsExpand,
-    zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen
+    zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen,
+    buchAn: buchBreit, buchWahl, advName
   };
 
   // Die Ansage der Spieler: im Vollbild des Kampfes rechts im Fenster,
@@ -4280,12 +4332,12 @@ function App() {
   return (
     <FensterLeisteCtx.Provider value={leiste}>
     <SheetCtx.Provider value={sheetCtx}>
-      <div className={"app"+(sidebarCollapsed?" sb-collapsed":"")}>
+      <div className={"app"+((sidebarCollapsed || buchBreit)?" sb-collapsed":"")+(buchBreit?" buch-app":"")}>
 
         {/* Steht ausserhalb der Leiste, damit er im eingeklappten Zustand
             erreichbar bleibt. Eingeklappt traegt er eine Beschriftung: ein
             blosser Pfeil sah nach Zierrat aus und wurde uebersehen. */}
-        <button
+        {!buchBreit && <button
           className={"sidebar-toggle"+(sidebarCollapsed?" open":"")}
           onClick={()=>setSidebarCollapsed(c=>!c)}
           title={sidebarCollapsed?"Heldenübersicht einblenden":"Heldenübersicht ausblenden"}
@@ -4293,9 +4345,9 @@ function App() {
           style={{left: sidebarCollapsed ? 0 : 260}}
         >
           {sidebarCollapsed ? <><span className="sidebar-toggle-pfeil">▶</span><span className="sidebar-toggle-text">Helden</span></> : '◀'}
-        </button>
+        </button>}
 
-        <div className={"sidebar"+(sidebarCollapsed?" collapsed":"")}>
+        {!buchBreit && <div className={"sidebar"+(sidebarCollapsed?" collapsed":"")}>
           <div className="sidebar-header">
             {/* Nur der Name und die Ausgabe — das Wappen stand hier bis
                 v5.38 und nahm der Heldenliste ein Drittel der Höhe. */}
@@ -4387,9 +4439,33 @@ function App() {
                 setSetupForm(f=>({...f, pass:''})); setShowSetup(true);}}>👤 Anmelden</button>
             )}
           </div>
-        </div>
+        </div>}
 
         <div className="main">
+          {/* Im Buch: was in der Seitenleiste unter den Helden stand —
+              Werkzeuge, Konto, Stand des Abgleichs — als Leiste über dem Buch. */}
+          {buchBreit && (
+            <div className="buch-kopfleiste">
+              <div className="buch-marke">Heldenbuch
+                <button className="app-version" onClick={()=>{ setPatchnotesOffen(true); leiste.zeigen('patchnotes'); }}
+                  title="Was sich geändert hat">{HB_VERSION}</button></div>
+              {werkzeuge()}
+              <div className="buch-kopf-rechts">
+                {svCode && (offeneAenderungen > 0 || syncStatus === "busy" || syncStatus === "err") && (
+                  <div className="sync-line">
+                    <div className={"sync-dot "+(offeneAenderungen>0?"err":syncStatus==="busy"?"busy":"err")}/>
+                    <span className={"sync-line-msg"+(offeneAenderungen>0?" offen":"")}>
+                      {offeneAenderungen>0 ? offeneAenderungen+" nicht gesichert" : (syncMsg||"…")}
+                    </span>
+                  </div>
+                )}
+                {svCode ? kontoLeiste() : (
+                  <button className="btn-sync" onClick={()=>{setSetupErr('');
+                    setSetupForm(f=>({...f, pass:''})); setShowSetup(true);}}>👤 Anmelden</button>
+                )}
+              </div>
+            </div>
+          )}
           {isTouchLayout && mv==="list" && (
             <div className="mobile-list-screen">
               <div style={{padding:"12px 12px 10px",borderBottom:"1px solid var(--border)",textAlign:"center"}}>
@@ -4501,7 +4577,7 @@ function App() {
 
         {/* Die Leiste steht rechts daneben, nicht darueber: sonst laege der
             Knopf "+ Ereignis" unter der Reiterleiste. */}
-        <nav className="mobile-bottom-nav" style={{left: (isTouchLayout || sidebarCollapsed) ? 0 : 260,
+        <nav className="mobile-bottom-nav" style={{left: (isTouchLayout || sidebarCollapsed || buchBreit) ? 0 : 260,
           right: (!isTouchLayout && isDmMode && showChronik) ? 300 : 0}}>
           <div className="mobile-bottom-nav-inner-wrap">
             {mv==="list" ? (
@@ -6862,6 +6938,11 @@ function App() {
             {/* Nur dieses Gerät: ob Neuigkeiten mit einer Animation kommen. */}
             <div className="einst-block">
               <div className="einst-titel">✦ Auf diesem Gerät</div>
+              {/* Das Buch-Gewand, vorerst als Vorschau neben dem dunklen. */}
+              <label className="zug-lauf-an">
+                <input type="checkbox" checked={buchAn} onChange={e=>setBuchAn(e.target.checked)} />
+                <span>Buch-Ansicht (Vorschau) — der Bogen als aufgeschlagenes Buch, Held und Abenteuer wechselt man am Namen. Nur am breiten Schirm.</span>
+              </label>
               <label className="zug-lauf-an">
                 <input type="checkbox" defaultChecked={ankAn()} onChange={e=>ankSetzen(e.target.checked)} />
                 <span>Animation bei Neuigkeiten — Post, Kampfbeginn, am Zug, Probe, Rast, Beute, Laden</span>

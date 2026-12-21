@@ -117,7 +117,9 @@ v5.3.4 gar nicht auf, während alle Rechnungsprüfungen grün waren. Deshalb:
 python devserver.py
 ```
 
-und dann **http://localhost:8777/dev/echt.html**. Die Seite trägt ein
+und dann **http://localhost:8777/dev/echt.html** — und mit
+**`?buch`** derselbe Lauf im Buch-Gewand (`hb_buch`, ohne Seitenleiste).
+Das Konzept aller Ansichten im Buch steht in `dev/buch-ansichten.html`. Die Seite trägt ein
 `viewport`-Meta und laeuft deshalb auch schmal: wer am Layout war, prueft
 sie einmal breit (1400) und einmal wie ein Telefon (390). Sie fährt die richtige
 Anwendung hoch — dieselbe `js/app.js`, derselbe Startweg wie in der

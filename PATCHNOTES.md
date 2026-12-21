@@ -1,5 +1,26 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.16.0
+
+### Das Buch — eine zweite Ansicht, zum Ausprobieren
+
+- In **Mein Konto → Auf diesem Gerät** gibt es jetzt den Schalter
+  **Buch-Ansicht (Vorschau)**. Das bisherige dunkle Aussehen bleibt die
+  Vorgabe; wer umschaltet, ändert nur dieses Gerät.
+- Der Bogen ist dann ein **aufgeschlagenes Lederbuch**: links steht immer
+  der Held — Name, Trefferpunkte, Werteleiste, Attribute als Medaillen,
+  Rettungswürfe —, rechts der aufgeschlagene Reiter. Die sieben Reiter
+  hängen als farbige **Lesezeichen** am Buchrand.
+- **Die linke Leiste fällt weg.** Held und Abenteuer wechselt man über
+  den **Namen des Helden**: ein Klick öffnet ein Blatt mit der Heldenliste
+  (samt Suche, Archiv und NSC), „Neuer Charakter" und den Abenteuern.
+- Werkzeuge, Konto und der Stand des Abgleichs stehen in einer Leiste
+  **über dem Buch**; Aufstieg, Bearbeiten, Archiv und Löschen auf dem
+  Lederrand.
+- Vorerst nur am breiten Schirm. Fenster wie Kampf, Beute oder Post
+  bleiben noch im dunklen Gewand — sie kommen in den nächsten Schritten.
+- Die Vorführung zeigt das Buch unter `demo.html#buch`.
+
 ## v6.15.0
 
 ### Beute: Seltenheit und mehr gleich am Stück
