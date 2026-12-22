@@ -2481,25 +2481,6 @@ const merkmalHerkunft = (held, merkmal) => {
   if (gleich(c.background)) return {art: 'hintergrund', gruppe: c.background, name: '', stufe};
   return {art: 'sonst', gruppe: name || 'Sonstiges', name: '', stufe};
 };
-// Das gemalte Bild auf der Karte (bilder/gewand/motiv-*.svg, gezeichnet von
-// dev/gewand-motive.py): bei Zaubern die Schule, bei Merkmalen das, worum
-// es dem Namen nach geht — sonst seine Herkunft.
-const zauberMotiv = (schule) => ({'Beschwörung': 'beschwoerung', 'Verwandlung': 'verwandlung', 'Illusion': 'illusion',
-  'Hervorrufung': 'hervorrufung', 'Nekromantie': 'nekromantie', 'Bann': 'bann', 'Bannzauber': 'bann',
-  'Erkenntnis': 'erkenntnis', 'Verzauberung': 'verzauberung'})[schule] || 'hervorrufung';
-const MERKMAL_MOTIVE = [
-  ['stiefel', /beweg|schritt|flink|sprint|schnell|wander|landstreicher|kletter|hinterhältige flucht|raffinierte aktion/i],
-  ['erkenntnis', /sicht|sinne|wahrnehm|gespür|aufmerksam|wachsam|beobacht/i],
-  ['verzauberung', /heil|zweiter wind|handauflegen|lebenskraft|inspiration/i],
-  ['bann', /verteidigung|rüstung|schutz|schild|abwehr|widerstand|zäh|resistenz|ausweichen|unverwüst|entrinnen/i],
-  ['nekromantie', /untot|tod\b|todes|vertreiben/i],
-  ['verwandlung', /gestalt|tiergestalt|verwandl/i],
-  ['beschwoerung', /zauber|magie|arkan|zirkel/i],
-];
-const merkmalMotiv = (held, merkmal) => {
-  const treffer = MERKMAL_MOTIVE.find(([, muster]) => muster.test(String((merkmal && merkmal.name) || '')));
-  return treffer ? treffer[0] : merkmalHerkunft(held, merkmal).art;
-};
 // Farben aus Daten — Zustand, Seltenheit, Münze — sind Pastell fuer dunklen
 // Grund. Im Buch steht dieselbe Farbe als Tinte da: so weit abgedunkelt,
 // bis sie auf Pergament 5,2:1 erreicht. Feste Farben im CSS: --f-….

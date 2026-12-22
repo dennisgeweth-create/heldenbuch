@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.21.1';
+const HB_VERSION = 'v6.22.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -22460,8 +22460,6 @@ const BuchSeite = ({
 const Tasche = ({
   name,
   farbe,
-  tief,
-  motiv,
   heraus,
   ruht,
   onZiehen,
@@ -22474,8 +22472,7 @@ const Tasche = ({
     "aria-expanded": heraus,
     title: name + ' aus der Tasche ziehen',
     style: {
-      '--schule': farbe,
-      '--schule-tief': tief
+      '--schule': farbe
     },
     onClick: () => {
       const r = karte.current.getBoundingClientRect();
@@ -22488,10 +22485,7 @@ const Tasche = ({
   }, React.createElement("span", {
     className: "tasche-karte",
     ref: karte
-  }, React.createElement("span", {
-    className: 'karten-motiv motiv-' + motiv,
-    "aria-hidden": "true"
-  }), React.createElement("b", null, name)), React.createElement("span", {
+  }, React.createElement("b", null, name)), React.createElement("span", {
     className: "tasche-vorn"
   }, children));
 };
@@ -22504,8 +22498,6 @@ const ZauberTasche = ({
   return React.createElement(Tasche, {
     name: s.name,
     farbe: schule.border,
-    tief: schule.bg,
-    motiv: zauberMotiv(s.school),
     heraus: heraus,
     ruht: s.prepared === false,
     onZiehen: onZiehen
@@ -22531,7 +22523,7 @@ const MerkmalTasche = ({
   const f = m.merkmal,
     zeit = aktionsZeit(f, 'merkmal'),
     mr = merkmalRessource(held, f);
-  const [farbe, tief] = MERKMAL_FARBEN[art] || MERKMAL_FARBEN.sonst;
+  const [farbe] = MERKMAL_FARBEN[art] || MERKMAL_FARBEN.sonst;
   const max = mr ? Math.max(0, +mr.r.max || 0) : 0;
   const stufe = m.stufe ? 'Stufe ' + m.stufe : '';
   const wort = (zeit || mr ? stufe : [m.name, stufe].filter(Boolean).join(' · ')) || (zeit || mr ? '' : {
@@ -22543,8 +22535,6 @@ const MerkmalTasche = ({
   return React.createElement(Tasche, {
     name: f.name || 'Ohne Namen',
     farbe: farbe,
-    tief: tief,
-    motiv: merkmalMotiv(held, f),
     heraus: heraus,
     onZiehen: onZiehen,
     ruht: (f.effects || []).length > 0 && f.effectsActive === false
@@ -22554,6 +22544,7 @@ const MerkmalTasche = ({
 };
 const KarteHeraus = ({
   von,
+  farbe,
   onZu,
   children
 }) => {
@@ -22615,7 +22606,12 @@ const KarteHeraus = ({
     className: "zauber-heraus-karte",
     ref: karte,
     onClick: e => e.stopPropagation()
-  }, children, React.createElement("button", {
+  }, React.createElement("div", {
+    className: "karten-buch",
+    style: {
+      '--schule': farbe
+    }
+  }, children), React.createElement("button", {
     type: "button",
     className: "zauber-zurueck",
     onClick: zurueck
@@ -23031,10 +23027,7 @@ const Sheet = ({
       style: {
         background: `linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`
       }
-    }, heraus && React.createElement("span", {
-      className: "karten-motiv motiv-" + zauberMotiv(s.school),
-      "aria-hidden": "true"
-    }), React.createElement("div", {
+    }, React.createElement("div", {
       className: "spell-card-name"
     }, s.name), React.createElement("div", {
       className: "spell-card-school-label"
@@ -23194,10 +23187,7 @@ const Sheet = ({
     className: "feature-card-banner"
   }, React.createElement("div", {
     className: "feature-card-orb"
-  }, "\u2B50"), heraus && React.createElement("span", {
-    className: "karten-motiv motiv-" + merkmalMotiv(cur, feat),
-    "aria-hidden": "true"
-  }), React.createElement("div", {
+  }, "\u2B50"), React.createElement("div", {
     className: "feature-card-name"
   }, feat.name), React.createElement("div", {
     className: "feature-actions",
@@ -24651,7 +24641,24 @@ const Sheet = ({
     className: "slot-restore-btn",
     title: "Alle Zauberpl\xE4tze wiederherstellen (lange Rast)",
     onClick: resetAll
-  }, "\u21BA Alle Pl\xE4tze")), (!buchAn || slotsEdit) && React.createElement("div", {
+  }, "\u21BA Alle Pl\xE4tze"), [1, 2, 3, 4, 5, 6, 7, 8, 9].some(l => slots[l] && slots[l].max > 0) && React.createElement("div", {
+    className: "buch-plaetze"
+  }, React.createElement("span", {
+    className: "buch-plaetze-titel"
+  }, "Freie Zauberpl\xE4tze"), [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(l => slots[l] && slots[l].max > 0).map(l => {
+    const frei = Math.max(0, slots[l].max - slots[l].used);
+    return React.createElement("span", {
+      key: l,
+      className: "buch-platzgrad" + (frei ? "" : " leer"),
+      title: "Grad " + l + ": " + frei + " von " + slots[l].max + " frei"
+    }, React.createElement("span", null, "Grad ", l), Array.from({
+      length: slots[l].max
+    }).map((_, i) => React.createElement("i", {
+      key: i,
+      className: "slot-pip " + (i < frei ? "available" : "used"),
+      onClick: () => togSlot(l, i)
+    })), React.createElement("b", null, frei, "/", slots[l].max));
+  }))), (!buchAn || slotsEdit) && React.createElement("div", {
     className: "slots-panel"
   }, React.createElement("div", {
     className: "slots-panel-header"
@@ -25982,10 +25989,12 @@ const Sheet = ({
     } : null,
     auflage: gezogen ? React.createElement(KarteHeraus, {
       key: gezogen.id,
+      farbe: (SC[gezogen.school] || SC.Hervorrufung).border,
       von: zauberVon.current,
       onZu: () => setExSpell(null)
     }, zauberKarte(gezogen, true)) : gezogenM ? React.createElement(KarteHeraus, {
       key: gezogenM.id,
+      farbe: farbenM[0],
       von: zauberVon.current,
       onZu: () => setExFeature(null)
     }, merkmalKarte(gezogenM, {
@@ -31623,7 +31632,7 @@ function App() {
     className: "sidebar-tools",
     style: stil
   }, React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-violett",
     onClick: () => {
       if (showDB) {
         leiste.zeigen('datenbank');
@@ -31634,7 +31643,7 @@ function App() {
       setDbFormId(null);
     }
   }, "\uD83D\uDCDA Datenbank"), React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-gruen",
     onClick: () => {
       if (austausch) {
         leiste.zeigen('boegen');
@@ -31643,10 +31652,10 @@ function App() {
       setAustausch(true);
     }
   }, "\uD83D\uDCE5 B\xF6gen"), React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-petrol",
     onClick: tagebuchOeffnen
   }, "\uD83D\uDCD4 Tagebuch"), React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-braun",
     onClick: () => {
       if (showAdventLog) {
         leiste.zeigen('abenteuerlog');
@@ -31663,27 +31672,27 @@ function App() {
       if (url && code) apiLoadLogs(url, code, pass, null, 500).then(d => setAdventEntries(d.logs || [])).catch(() => {});
     }
   }, "\uD83D\uDCD6 Abenteuerlog"), svCode && advId && React.createElement("a", {
-    className: "btn-tool",
+    className: "btn-tool lz-oliv",
     href: 'planer/?adv=' + encodeURIComponent(advId),
     target: "_blank",
     rel: "noopener",
     title: "Karten, Orte und Reisen dieses Abenteuers"
   }, "\uD83D\uDDFA Planer"), svCode && advId && (isDmMode || rast) && React.createElement("button", {
-    className: 'btn-tool' + (rast ? ' post-neu' : '') + (rast && neuDa.rast ? ' blinkt' : ''),
+    className: 'btn-tool lz-blau' + (rast ? ' post-neu' : '') + (rast && neuDa.rast ? ' blinkt' : ''),
     onClick: () => {
       gesehen('rast');
       rast ? (setRastOffen(true), leiste.zeigen('rast')) : setRastAnsage(true);
     },
     title: rast ? 'Die laufende Rast' : 'Kurze oder lange Rast ansagen'
   }, "\u263E ", rast ? (rast.art === 'kurz' ? 'Kurze Rast' : 'Lange Rast') + (isDmMode ? ' · ' + (rast.antworten || []).length + '/' + (rast.fuer || []).length : '') : 'Rast'), svCode && konto && advId && React.createElement("button", {
-    className: 'btn-tool' + (postUngelesen ? ' post-neu blinkt' : ''),
+    className: 'btn-tool lz-weinrot' + (postUngelesen ? ' post-neu blinkt' : ''),
     onClick: () => {
       setPostOffen(true);
       leiste.zeigen('post');
     },
     title: "Zettel an die Spielleitung oder an einzelne Helden \u2014 die anderen sehen sie nicht"
   }, "\u2709 Post", postUngelesen ? ' · ' + postUngelesen : ''), (laden || isDmMode) && React.createElement("button", {
-    className: 'btn-tool' + (laden && neuDa.laden ? ' blinkt' : ''),
+    className: 'btn-tool lz-kupfer' + (laden && neuDa.laden ? ' blinkt' : ''),
     onClick: () => {
       gesehen('laden');
       setLadenOffen(true);
@@ -31691,38 +31700,38 @@ function App() {
     },
     title: "Kaufen und verkaufen"
   }, "\uD83C\uDFEA ", laden && laden.name || 'Laden'), beute ? React.createElement("button", {
-    className: 'btn-tool beute-knopf' + (neuDa.beute || !isDmMode && (beute.stuecke || []).some(s => !s.an) ? ' blinkt' : ''),
+    className: 'btn-tool lz-gold beute-knopf' + (neuDa.beute || !isDmMode && (beute.stuecke || []).some(s => !s.an) ? ' blinkt' : ''),
     onClick: () => {
       gesehen('beute');
       setBeuteOffen(true);
       leiste.zeigen('beute');
     }
   }, "\uD83D\uDCB0 Beute", React.createElement("span", null, (beute.stuecke || []).filter(s => !s.an).length || '')) : isDmMode ? React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-gold",
     onClick: () => setBeuteAnlegen(true),
     title: "Was die Gruppe gefunden hat"
   }, "\uD83D\uDCB0 Beute") : null, isDmMode && React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-petrol",
     onClick: () => setProbeAnsagen(true),
     title: "Alle w\xFCrfeln auf dieselbe Fertigkeit"
   }, "\uD83C\uDFB2 Probe"), isDmMode && React.createElement("button", {
-    className: "btn-tool",
+    className: "btn-tool lz-rot",
     onClick: () => {
       setShowKampf(true);
       leiste.zeigen('kampf');
     }
   }, "\u2694 Kampf", !kampf || !kampf.aktiv ? '' : kampf.phase === 'vorbereitung' ? ' · Vorbereitung' : ' · Runde ' + kampf.runde), isDmMode && React.createElement("button", {
-    className: "btn-tool" + (showChronik ? " an" : "") + (chronikFaellig > 0 && !showChronik ? " blinkt" : ""),
+    className: "btn-tool lz-blau" + (showChronik ? " an" : "") + (chronikFaellig > 0 && !showChronik ? " blinkt" : ""),
     onClick: chronikUmschalten
   }, "\uD83D\uDD70 Chronik", chronikFaellig > 0 ? ' · ' + chronikFaellig + ' fällig' : ''), !isDmMode && kampfSichtDaten && React.createElement("button", {
-    className: 'btn-tool' + (ankDran || neuDa.kampf ? ' blinkt' : ''),
+    className: 'btn-tool lz-rot' + (ankDran || neuDa.kampf ? ' blinkt' : ''),
     onClick: () => {
       gesehen('kampf');
       setShowKampfSicht(true);
       leiste.zeigen('kampfsicht');
     }
   }, "\u2694 Kampf \xB7 Runde ", kampfSichtDaten.runde || 1), React.createElement("button", {
-    className: "btn-tool" + (showAutomat ? " an" : ""),
+    className: "btn-tool lz-violett" + (showAutomat ? " an" : ""),
     onClick: () => {
       if (showAutomat && leiste.versteckt.taverne) leiste.zeigen('taverne');else setShowAutomat(o => !o);
     }

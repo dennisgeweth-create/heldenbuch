@@ -57,18 +57,18 @@ const BuchSeite = ({ className, kennung, ort, davor, danach, kopf, auflage, chil
 };
 
 // ── Karten in Taschen: Zauber und Merkmale ──────────────────────
-// Von der Karte schaut nur der Kopf heraus. Ein Klick zieht sie aus der
-// Tasche; sie liegt dann gross auf der Seite, bis man sie zurücksteckt.
-const Tasche = ({ name, farbe, tief, motiv, heraus, ruht, onZiehen, children }) => {
+// Jede Tasche ist ein kleines Heldenbuch: Leder mit Naht und Bronze-Ecken,
+// darin klemmt ein Zettel mit dem Namen. Das Bändchen trägt die Farbe der
+// Schule oder Herkunft. Ein Klick zieht den Zettel heraus; sie liegt dann gross auf der Seite, bis man sie zurücksteckt.
+const Tasche = ({ name, farbe, heraus, ruht, onZiehen, children }) => {
   const karte = React.useRef(null);
   return (
     <button type="button" className={'tasche' + (heraus ? ' leer' : '') + (ruht ? ' ruht' : '')}
       aria-expanded={heraus} title={name + ' aus der Tasche ziehen'}
-      style={{'--schule': farbe, '--schule-tief': tief}}
+      style={{'--schule': farbe}}
       onClick={() => { const r = karte.current.getBoundingClientRect();
         onZiehen({x: r.left + r.width / 2, y: r.top + r.height / 2, b: r.width}); }}>
-      <span className="tasche-karte" ref={karte}>
-        <span className={'karten-motiv motiv-' + motiv} aria-hidden="true" /><b>{name}</b></span>
+      <span className="tasche-karte" ref={karte}><b>{name}</b></span>
       <span className="tasche-vorn">{children}</span>
     </button>
   );
@@ -77,7 +77,7 @@ const Tasche = ({ name, farbe, tief, motiv, heraus, ruht, onZiehen, children }) 
 const ZauberTasche = ({ s, heraus, onZiehen }) => {
   const schule = SC[s.school] || SC.Hervorrufung;
   return (
-    <Tasche name={s.name} farbe={schule.border} tief={schule.bg} motiv={zauberMotiv(s.school)} heraus={heraus} ruht={s.prepared === false} onZiehen={onZiehen}>
+    <Tasche name={s.name} farbe={schule.border} heraus={heraus} ruht={s.prepared === false} onZiehen={onZiehen}>
       <span>{s.castingTime || '—'}</span>
       {/konzentration/i.test(s.duration || '') && <em title="Konzentration">Konz.</em>}
     </Tasche>
@@ -91,13 +91,13 @@ const MERKMAL_FARBEN = {
 };
 const MerkmalTasche = ({ held, m, art, heraus, onZiehen }) => {
   const f = m.merkmal, zeit = aktionsZeit(f, 'merkmal'), mr = merkmalRessource(held, f);
-  const [farbe, tief] = MERKMAL_FARBEN[art] || MERKMAL_FARBEN.sonst;
+  const [farbe] = MERKMAL_FARBEN[art] || MERKMAL_FARBEN.sonst;
   const max = mr ? Math.max(0, +mr.r.max || 0) : 0;
   const stufe = m.stufe ? 'Stufe ' + m.stufe : '';
   const wort = (zeit || mr ? stufe : [m.name, stufe].filter(Boolean).join(' · '))
     || (zeit || mr ? '' : {volk: 'Volk', hintergrund: 'Hintergrund', talent: 'Talent', chronik: 'Chronik'}[art] || 'Merkmal');
   return (
-    <Tasche name={f.name || 'Ohne Namen'} farbe={farbe} tief={tief} motiv={merkmalMotiv(held, f)} heraus={heraus} onZiehen={onZiehen}
+    <Tasche name={f.name || 'Ohne Namen'} farbe={farbe} heraus={heraus} onZiehen={onZiehen}
       ruht={(f.effects || []).length > 0 && f.effectsActive === false}>
       {wort && <span>{wort}</span>}
       {ZEIT_WORT[zeit] && <em>{ZEIT_WORT[zeit]}</em>}
@@ -107,7 +107,7 @@ const MerkmalTasche = ({ held, m, art, heraus, onZiehen }) => {
   );
 };
 
-const KarteHeraus = ({ von, onZu, children }) => {
+const KarteHeraus = ({ von, farbe, onZu, children }) => {
   const karte = React.useRef(null);
   const weg = React.useRef(false);
   const fliegen = (heraus) => {
@@ -137,7 +137,7 @@ const KarteHeraus = ({ von, onZu, children }) => {
   return (
     <div className="zauber-heraus" onClick={zurueck}>
       <div className="zauber-heraus-karte" ref={karte} onClick={e => e.stopPropagation()}>
-        {children}
+        <div className="karten-buch" style={{'--schule': farbe}}>{children}</div>
         <button type="button" className="zauber-zurueck" onClick={zurueck}>↩ Zurück in die Tasche</button>
       </div>
     </div>

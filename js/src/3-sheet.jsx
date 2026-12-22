@@ -250,7 +250,6 @@ const Sheet = ({ reiter } = {}) => {
           {...(heraus ? {} : clickable(()=>setExSpell(exSpell===s.id?null:s.id), s.name))}>
           {/* Header: colored band with name */}
           <div className="spell-card-header" style={{background:`linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`}}>
-            {heraus && <span className={"karten-motiv motiv-" + zauberMotiv(s.school)} aria-hidden="true" />}
             <div className="spell-card-name">{s.name}</div>
             <div className="spell-card-school-label">{levelLabel}</div>
           </div>
@@ -326,7 +325,6 @@ const Sheet = ({ reiter } = {}) => {
         {...(heraus ? {style: heraus} : clickable(()=>setExFeature(exFeature===feat.id?null:feat.id), feat.name))}>
         <div className="feature-card-banner">
           <div className="feature-card-orb">⭐</div>
-          {heraus && <span className={"karten-motiv motiv-" + merkmalMotiv(cur, feat)} aria-hidden="true" />}
           <div className="feature-card-name">{feat.name}</div>
           <div className="feature-actions" onClick={e=>e.stopPropagation()}>
             {/* Was aus der Chronik kommt, wird dort gepflegt.
@@ -1332,14 +1330,31 @@ const Sheet = ({ reiter } = {}) => {
 
         {tab==="zauber" && (
           <>
-            {/* Im Buch stehen die Plätze an ihrem Grad; oben nur, womit
-                gezaubert wird. Beim Bearbeiten kommt die Tafel zurück. */}
+            {/* Im Buch oben: womit gezaubert wird und was an Plätzen frei
+                ist. Beim Bearbeiten kommt die Tafel zurück. */}
             {buchAn && !slotsEdit && (
               <div className="buch-zauberkopf">
                 {spSGL!==null && <span>Rettungswurf <b>SG {spSGL}</b></span>}
                 {spAtkL!==null && <span>Angriff <b>{fnum(spAtkL)}</b></span>}
                 {[1,2,3,4,5,6,7,8,9].some(l=>slots[l] && slots[l].max>0) && (
                   <button className="slot-restore-btn" title="Alle Zauberplätze wiederherstellen (lange Rast)" onClick={resetAll}>↺ Alle Plätze</button>
+                )}
+                {[1,2,3,4,5,6,7,8,9].some(l=>slots[l] && slots[l].max>0) && (
+                  <div className="buch-plaetze">
+                    <span className="buch-plaetze-titel">Freie Zauberplätze</span>
+                    {[1,2,3,4,5,6,7,8,9].filter(l=>slots[l] && slots[l].max>0).map(l => {
+                      const frei = Math.max(0, slots[l].max - slots[l].used);
+                      return (
+                        <span key={l} className={"buch-platzgrad"+(frei?"":" leer")} title={"Grad "+l+": "+frei+" von "+slots[l].max+" frei"}>
+                          <span>Grad {l}</span>
+                          {Array.from({length:slots[l].max}).map((_,i) => (
+                            <i key={i} className={"slot-pip "+(i<frei?"available":"used")} onClick={()=>togSlot(l,i)} />
+                          ))}
+                          <b>{frei}/{slots[l].max}</b>
+                        </span>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             )}
@@ -2067,11 +2082,11 @@ const Sheet = ({ reiter } = {}) => {
               davor={ort > 0 ? {wort: BUCH_REITER[ort-1][1], tun: ()=>wechseln(BUCH_REITER[ort-1][0])} : null}
               danach={ort < BUCH_REITER.length-1 ? {wort: BUCH_REITER[ort+1][1], tun: ()=>wechseln(BUCH_REITER[ort+1][0])} : null}
               auflage={gezogen ? (
-                <KarteHeraus key={gezogen.id} von={zauberVon.current} onZu={()=>setExSpell(null)}>
+                <KarteHeraus key={gezogen.id} farbe={(SC[gezogen.school] || SC.Hervorrufung).border} von={zauberVon.current} onZu={()=>setExSpell(null)}>
                   {zauberKarte(gezogen, true)}
                 </KarteHeraus>
               ) : gezogenM ? (
-                <KarteHeraus key={gezogenM.id} von={zauberVon.current} onZu={()=>setExFeature(null)}>
+                <KarteHeraus key={gezogenM.id} farbe={farbenM[0]} von={zauberVon.current} onZu={()=>setExFeature(null)}>
                   {merkmalKarte(gezogenM, {'--schule': farbenM[0], '--schule-tief': farbenM[1]})}
                 </KarteHeraus>
               ) : null}>

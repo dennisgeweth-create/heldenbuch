@@ -1,5 +1,23 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.22.0
+
+### Im Buch: Zauber und Merkmale als kleine Heldenbücher
+
+- Jeder Zauber und jedes Merkmal ist jetzt ein **kleines Lederbuch** mit
+  Bronze-Ecken, in dem ein Pergamentzettel klemmt; unten hält ihn eine
+  genähte Klappe. Der Name steht in dunkler Tinte auf dem Zettel.
+- Ein Bändchen trägt die Farbe der Zauberschule oder der Herkunft.
+- Herausgezogen liegt dasselbe Buch groß auf der Seite, mit Lederrand und
+  Naht.
+- Die gemalten Symbole auf den Karten sind wieder weg.
+- Oben im Reiter **Zauber** stehen jetzt die **freien Zauberplätze** je Grad,
+  nicht nur die Zaubereipunkte.
+  Die Punkte lassen sich anklicken wie bisher am Grad.
+- **Datenbank, Bögen, Post** und die übrigen Werkzeuge hängen jetzt als
+  farbige Lesezeichen am Buch, etwas kleiner als die Reiter. Ist etwas
+  Neues da, glimmt der Rand golden.
+
 ## v6.21.1
 
 - Im Buch sind die Bilder auf den Zauber- und Merkmalskarten kleiner und

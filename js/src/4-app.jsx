@@ -4048,10 +4048,10 @@ function App() {
   // Tagebuch, Planer, Rast, Post, Laden, Beute, Probe).
   const werkzeuge = (stil) => (
             <div className="sidebar-tools" style={stil}>
-              <button className="btn-tool" onClick={()=>{ if (showDB) { leiste.zeigen('datenbank'); return; } setShowDB(true);setDbForm(null);setDbFormId(null);}}>📚 Datenbank</button>
-              <button className="btn-tool" onClick={()=>{ if (austausch) { leiste.zeigen('boegen'); return; } setAustausch(true); }}>📥 Bögen</button>
-              <button className="btn-tool" onClick={tagebuchOeffnen}>📔 Tagebuch</button>
-              <button className="btn-tool" onClick={()=>{
+              <button className="btn-tool lz-violett" onClick={()=>{ if (showDB) { leiste.zeigen('datenbank'); return; } setShowDB(true);setDbForm(null);setDbFormId(null);}}>📚 Datenbank</button>
+              <button className="btn-tool lz-gruen" onClick={()=>{ if (austausch) { leiste.zeigen('boegen'); return; } setAustausch(true); }}>📥 Bögen</button>
+              <button className="btn-tool lz-petrol" onClick={tagebuchOeffnen}>📔 Tagebuch</button>
+              <button className="btn-tool lz-braun" onClick={()=>{
                 // Schon offen, nur in der Leiste: zurückholen, mit der
                 // Suche, die darin steht.
                 if (showAdventLog) { leiste.zeigen('abenteuerlog'); return; }
@@ -4065,13 +4065,13 @@ function App() {
                   Tab: er braucht die ganze Fläche. Dieselbe Anmeldung,
                   das Abenteuer geht in der Adresse mit. */}
               {svCode && advId && (
-                <a className="btn-tool" href={'planer/?adv=' + encodeURIComponent(advId)}
+                <a className="btn-tool lz-oliv" href={'planer/?adv=' + encodeURIComponent(advId)}
                   target="_blank" rel="noopener" title="Karten, Orte und Reisen dieses Abenteuers">🗺 Planer</a>
               )}
               {/* Die Rast: die Spielleitung sagt an, alle anderen sehen
                   sie, solange eine läuft. */}
               {svCode && advId && (isDmMode || rast) && (
-                <button className={'btn-tool' + (rast ? ' post-neu' : '') + (rast && neuDa.rast ? ' blinkt' : '')}
+                <button className={'btn-tool lz-blau' + (rast ? ' post-neu' : '') + (rast && neuDa.rast ? ' blinkt' : '')}
                   onClick={()=> { gesehen('rast'); rast ? (setRastOffen(true), leiste.zeigen('rast')) : setRastAnsage(true); }}
                   title={rast ? 'Die laufende Rast' : 'Kurze oder lange Rast ansagen'}>
                   ☾ {rast ? (rast.art === 'kurz' ? 'Kurze Rast' : 'Lange Rast')
@@ -4082,7 +4082,7 @@ function App() {
               {/* Post: jeder schreibt jedem, in Unterhaltungen wie in
                   einem Messenger (2l-post.jsx). */}
               {svCode && konto && advId && (
-                <button className={'btn-tool' + (postUngelesen ? ' post-neu blinkt' : '')}
+                <button className={'btn-tool lz-weinrot' + (postUngelesen ? ' post-neu blinkt' : '')}
                   onClick={()=>{ setPostOffen(true); leiste.zeigen('post'); }}
                   title="Zettel an die Spielleitung oder an einzelne Helden — die anderen sehen sie nicht">
                   ✉ Post{postUngelesen ? ' · ' + postUngelesen : ''}
@@ -4091,34 +4091,34 @@ function App() {
               {/* Der Laden steht da, sobald die Spielleitung eine Auslage
                   hingelegt hat — vorher sieht ihn nur sie. */}
               {(laden || isDmMode) && (
-                <button className={'btn-tool' + (laden && neuDa.laden ? ' blinkt' : '')}
+                <button className={'btn-tool lz-kupfer' + (laden && neuDa.laden ? ' blinkt' : '')}
                   onClick={()=>{ gesehen('laden'); setLadenOffen(true); leiste.zeigen('laden'); }}
                   title="Kaufen und verkaufen">🏪 {(laden && laden.name) || 'Laden'}</button>
               )}
               {/* Liegt ein Fund, sieht ihn jeder — sonst legt nur die
                   Spielleitung einen hin. */}
               {beute ? (
-                <button className={'btn-tool beute-knopf' + ((neuDa.beute || (!isDmMode && (beute.stuecke || []).some(s => !s.an))) ? ' blinkt' : '')}
+                <button className={'btn-tool lz-gold beute-knopf' + ((neuDa.beute || (!isDmMode && (beute.stuecke || []).some(s => !s.an))) ? ' blinkt' : '')}
                   onClick={()=>{ gesehen('beute'); setBeuteOffen(true); leiste.zeigen('beute'); }}>
                   💰 Beute<span>{(beute.stuecke || []).filter(s => !s.an).length || ''}</span>
                 </button>
               ) : isDmMode ? (
-                <button className="btn-tool" onClick={()=>setBeuteAnlegen(true)}
+                <button className="btn-tool lz-gold" onClick={()=>setBeuteAnlegen(true)}
                   title="Was die Gruppe gefunden hat">💰 Beute</button>
               ) : null}
               {/* Eine Probe geht auch ohne Kampf — die meisten sogar. */}
               {isDmMode && (
-                <button className="btn-tool" onClick={()=>setProbeAnsagen(true)}
+                <button className="btn-tool lz-petrol" onClick={()=>setProbeAnsagen(true)}
                   title="Alle würfeln auf dieselbe Fertigkeit">🎲 Probe</button>
               )}
               {isDmMode && (
-                <button className="btn-tool" onClick={()=>{ setShowKampf(true); leiste.zeigen('kampf'); }}>
+                <button className="btn-tool lz-rot" onClick={()=>{ setShowKampf(true); leiste.zeigen('kampf'); }}>
                   ⚔ Kampf{!kampf || !kampf.aktiv ? ''
                     : kampf.phase === 'vorbereitung' ? ' · Vorbereitung' : ' · Runde ' + kampf.runde}
                 </button>
               )}
               {isDmMode && (
-                <button className={"btn-tool"+(showChronik?" an":"")+(chronikFaellig > 0 && !showChronik ? " blinkt" : "")} onClick={chronikUmschalten}>
+                <button className={"btn-tool lz-blau"+(showChronik?" an":"")+(chronikFaellig > 0 && !showChronik ? " blinkt" : "")} onClick={chronikUmschalten}>
                   🕰 Chronik{chronikFaellig > 0 ? ' · ' + chronikFaellig + ' fällig' : ''}
                 </button>
               )}
@@ -4126,12 +4126,12 @@ function App() {
                   steht nur da, wenn gerade einer laeuft und das Abenteuer
                   ihn zeigt. */}
               {!isDmMode && kampfSichtDaten && (
-                <button className={'btn-tool' + (ankDran || neuDa.kampf ? ' blinkt' : '')}
+                <button className={'btn-tool lz-rot' + (ankDran || neuDa.kampf ? ' blinkt' : '')}
                   onClick={()=>{ gesehen('kampf'); setShowKampfSicht(true); leiste.zeigen('kampfsicht'); }}>
                   ⚔ Kampf · Runde {kampfSichtDaten.runde || 1}
                 </button>
               )}
-              <button className={"btn-tool"+(showAutomat?" an":"")}
+              <button className={"btn-tool lz-violett"+(showAutomat?" an":"")}
                 onClick={()=>{ if (showAutomat && leiste.versteckt.taverne) leiste.zeigen('taverne'); else setShowAutomat(o=>!o); }}>🎰 Taverne</button>
             </div>
   );

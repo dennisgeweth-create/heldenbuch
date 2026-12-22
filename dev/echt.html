@@ -1622,6 +1622,11 @@
         [...document.querySelectorAll('.spell-level-header[aria-expanded="false"]')].forEach(h => h.click());
         await ruhe(120);
         if (WB_BUCH) {
+          // Oben stehen die freien Plätze aller Grade, nicht nur der Rettungswurf.
+          const plaetzeSoll = Object.entries(JSON.parse(wbSpeicher.dnd_chars)[0].spellSlots || {}).filter(([, p]) => p.max > 0)
+            .map(([g, p]) => 'Grad ' + g + (p.max - p.used) + '/' + p.max).join(' ');
+          const plaetzeIst = [...document.querySelectorAll('.buch-platzgrad')].map(e => e.textContent).join(' ');
+          ja('Oben im Zauberreiter stehen die freien Zauberplätze', !!plaetzeSoll && plaetzeIst === plaetzeSoll, plaetzeIst + ' statt ' + plaetzeSoll);
           const tasche = await warten(() => [...document.querySelectorAll('.tasche')].find(t => /Person festhalten/.test(t.textContent)), 2000);
           if (ja('Im Buch stecken die Zauber in Taschen', !!tasche)) {
             ja('  … nur der Kopf schaut heraus', !document.querySelector('.buch-rechts .spell-card'));

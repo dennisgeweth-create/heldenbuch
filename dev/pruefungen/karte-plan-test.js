@@ -198,17 +198,7 @@ const gr = merkmalGruppen({...hk, features: [{name: 'B', source: 'Soldat'}, {nam
 ist('Gruppen: Klasse zuerst, darin nach Stufe und Name', gr.map(g => [g.gruppe, g.liste.map(x => x.merkmal.name).join('')]),
   [['Kämpfer', 'CZA'], ['Soldat', 'B']]);
 ist('ohne Merkmale keine Gruppe', merkmalGruppen({}), []);
-// Das gemalte Bild: erst der Name, dann die Herkunft — und jedes gibt es.
-const mot = (name, source) => merkmalMotiv(hk, {name, source});
-ist('Motiv nach dem Namen', [mot('Dunkelsicht', 'Halbling'), mot('Zweiter Wind', 'Kämpfer 1'), mot('Kampfstil: Verteidigung', 'Kämpfer 1')],
-  ['erkenntnis', 'verzauberung', 'bann']);
-ist('  … sonst nach der Herkunft', [mot('Glück', 'Halbling'), mot('Aktionsschub', 'Kämpfer 2'), mot('Kamerad', 'Soldat'), mot('', '')],
-  ['volk', 'klasse', 'hintergrund', 'sonst']);
-const motive = [...MERKMAL_GRUPPEN, ...MERKMAL_MOTIVE.map(m => m[0]), ...Object.keys(SC).map(zauberMotiv)];
 const stil = fs.readFileSync('styles.css', 'utf8');
-ist('zu jedem Motiv gibt es Bild und Klasse', motive.filter(m => !fs.existsSync('bilder/gewand/motiv-' + m + '.svg')
-  || !stil.includes(".motiv-" + m + " { background-image: url('bilder/gewand/motiv-" + m + ".svg')")), []);
-ist('jede Zauberschule hat ihr eigenes', new Set(Object.keys(SC).map(zauberMotiv)).size, Object.keys(SC).length);
 
 // ── Tinte: die Farben des dunklen Gewands auf Pergament ─────────
 const hellig = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
