@@ -1,5 +1,10 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.21.1
+
+- Im Buch sind die Bilder auf den Zauber- und Merkmalskarten kleiner und
+  stehen **links neben dem Namen**; so passen mehr Taschen auf die Seite.
+
 ## v6.21.0
 
 ### Im Buch: gemalte Bilder auf den Karten
