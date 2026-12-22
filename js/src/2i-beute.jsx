@@ -91,7 +91,7 @@ const seltenheitVon = (k) => (typeof RARITIES !== 'undefined' ? RARITIES : []).f
 
 const BeuteSeltenheit = ({ wert, onWert }) => (
   <select className="form-select beute-selten" value={wert || ''} aria-label="Seltenheit"
-    style={{color: (seltenheitVon(wert) || {}).color}}
+    style={{color: tinte((seltenheitVon(wert) || {}).color)}}
     onChange={e => onWert(e.target.value)}>
     <option value="">Seltenheit …</option>
     {RARITIES.map(r => <option key={r.key} value={r.key} style={{color: r.color}}>{r.label}</option>)}
@@ -202,7 +202,7 @@ const BeuteAnlegen = ({ gegenstaende, onAbbrechen, onHinlegen }) => {
         <div className="beute-muenzen">
           {COINS.map(c => (
             <label className="beute-muenze" key={c.key}>
-              <span style={{color:c.color}}>{c.label}</span>
+              <span style={{color:tinte(c.color)}}>{c.label}</span>
               <ZahlFeld className="form-input" min={0} wert={muenzen[c.key]}
                 onWert={v=>setMuenzen(m => ({...m, [c.key]: v}))} />
             </label>
@@ -383,7 +383,7 @@ const BeuteFenster = ({ beute, helden, isDmMode, darfNehmen, onNehmen, onSchlies
                   <thead>
                     <tr>
                       <th />
-                      {arten.map(c => <th key={c.key} style={{color:c.color}}>{c.label}</th>)}
+                      {arten.map(c => <th key={c.key} style={{color:tinte(c.color)}}>{c.label}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -433,7 +433,7 @@ const BeuteFenster = ({ beute, helden, isDmMode, darfNehmen, onNehmen, onSchlies
               <div className="beute-was">
                 <b>{s.name}{s.anzahl > 1 ? ' ×' + s.anzahl : ''}</b>
                 {seltenheitVon(s.seltenheit) && (
-                  <span className="beute-selten-marke" style={{color: seltenheitVon(s.seltenheit).color,
+                  <span className="beute-selten-marke" style={{color: tinte(seltenheitVon(s.seltenheit).color),
                     borderColor: seltenheitVon(s.seltenheit).color}}>{seltenheitVon(s.seltenheit).label}</span>
                 )}
                 {(s.notiz || (+s.wert || 0) > 0 || s.gewicht || (s.tags || []).length > 0) && (

@@ -2457,44 +2457,6 @@ const nameMitKuerzel = (name, karte, id) => {
   return k ? (name || '') + ' (' + k + ')' : (name || '');
 };
 
-// ── Seiten im Buch ──────────────────────────────────────────────
-// Bricht einen langen Inhalt in Seiten von hoechstens `hoehe` um, ohne
-// etwas zu zerschneiden. teile: {o, u, kopf} — Ober- und Unterkante von
-// allem, was zusammenbleiben soll; kopf ist eine Ueberschrift, die nicht
-// allein unten stehen bleibt. Grosse Teile (ein ganzer Abschnitt) werden
-// nur zusammengehalten, solange die Seite dabei nicht halb leer bleibt.
-const buchSeiten = (teile, gesamt, hoehe) => {
-  const ende = Math.ceil(gesamt);
-  if (!(hoehe > 60) || ende <= hoehe + 1) return [{von: 0, bis: ende}];
-  const seiten = [];
-  let von = 0;
-  while (ende - von > hoehe + 1 && seiten.length < 300) {
-    const nah = teile.filter(t => t.u > von + 0.5 && t.o < von + hoehe);
-    let bester = 0, bruch = null;
-    for (const anteil of [0.6, 0.3, 0.12, 0.05]) {
-      const halten = nah.filter(t => t.u - t.o <= hoehe * anteil)
-        .map(t => ({o: t.o, u: t.kopf ? t.u + 48 : t.u}));
-      let y = von + hoehe;
-      for (;;) {
-        const quer = halten.filter(t => t.o < y - 0.5 && t.u > y + 0.5);
-        if (!quer.length) break;
-        y = Math.min(...quer.map(t => t.o));
-        if (y <= von + 1) break;
-      }
-      if (y > von + hoehe * 0.55) { bruch = y; break; }
-      bester = Math.max(bester, y);
-    }
-    if (bruch === null) bruch = bester > von + hoehe * 0.2 ? bester : von + hoehe;
-    seiten.push({von: Math.round(von), bis: Math.round(bruch)});
-    // Der Abstand vor dem naechsten Teil gehoert nicht oben auf die Seite.
-    const naechste = teile.filter(t => t.o >= bruch - 0.5).map(t => t.o);
-    const anfang = naechste.length ? Math.min(...naechste) : bruch;
-    von = anfang - bruch < 60 ? Math.max(bruch, anfang) : bruch;
-  }
-  if (ende - von > 1 || !seiten.length) seiten.push({von: Math.round(von), bis: ende});
-  return seiten;
-};
-
 // ── Woher ein Merkmal kommt ─────────────────────────────────────
 // Die Quelle ist freier Text: „Kämpfer 3", „SRD 5.1 · Champion 3",
 // „Bergzwergin", „Talent · Mensch 4". Fuer die Taschen im Buch wird daraus
@@ -2519,6 +2481,39 @@ const merkmalHerkunft = (held, merkmal) => {
   if (gleich(c.background)) return {art: 'hintergrund', gruppe: c.background, name: '', stufe};
   return {art: 'sonst', gruppe: name || 'Sonstiges', name: '', stufe};
 };
+// Das gemalte Bild auf der Karte (bilder/gewand/motiv-*.svg, gezeichnet von
+// dev/gewand-motive.py): bei Zaubern die Schule, bei Merkmalen das, worum
+// es dem Namen nach geht — sonst seine Herkunft.
+const zauberMotiv = (schule) => ({'Beschwörung': 'beschwoerung', 'Verwandlung': 'verwandlung', 'Illusion': 'illusion',
+  'Hervorrufung': 'hervorrufung', 'Nekromantie': 'nekromantie', 'Bann': 'bann', 'Bannzauber': 'bann',
+  'Erkenntnis': 'erkenntnis', 'Verzauberung': 'verzauberung'})[schule] || 'hervorrufung';
+const MERKMAL_MOTIVE = [
+  ['stiefel', /beweg|schritt|flink|sprint|schnell|wander|landstreicher|kletter|hinterhältige flucht|raffinierte aktion/i],
+  ['erkenntnis', /sicht|sinne|wahrnehm|gespür|aufmerksam|wachsam|beobacht/i],
+  ['verzauberung', /heil|zweiter wind|handauflegen|lebenskraft|inspiration/i],
+  ['bann', /verteidigung|rüstung|schutz|schild|abwehr|widerstand|zäh|resistenz|ausweichen|unverwüst|entrinnen/i],
+  ['nekromantie', /untot|tod\b|todes|vertreiben/i],
+  ['verwandlung', /gestalt|tiergestalt|verwandl/i],
+  ['beschwoerung', /zauber|magie|arkan|zirkel/i],
+];
+const merkmalMotiv = (held, merkmal) => {
+  const treffer = MERKMAL_MOTIVE.find(([, muster]) => muster.test(String((merkmal && merkmal.name) || '')));
+  return treffer ? treffer[0] : merkmalHerkunft(held, merkmal).art;
+};
+// Farben aus Daten — Zustand, Seltenheit, Münze — sind Pastell fuer dunklen
+// Grund. Im Buch steht dieselbe Farbe als Tinte da: so weit abgedunkelt,
+// bis sie auf Pergament 5,2:1 erreicht. Feste Farben im CSS: --f-….
+const tinteDunkel = (hex) => {
+  const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ''));
+  if (!m) return hex;
+  let f = [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
+  const hell = (v) => v.map(x => x / 255).map(x => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4))
+    .reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+  const papier = hell([224, 205, 162]) + 0.05;
+  while (papier / (hell(f) + 0.05) < 5.2) f = f.map(x => x * 0.97);
+  return '#' + f.map(x => Math.round(x).toString(16).padStart(2, '0')).join('');
+};
+const tinte = (hex) => typeof window !== 'undefined' && window.HB_BUCH ? tinteDunkel(hex) : hex;
 const merkmalGruppen = (held) => {
   const gruppen = [];
   ((held && held.features) || []).forEach(f => {

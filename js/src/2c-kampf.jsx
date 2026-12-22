@@ -951,7 +951,7 @@ const ZugKarte = ({ art, g, held, werte, an, abseits, onWaehlen }) => {
     const w = hatWirkung(g.wirkung) ? g.wirkung : null;
     return (
       <button type="button" className={cls + (g.prepared === false ? ' ruht' : '')} onClick={onWaehlen} aria-pressed={an}
-        style={{'--zk-farbe': sc.border, '--zk-tief': sc.bg, '--zk-text': sc.text}}>
+        style={{'--zk-farbe': sc.border, '--zk-tief': sc.bg, '--zk-text': tinte(sc.text)}}>
         <span className="zk-band">
           <span className="zk-name">{name}</span>
           <span className="zk-grad">{(+g.level || 0) === 0 ? 'Zaubertrick' : g.level + '. Grad'}{g.school ? ' · ' + g.school : ''}</span>
@@ -2865,7 +2865,7 @@ const KampfSeite = ({ helden, nsc, setDefs, enemies, imKampf, ueberlagert, onZu,
                 {(w.tempHp||0) > 0 && <span className="kampf-temp">+{w.tempHp} Temp HP</span>}
               </div>
               <div className="kampf-seite-zahl">
-                <b style={{color:farbe}}>{(w.hp||0) + (w.tempHp||0)}</b>/{w.maxHp}
+                <b style={{color:tinte(farbe)}}>{(w.hp||0) + (w.tempHp||0)}</b>/{w.maxHp}
                 {!drin && (
                   <button className="kampf-seite-plus" title="In den Kampf holen"
                     onClick={()=>onHeldDazu(h)}>+</button>
@@ -2894,13 +2894,13 @@ const KampfSeite = ({ helden, nsc, setDefs, enemies, imKampf, ueberlagert, onZu,
                   <div className="kampf-seite-figur">{c.portrait ? <img src={c.portrait} alt="" /> : <span>{art.zeichen}</span>}</div>
                   <div className="kampf-seite-text">
                     <b>{c.name}</b>
-                    <i style={{color:art.farbe}}>{art.imKampf} · AC {w.ac}</i>
+                    <i style={{color:tinte(art.farbe)}}>{art.imKampf} · AC {w.ac}</i>
                     <div className="kampf-balken klein">
                       <div className="kampf-balken-fuell" style={{width:(anteil*100)+'%', background:art.farbe}} />
                     </div>
                   </div>
                   <div className="kampf-seite-zahl">
-                    <b style={{color:art.farbe}}>{(w.hp||0) + (w.tempHp||0)}</b>/{w.maxHp}
+                    <b style={{color:tinte(art.farbe)}}>{(w.hp||0) + (w.tempHp||0)}</b>/{w.maxHp}
                     {!drin && (
                       <button className="kampf-seite-plus" title={c.name + ' dazunehmen'}
                         aria-label={c.name + ' dazunehmen'} onClick={()=>onNscDazu(c)}>+</button>

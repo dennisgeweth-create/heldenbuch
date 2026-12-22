@@ -1,5 +1,30 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.21.0
+
+### Im Buch: gemalte Bilder auf den Karten
+
+- Jede Karte trägt ein **gemaltes Bild**, in der Tasche und groß auf der
+  gezogenen Karte: bei Zaubern eines je Schule, bei Merkmalen nach dem,
+  worum es geht (Schild, Auge, Herz, Stiefel …), sonst nach der Herkunft.
+
+### Besser zu lesen
+
+- Das **Leder ist glatt**: keine Maserung mehr unter der Schrift, weder auf
+  Taschen und Lesezeichen noch auf den Knöpfen am Buchrand.
+- **Post**: helle Blasen mit dunkler Tinte, größere Schrift. Vorher stand
+  im Buch dunkle Schrift auf den dunkelbraunen eigenen Nachrichten.
+- **Lebensstatus**: Führt die Spielleitung die Trefferpunkte verdeckt, steht
+  „Leicht verletzt“ oder „Verwundet“ jetzt fett und in dunkler Farbe da.
+- Dasselbe für alle anderen blassen Farben im Buch: Seltenheiten, NSC und
+  Haltung, Zustände, Meldungen, das offene Abenteuer im Wahlblatt.
+
+### Seiten rollen statt blättern
+
+- Ist ein Reiter länger als die Seite, wird er **gescrollt**. Ein weicher
+  Schatten am Rand zeigt, dass es weitergeht. Umgeblättert wird nur noch
+  von Reiter zu Reiter.
+
 ## v6.20.0
 
 ### Im Buch: auch die Merkmale stecken in Taschen

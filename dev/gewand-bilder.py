@@ -1,7 +1,7 @@
 # Heldenbuch — die Materialien des Buch-Gewands, gerechnet.
 #
 #   python dev/gewand-bilder.py            alle Bilder nach bilder/gewand/
-#   python dev/gewand-bilder.py leder      nur eines
+#   python dev/gewand-bilder.py naht       nur eines
 #
 # Braucht numpy und Pillow, sonst nichts; keine fremden Vorlagen. Der Blick
 # ist der einer Buchillustration: glatte, weich schattierte Flaechen, klare
@@ -32,19 +32,6 @@ def weich(a, s):
     fy = np.fft.fftfreq(h)[:, None]; fx = np.fft.rfftfreq(w)[None, :]
     return np.fft.irfft2(np.fft.rfft2(a) * np.exp(-2 * (np.pi * s) ** 2 * (fx * fx + fy * fy)), s=(h, w))
 
-def zellen(n, weite, saat, X=None, Y=None):
-    """F1 und F2 eines nahtlosen Zellrauschens (Abstand zum naechsten Punkt)."""
-    r = np.random.default_rng(saat); g = n // weite; s = n / g
-    px = r.random((g, g)); py = r.random((g, g))
-    cx = np.floor(X / s).astype(int); cy = np.floor(Y / s).astype(int)
-    f1 = np.full(X.shape, 9e9); f2 = f1.copy()
-    for dy in (-2, -1, 0, 1, 2):
-        for dx in (-2, -1, 0, 1, 2):
-            ix, iy = cx + dx, cy + dy
-            d = np.hypot((ix + px[iy % g, ix % g]) * s - X, (iy + py[iy % g, ix % g]) * s - Y)
-            f2 = np.where(d < f1, f1, np.minimum(f2, d)); f1 = np.minimum(f1, d)
-    return f1, f2
-
 def normalen(h, rand='wrap'):
     if rand == 'wrap':
         gx = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) / 2; gy = (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / 2
@@ -68,29 +55,6 @@ def sichern(name, rgb, alpha=None, guete=84):
     p = os.path.join(ZIEL, name + '.webp')
     Image.fromarray(b).save(p, quality=guete, method=6)
     print('%-16s %4d x %-4d %5.0f KB' % (name, b.shape[1], b.shape[0], os.path.getsize(p) / 1024))
-
-# ── Leder: glatt, mit feiner Pore und Pinselwolken ──
-def feinrelief(n, saat, zelle=9):
-    Y, X = np.mgrid[0:n, 0:n].astype(float)
-    vx, vy = rauschen(n, n, 2.6, saat) * 4, rauschen(n, n, 2.6, saat + 1) * 4
-    a1, a2 = zellen(n, zelle, saat + 2, X + vx, Y + vy)
-    h = np.sin(np.clip((a2 - a1) / (zelle * 0.55), 0, 1) * np.pi / 2)
-    return weich(h, 1.0) + rauschen(n, n, 1.4, saat + 3) * 0.12
-
-def leder():
-    n = 1024
-    h = feinrelief(n, 11); N = normalen(h * 0.62)
-    l = 1 + (licht(N) / LICHT[2] - 1) * 0.55
-    wolke = rauschen(n, n, 2.8, 40) * 0.055 + rauschen(n, n, 2.2, 41, sx=0.35) * 0.035
-    kratz = np.exp(-(rauschen(n, n, 2.5, 42, sx=0.5) / 0.018) ** 2) * stufe(0.4, 1.4, rauschen(n, n, 2.8, 43))
-    c = farbe(98, 60, 40) * (l * (1 + wolke) - kratz * 0.10)[..., None]
-    c = c + farbe(255, 205, 160) * (glanz(N, 30) * 0.035)[..., None]
-    sichern('leder', c, guete=74)
-    # Dieselbe Pore ohne Farbe, um Grau 50 % herum: legt sich mit
-    # background-blend-mode: hard-light auf jede Lederfarbe. Flach, weil
-    # Schrift darauf steht.
-    m = 0.5 + (l - l.mean()) * 0.42 + rauschen(n, n, 2.4, 44) * 0.022
-    sichern('narbe', np.asarray(Image.fromarray((np.clip(m, 0, 1) * 255).astype('uint8')).resize((512, 512), Image.LANCZOS)) / 255.0, guete=70)
 
 # ── Pergament: warm und glatt, mit weichen Wolken und wenigen Fasern ──
 def pergament():
@@ -247,6 +211,6 @@ def naht():
     a = verkleinern(al, n); c = np.dstack([verkleinern(rgb[..., i] * al, n) for i in range(3)]) / np.maximum(a, 1e-6)[..., None]
     sichern('naht', c, a, guete=90)
 
-ALLE = dict(leder=leder, pergament=pergament, grund=grund, ecken=ecken, medaille=medaille, band=band, naht=naht)
+ALLE = dict(pergament=pergament, grund=grund, ecken=ecken, medaille=medaille, band=band, naht=naht)
 if __name__ == '__main__':
     for n in (sys.argv[1:] or ALLE): ALLE[n]()

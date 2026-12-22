@@ -14,7 +14,12 @@
     const z = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
     return {r: z[0], g: z[1], b: z[2], a: z.length > 3 ? z[3] : 1};
   };
-  const verlaufMittel = (bild) => {
+  const verlaufMittel = (alle) => {
+    // Ebenen stehen von oben nach unten: was unter einem Bild liegt (der
+    // Lederrand unter dem Pergament), ist dort nicht zu sehen. Das Bild
+    // selbst zaehlt mit seiner Grundfarbe.
+    const bild = alle.split(/url\(/)[0];
+    if (!/gradient\(/.test(bild)) return null;
     // Stehen die Stellen der Farben dabei, zaehlt jede nach ihrer Breite:
     // ein schmaler Schatten am Rand ist nicht der Grund der ganzen Seite.
     const ebenen = bild.split(/(?=(?:linear|radial)-gradient\()/).map(v => {
@@ -32,10 +37,10 @@
       return al ? {r: (o.r * o.a + u.r * u.a * (1 - o.a)) / al, g: (o.g * o.a + u.g * u.a * (1 - o.a)) / al,
         b: (o.b * o.a + u.b * u.a * (1 - o.a)) / al, a: al} : o;
     });
-    const alle = (bild.match(/rgba?\([^)]+\)/g) || []).map(farbe).filter(Boolean);
-    if (!alle.length) return null;
-    const s = alle.reduce((x, c) => ({r: x.r + c.r, g: x.g + c.g, b: x.b + c.b, a: x.a + c.a}), {r: 0, g: 0, b: 0, a: 0});
-    const n = alle.length;
+    const farben = (bild.match(/rgba?\([^)]+\)/g) || []).map(farbe).filter(Boolean);
+    if (!farben.length) return null;
+    const s = farben.reduce((x, c) => ({r: x.r + c.r, g: x.g + c.g, b: x.b + c.b, a: x.a + c.a}), {r: 0, g: 0, b: 0, a: 0});
+    const n = farben.length;
     return {r: s.r / n, g: s.g / n, b: s.b / n, a: s.a / n};
   };
   const ueber = (oben, unten) => ({

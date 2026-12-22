@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.20.0';
+const HB_VERSION = 'v6.21.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -3280,7 +3280,7 @@ const ZugKarte = ({
       style: {
         '--zk-farbe': sc.border,
         '--zk-tief': sc.bg,
-        '--zk-text': sc.text
+        '--zk-text': tinte(sc.text)
       }
     }, React.createElement("span", {
       className: "zk-band"
@@ -5602,7 +5602,7 @@ const KampfSeite = ({
       className: "kampf-seite-zahl"
     }, React.createElement("b", {
       style: {
-        color: farbe
+        color: tinte(farbe)
       }
     }, (w.hp || 0) + (w.tempHp || 0)), "/", w.maxHp, !drin && React.createElement("button", {
       className: "kampf-seite-plus",
@@ -5633,7 +5633,7 @@ const KampfSeite = ({
       className: "kampf-seite-text"
     }, React.createElement("b", null, c.name), React.createElement("i", {
       style: {
-        color: art.farbe
+        color: tinte(art.farbe)
       }
     }, art.imKampf, " \xB7 AC ", w.ac), React.createElement("div", {
       className: "kampf-balken klein"
@@ -5647,7 +5647,7 @@ const KampfSeite = ({
       className: "kampf-seite-zahl"
     }, React.createElement("b", {
       style: {
-        color: art.farbe
+        color: tinte(art.farbe)
       }
     }, (w.hp || 0) + (w.tempHp || 0)), "/", w.maxHp, !drin && React.createElement("button", {
       className: "kampf-seite-plus",
@@ -17723,7 +17723,7 @@ const BeuteSeltenheit = ({
   value: wert || '',
   "aria-label": "Seltenheit",
   style: {
-    color: (seltenheitVon(wert) || {}).color
+    color: tinte((seltenheitVon(wert) || {}).color)
   },
   onChange: e => onWert(e.target.value)
 }, React.createElement("option", {
@@ -17893,7 +17893,7 @@ const BeuteAnlegen = ({
     key: c.key
   }, React.createElement("span", {
     style: {
-      color: c.color
+      color: tinte(c.color)
     }
   }, c.label), React.createElement(ZahlFeld, {
     className: "form-input",
@@ -18162,7 +18162,7 @@ const BeuteFenster = ({
   }, React.createElement("thead", null, React.createElement("tr", null, React.createElement("th", null), arten.map(c => React.createElement("th", {
     key: c.key,
     style: {
-      color: c.color
+      color: tinte(c.color)
     }
   }, c.label)))), React.createElement("tbody", null, helden.map(h => React.createElement("tr", {
     key: h.id
@@ -18202,7 +18202,7 @@ const BeuteFenster = ({
   }, React.createElement("b", null, s.name, s.anzahl > 1 ? ' ×' + s.anzahl : ''), seltenheitVon(s.seltenheit) && React.createElement("span", {
     className: "beute-selten-marke",
     style: {
-      color: seltenheitVon(s.seltenheit).color,
+      color: tinte(seltenheitVon(s.seltenheit).color),
       borderColor: seltenheitVon(s.seltenheit).color
     }
   }, seltenheitVon(s.seltenheit).label), (s.notiz || (+s.wert || 0) > 0 || s.gewicht || (s.tags || []).length > 0) && React.createElement("i", null, [s.notiz, (+s.wert || 0) > 0 ? 'Wert ' + preisText(s.wert) : '', s.gewicht ? String(s.gewicht).replace('.', ',') + ' kg' : '', ...(s.tags || []).map(t => '#' + t)].filter(Boolean).join(' · ')), s.beschreibung && React.createElement("details", {
@@ -22384,38 +22384,6 @@ const BenutztHinweis = ({
 };
 
 // ==== js/src/2s-buch.jsx ====
-const BUCH_KOEPFE = '.section-title, .section-head, .block-title, .block-head, .spell-level-header, .buch-rubrik, ' + '.slots-title, .fx-panel-title, h2, h3, h4';
-const BUCH_GANZ = 'svg, canvas, img, video, button, input, select, textarea, .tasche';
-const buchTeile = satz => {
-  const oben = satz.getBoundingClientRect().top;
-  const teile = [];
-  const sammeln = el => {
-    for (const k of el.children) {
-      const st = window.getComputedStyle(k);
-      if (st.display === 'none' || st.position === 'fixed') continue;
-      const r = k.getBoundingClientRect();
-      if (r.height > 0) teile.push({
-        o: r.top - oben,
-        u: r.bottom - oben,
-        kopf: k.matches(BUCH_KOEPFE)
-      });
-      if (k.matches(BUCH_GANZ)) continue;
-      if (st.overflowY !== 'visible' && r.height < 400) continue;
-      if (r.height > 60) for (const n of k.childNodes) {
-        if (n.nodeType !== 3 || n.textContent.trim().length < 40) continue;
-        const b = document.createRange();
-        b.selectNodeContents(n);
-        for (const z of b.getClientRects()) teile.push({
-          o: z.top - oben,
-          u: z.bottom - oben
-        });
-      }
-      sammeln(k);
-    }
-  };
-  sammeln(satz);
-  return teile;
-};
 const BuchSeite = ({
   className,
   kennung,
@@ -22426,38 +22394,25 @@ const BuchSeite = ({
   auflage,
   children
 }) => {
-  const platz = React.useRef(null);
   const fenster = React.useRef(null);
   const satz = React.useRef(null);
-  const uhr = React.useRef(null);
-  const [seiten, setSeiten] = React.useState([{
-    von: 0,
-    bis: 0
-  }]);
-  const [blatt, setBlatt] = React.useState(0);
+  const [rand, setRand] = React.useState('');
   const [wende, setWende] = React.useState(null);
   const messen = () => {
-    uhr.current = null;
-    if (!platz.current || !satz.current) return;
-    const neu = buchSeiten(buchTeile(satz.current), satz.current.getBoundingClientRect().height, platz.current.clientHeight);
-    setSeiten(alt => JSON.stringify(alt) === JSON.stringify(neu) ? alt : neu);
-  };
-  const messenBald = () => {
-    if (!uhr.current) uhr.current = setTimeout(messen, 40);
+    const f = fenster.current;
+    if (!f) return;
+    setRand((f.scrollTop > 4 ? ' mehr-oben' : '') + (f.scrollTop + f.clientHeight < f.scrollHeight - 4 ? ' mehr-unten' : ''));
   };
   React.useEffect(() => {
-    const ro = window.ResizeObserver ? new ResizeObserver(messenBald) : null;
+    const ro = window.ResizeObserver ? new ResizeObserver(messen) : null;
     if (ro) {
-      ro.observe(platz.current);
+      ro.observe(fenster.current);
       ro.observe(satz.current);
     }
     return () => {
       if (ro) ro.disconnect();
-      clearTimeout(uhr.current);
-      uhr.current = null;
     };
   }, []);
-  React.useEffect(messenBald);
   const vorher = React.useRef(null);
   React.useLayoutEffect(() => {
     const alt = vorher.current;
@@ -22465,89 +22420,37 @@ const BuchSeite = ({
       kennung,
       ort
     };
-    setBlatt(0);
+    fenster.current.scrollTop = 0;
     messen();
     if (alt && ort !== undefined) setWende(w => ({
       n: ((w || {}).n || 0) + 1,
       d: (ort || 0) < (alt.ort || 0) ? -1 : 1
     }));
   }, [kennung]);
-  const n = seiten.length;
-  const b = Math.min(blatt, n - 1);
-  const s = seiten[b];
-  React.useLayoutEffect(() => {
-    if (fenster.current) {
-      fenster.current.scrollTop = s.von;
-      fenster.current.scrollLeft = 0;
-    }
-  }, [b, s.von, s.bis, kennung]);
-  const zeigen = ziel => {
-    if (ziel === b || ziel < 0 || ziel >= n) return;
-    setBlatt(ziel);
-    setWende(w => ({
-      n: ((w || {}).n || 0) + 1,
-      d: ziel < b ? -1 : 1
-    }));
-  };
-  const verrutscht = () => {
-    const f = fenster.current;
-    if (!f || Math.abs(f.scrollTop - s.von) < 2) return;
-    const a = document.activeElement;
-    const y = a && a !== f && f.contains(a) ? a.getBoundingClientRect().top - satz.current.getBoundingClientRect().top : f.scrollTop + 1;
-    const ziel = seiten.findIndex(x => y < x.bis);
-    f.scrollTop = s.von;
-    f.scrollLeft = 0;
-    if (ziel >= 0) zeigen(ziel);
-  };
-  const radZeit = React.useRef(0);
-  const rad = e => {
-    if (n < 2 || Math.abs(e.deltaY) < 8) return;
-    if (e.target.closest && e.target.closest('.form-overlay')) return;
-    for (let el = e.target; el && el !== fenster.current; el = el.parentElement) {
-      if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(window.getComputedStyle(el).overflowY)) return;
-    }
-    const jetzt = Date.now();
-    if (jetzt - radZeit.current < 380) return;
-    radZeit.current = jetzt;
-    zeigen(b + (e.deltaY > 0 ? 1 : -1));
-  };
-  const zurueck = b > 0 ? {
-    wort: 'zurück',
-    tun: () => zeigen(b - 1)
-  } : davor;
-  const weiter = b < n - 1 ? {
-    wort: 'umblättern',
-    tun: () => zeigen(b + 1)
-  } : danach;
   return React.createElement("div", {
     className: 'buch-seite ' + (className || '')
   }, kopf, React.createElement("div", {
-    className: "buch-platz",
-    ref: platz,
-    onWheel: rad
+    className: 'buch-platz' + rand
   }, React.createElement("div", {
     className: "buch-ausschnitt",
     ref: fenster,
-    onScroll: verrutscht,
-    style: {
-      height: n > 1 ? s.bis - s.von : '100%'
-    }
+    onScroll: messen
   }, React.createElement("div", {
     className: "buch-satz",
     ref: satz
   }, children))), React.createElement("div", {
     className: "buch-fuss"
-  }, zurueck ? React.createElement("button", {
+  }, davor ? React.createElement("button", {
     type: "button",
     className: "buch-blaettern",
-    onClick: zurueck.tun
-  }, "\xAB ", zurueck.wort) : React.createElement("span", null), React.createElement("span", {
+    onClick: davor.tun
+  }, "\xAB ", davor.wort) : React.createElement("span", null), React.createElement("span", {
     className: "buch-seitenzahl"
-  }, n > 1 ? '— ' + (b + 1) + ' von ' + n + ' —' : '◆'), weiter ? React.createElement("button", {
+  }, "\u25C6"), danach ? React.createElement("button", {
     type: "button",
     className: "buch-blaettern weiter",
-    onClick: weiter.tun
-  }, weiter.wort, " \xBB") : React.createElement("span", null)), auflage, wende && React.createElement("div", {
+    onClick: danach.tun
+  }, danach.wort, " \xBB") : React.createElement("span", null)), auflage, wende && React.createElement("div", {
     key: wende.n,
     className: 'buch-wende ' + (wende.d < 0 ? 'zurueck' : 'vor'),
     "aria-hidden": "true",
@@ -22558,6 +22461,7 @@ const Tasche = ({
   name,
   farbe,
   tief,
+  motiv,
   heraus,
   ruht,
   onZiehen,
@@ -22584,7 +22488,10 @@ const Tasche = ({
   }, React.createElement("span", {
     className: "tasche-karte",
     ref: karte
-  }, React.createElement("b", null, name)), React.createElement("span", {
+  }, React.createElement("span", {
+    className: 'karten-motiv motiv-' + motiv,
+    "aria-hidden": "true"
+  }), React.createElement("b", null, name)), React.createElement("span", {
     className: "tasche-vorn"
   }, children));
 };
@@ -22598,6 +22505,7 @@ const ZauberTasche = ({
     name: s.name,
     farbe: schule.border,
     tief: schule.bg,
+    motiv: zauberMotiv(s.school),
     heraus: heraus,
     ruht: s.prepared === false,
     onZiehen: onZiehen
@@ -22636,6 +22544,7 @@ const MerkmalTasche = ({
     name: f.name || 'Ohne Namen',
     farbe: farbe,
     tief: tief,
+    motiv: merkmalMotiv(held, f),
     heraus: heraus,
     onZiehen: onZiehen,
     ruht: (f.effects || []).length > 0 && f.effectsActive === false
@@ -23122,7 +23031,10 @@ const Sheet = ({
       style: {
         background: `linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`
       }
-    }, React.createElement("div", {
+    }, heraus && React.createElement("span", {
+      className: "karten-motiv motiv-" + zauberMotiv(s.school),
+      "aria-hidden": "true"
+    }), React.createElement("div", {
       className: "spell-card-name"
     }, s.name), React.createElement("div", {
       className: "spell-card-school-label"
@@ -23185,7 +23097,7 @@ const Sheet = ({
           letterSpacing: '0.05em',
           background: col + '22',
           border: '1px solid ' + col + '80',
-          color: col
+          color: tinte(col)
         }
       }, c);
     }), spellDmgTags.map(d => {
@@ -23200,7 +23112,7 @@ const Sheet = ({
           letterSpacing: '0.05em',
           background: col + '22',
           border: '1px solid ' + col + '80',
-          color: col
+          color: tinte(col)
         }
       }, "\u2694 ", d);
     })), React.createElement("div", {
@@ -23282,7 +23194,10 @@ const Sheet = ({
     className: "feature-card-banner"
   }, React.createElement("div", {
     className: "feature-card-orb"
-  }, "\u2B50"), React.createElement("div", {
+  }, "\u2B50"), heraus && React.createElement("span", {
+    className: "karten-motiv motiv-" + merkmalMotiv(cur, feat),
+    "aria-hidden": "true"
+  }), React.createElement("div", {
     className: "feature-card-name"
   }, feat.name), React.createElement("div", {
     className: "feature-actions",
@@ -23602,8 +23517,9 @@ const Sheet = ({
       gap: 8
     }
   }, !tpOffen ? React.createElement("span", {
+    className: "tp-wort",
     style: {
-      color: tpZustand(cur.hp, effCur.maxHp).color,
+      color: tinte(tpZustand(cur.hp, effCur.maxHp).color),
       fontFamily: "'Roboto Condensed',sans-serif"
     },
     title: "In diesem Abenteuer f\xFChrt die Spielleitung die Trefferpunkte"
@@ -23681,7 +23597,7 @@ const Sheet = ({
       background: "var(--bg-card)",
       border: "1px solid #4a90d9",
       borderRadius: 3,
-      color: "#7ab8f5",
+      color: "var(--f-7ab8f5, #7ab8f5)",
       fontSize: 13,
       textAlign: "center"
     }
@@ -23704,7 +23620,7 @@ const Sheet = ({
       background: "var(--bg-card)",
       border: "1px solid #7a4a68",
       borderRadius: 3,
-      color: "#d4a6c8",
+      color: "var(--f-d4a6c8, #d4a6c8)",
       fontSize: 13,
       textAlign: "center"
     }
@@ -23719,12 +23635,12 @@ const Sheet = ({
     className: "fx-mark"
   }, "\u2726")), (cur.tempHp || 0) > 0 && React.createElement("span", {
     style: {
-      color: "#7ab8f5",
+      color: "var(--f-7ab8f5, #7ab8f5)",
       marginLeft: 6
     }
   }, "(+", cur.tempHp, " temp)"), (cur.tempMaxHp || 0) > 0 && React.createElement("span", {
     style: {
-      color: "#d4a6c8",
+      color: "var(--f-d4a6c8, #d4a6c8)",
       marginLeft: 6
     }
   }, "(+", cur.tempMaxHp, " max)")))), React.createElement("div", {
@@ -23859,7 +23775,7 @@ const Sheet = ({
     }, b.i, " ", b.l), React.createElement("div", {
       className: "combat-label-short"
     }, b.s), React.createElement("div", {
-      className: "combat-value" + (touched ? " fx-touched" : "")
+      className: "combat-value" + (touched ? " fx-touched" : "") + (b.k === 'hp' && !tpOffen ? " wort" : "")
     }, b.v, fxOn(b.t) && React.createElement("span", {
       className: "fx-mark"
     }, "\u2726")));
@@ -24910,7 +24826,7 @@ const Sheet = ({
           letterSpacing: '0.06em',
           border: '1px solid ' + (on ? col : col + '40'),
           background: on ? col + '22' : 'var(--bg-card)',
-          color: on ? col : 'var(--text-muted)'
+          color: on ? tinte(col) : 'var(--text-muted)'
         }
       }, c);
     }), allSpellDmg.map(d => {
@@ -24944,7 +24860,7 @@ const Sheet = ({
           letterSpacing: '0.06em',
           border: `1px solid ${on ? dc : dc + '40'}`,
           background: on ? dc + '22' : 'var(--bg-card)',
-          color: on ? dc : 'var(--text-muted)'
+          color: on ? tinte(dc) : 'var(--text-muted)'
         }
       }, "\u2694\uFE0F ", d);
     }), filterActive && React.createElement("button", {
@@ -25185,7 +25101,7 @@ const Sheet = ({
     style: {
       marginTop: 8,
       borderColor: "#52b788",
-      color: "#52b788",
+      color: "var(--f-52b788, #52b788)",
       width: "100%"
     },
     onClick: () => openTpl('wildshape')
@@ -25267,7 +25183,7 @@ const Sheet = ({
         className: "spell-card-name",
         style: {
           fontSize: 10,
-          color: "#52b788",
+          color: "#8fd9ae",
           opacity: 0.85
         }
       }, w.size, " \xB7 ", w.type), React.createElement("div", {
@@ -25326,7 +25242,7 @@ const Sheet = ({
         style: {
           fontFamily: "'Roboto Condensed',sans-serif",
           fontSize: 11,
-          color: "#52b788",
+          color: "var(--f-52b788, #52b788)",
           marginBottom: 2
         }
       }, "\u2694 ", a.name), React.createElement("div", {
@@ -25417,7 +25333,7 @@ const Sheet = ({
       padding: "4px 10px",
       fontSize: 11,
       borderColor: "#7ab8f5",
-      color: "#7ab8f5"
+      color: "var(--f-7ab8f5, #7ab8f5)"
     },
     onClick: () => {
       setTransferMode(true);
@@ -25777,7 +25693,7 @@ const Sheet = ({
         style: {
           background: 'rgba(232,213,163,0.10)',
           border: 'none',
-          color: '#d98a8a',
+          color: 'var(--f-d98a8a, #d98a8a)',
           cursor: 'pointer',
           fontSize: 10,
           padding: '3px 8px',
@@ -27405,6 +27321,7 @@ function App() {
   const [isTouchLayout, setIsTouchLayout] = useState(() => window.matchMedia(TOUCH_MQ).matches);
   const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
   const buchBreit = buchAn && !isTouchLayout;
+  window.HB_BUCH = buchBreit;
   useEffect(() => {
     document.body.classList.toggle('buch-an', buchBreit);
     return () => document.body.classList.remove('buch-an');
@@ -31838,14 +31755,14 @@ function App() {
         background: listeArt === k ? "var(--bg-panel)" : "none",
         border: "1px solid",
         borderColor: listeArt === k ? k === 'nsc' ? "#c060a0" : "var(--gold-dim)" : "var(--border)",
-        color: listeArt === k ? k === 'nsc' ? "#c060a0" : "var(--gold)" : "var(--text-muted)",
+        color: listeArt === k ? k === 'nsc' ? tinte("#c060a0") : "var(--gold)" : "var(--text-muted)",
         borderRadius: i === 0 ? "3px 0 0 3px" : i === alle.length - 1 ? "0 3px 3px 0" : 0,
         cursor: "pointer",
         marginLeft: i === 0 ? 0 : -1
       }
     }, wort, " ", zahl > 0 && React.createElement("span", {
       style: {
-        opacity: 0.7
+        opacity: window.HB_BUCH ? 1 : 0.7
       }
     }, "(", zahl, ")")))), listeArt === 'nsc' && React.createElement("div", {
       style: {
@@ -31866,7 +31783,7 @@ function App() {
         background: "none",
         border: "1px dashed " + h.farbe + "66",
         borderRadius: 3,
-        color: h.farbe,
+        color: tinte(h.farbe),
         cursor: "pointer"
       },
       title: 'Einen NSC von Hand anlegen — ' + h.wort + ' gegenüber der Gruppe'
@@ -31891,7 +31808,7 @@ function App() {
       style: {
         fontSize: 12,
         marginTop: 6,
-        opacity: 0.6
+        opacity: window.HB_BUCH ? 1 : 0.6
       }
     }, listeArt === 'archiv' ? "Archivierte Charaktere erscheinen hier" : listeArt === 'nsc' ? "Wirte, Begleiter, Widersacher — alles von Hand eingetragen" : "Erstelle deinen ersten Charakter")), list.map(c => React.createElement("div", {
       key: c.id,
@@ -31928,13 +31845,13 @@ function App() {
       title: 'NSC — ' + nscArt(c).wort + ' gegenüber der Gruppe',
       style: {
         fontSize: 10,
-        color: nscArt(c).farbe
+        color: tinte(nscArt(c).farbe)
       }
     }, nscArt(c).zeichen) : c.dmOnly && React.createElement("span", {
       title: "Nur Spielleitung",
       style: {
         fontSize: 10,
-        color: '#c060a0'
+        color: 'var(--f-c060a0, #c060a0)'
       }
     }, "\uD83D\uDD2E"), konto && besitzer[c.id] === konto.id && React.createElement("span", {
       className: "char-eigen",
@@ -33472,7 +33389,7 @@ function App() {
         cursor: 'pointer',
         border: '1px solid ' + (on ? col : col + '40'),
         background: on ? col + '22' : 'var(--bg-card)',
-        color: on ? col : 'var(--text-muted)'
+        color: on ? tinte(col) : 'var(--text-muted)'
       }
     }, c);
   }))), React.createElement("div", {
@@ -33518,7 +33435,7 @@ function App() {
         cursor: 'pointer',
         border: `1px solid ${on ? dc : dc + '40'}`,
         background: on ? dc + '22' : 'var(--bg-card)',
-        color: on ? dc : 'var(--text-muted)'
+        color: on ? tinte(dc) : 'var(--text-muted)'
       }
     }, "\u2694\uFE0F ", d);
   }))))), React.createElement(ReiterSeite, {
@@ -33989,7 +33906,7 @@ function App() {
       style: {
         fontFamily: "'Roboto Condensed',sans-serif",
         fontSize: 9,
-        color: isDmMode ? '#c060a0' : 'var(--gold)',
+        color: isDmMode ? 'var(--f-c060a0, #c060a0)' : 'var(--gold)',
         letterSpacing: '0.15em',
         textTransform: 'uppercase'
       }
@@ -34044,7 +33961,7 @@ function App() {
           cursor: 'pointer',
           border: '1px solid ' + (isDmItem ? '#c060a060' : r.color + '60'),
           background: isDmItem ? 'rgba(192,96,160,0.12)' : r.color + '15',
-          color: isDmItem ? '#c060a0' : r.color,
+          color: tinte(isDmItem ? '#c060a0' : r.color),
           letterSpacing: '0.05em'
         }
       }, item.name);
@@ -34703,7 +34620,7 @@ function App() {
       }, item.name), React.createElement("span", {
         style: {
           fontSize: 11,
-          color: r.color
+          color: tinte(r.color)
         }
       }, r.label), React.createElement("span", {
         style: {
@@ -34723,7 +34640,7 @@ function App() {
     }, "An wen \xFCbergeben?"), !isDmMode && cur.dmOnly && React.createElement("div", {
       style: {
         fontSize: 12,
-        color: "#c060a0",
+        color: "var(--f-c060a0, #c060a0)",
         fontStyle: "italic",
         marginBottom: 8,
         padding: "6px 10px",
@@ -34781,7 +34698,7 @@ function App() {
         style: {
           fontFamily: "'Roboto Condensed',sans-serif",
           fontSize: 13,
-          color: c.dmOnly ? "#c060a0" : "var(--text-primary)",
+          color: c.dmOnly ? "var(--f-c060a0, #c060a0)" : "var(--text-primary)",
           display: "flex",
           alignItems: "center",
           gap: 5
@@ -34798,7 +34715,7 @@ function App() {
         }
       }, c.charClass, " \xB7 Stufe ", c.level, " \xB7 ", (c.inventory || []).length, " Gegenst. im Inventar")), React.createElement("div", {
         style: {
-          color: c.dmOnly ? "#c060a0" : "#7ab8f5",
+          color: c.dmOnly ? "var(--f-c060a0, #c060a0)" : "#7ab8f5",
           fontSize: 16
         }
       }, "\u27A4"));
@@ -35057,7 +34974,7 @@ function App() {
         background: 'rgba(180,60,60,0.15)',
         border: '1px solid rgba(180,60,60,0.4)',
         borderRadius: 3,
-        color: '#e07070',
+        color: 'var(--f-e07070, #e07070)',
         cursor: 'pointer',
         fontFamily: "'Roboto Condensed',sans-serif",
         fontSize: 11
@@ -35314,7 +35231,7 @@ function App() {
         background: 'rgba(180,60,60,0.15)',
         border: '1px solid rgba(180,60,60,0.4)',
         borderRadius: 3,
-        color: '#e07070',
+        color: 'var(--f-e07070, #e07070)',
         cursor: 'pointer',
         fontFamily: "'Roboto Condensed',sans-serif",
         fontSize: 11
@@ -35582,7 +35499,7 @@ function App() {
     }, "\uD83D\uDCDA Datenbank verwalten ", isDmMode && React.createElement("span", {
       style: {
         fontSize: 11,
-        color: '#c060a0',
+        color: 'var(--f-c060a0, #c060a0)',
         fontFamily: "'Roboto Condensed',sans-serif",
         marginLeft: 8
       }
@@ -35800,7 +35717,7 @@ function App() {
           cursor: 'pointer',
           border: '1px solid ' + (on ? col : col + '40'),
           background: on ? col + '22' : 'var(--bg-card)',
-          color: on ? col : 'var(--text-muted)'
+          color: on ? tinte(col) : 'var(--text-muted)'
         }
       }, c);
     }))), React.createElement("div", {
@@ -35846,7 +35763,7 @@ function App() {
           cursor: 'pointer',
           border: `1px solid ${on ? dc : dc + '40'}`,
           background: on ? dc + '22' : 'var(--bg-card)',
-          color: on ? dc : 'var(--text-muted)'
+          color: on ? tinte(dc) : 'var(--text-muted)'
         }
       }, "\u2694\uFE0F ", d);
     })))), dbTab === 'weapon' && React.createElement("div", {
@@ -36974,7 +36891,7 @@ function App() {
             cursor: 'pointer',
             border: `1px solid ${on ? col : col + '50'}`,
             background: on ? col + '20' : 'transparent',
-            color: on ? col : 'var(--text-muted)'
+            color: on ? tinte(col) : 'var(--text-muted)'
           }
         }, t);
       }), activeTags.length > 0 && React.createElement("button", {
@@ -37292,12 +37209,12 @@ function App() {
     className: "form-title"
   }, "\uD83D\uDEE0 Verwaltung \xB7 ", svCode), verwaltung.err && React.createElement("div", {
     style: {
-      background: "#3a1010",
+      background: "var(--warn-grund, #3a1010)",
       border: "1px solid var(--crimson)",
       borderRadius: 4,
       padding: "8px 12px",
       fontSize: 13,
-      color: "#e87070",
+      color: "var(--f-e87070, #e87070)",
       marginBottom: 8
     }
   }, "\u26A0\uFE0F ", verwaltung.err), verwaltung.gezeigt && React.createElement("div", {
@@ -37454,12 +37371,12 @@ function App() {
     className: "einst-hinweis"
   }, "Wird geholt\u2026"), kontoDlg.err && React.createElement("div", {
     style: {
-      background: "#3a1010",
+      background: "var(--warn-grund, #3a1010)",
       border: "1px solid var(--crimson)",
       borderRadius: 4,
       padding: "8px 12px",
       fontSize: 13,
-      color: "#e87070",
+      color: "var(--f-e87070, #e87070)",
       marginBottom: 8
     }
   }, "\u26A0\uFE0F ", kontoDlg.err), kontoDlg.daten && (() => {
@@ -37663,12 +37580,12 @@ function App() {
     onKeyDown: e => e.key === 'Enter' && passwortAendern()
   })), passwortDlg.err && React.createElement("div", {
     style: {
-      background: "#3a1010",
+      background: "var(--warn-grund, #3a1010)",
       border: "1px solid var(--crimson)",
       borderRadius: 4,
       padding: "8px 12px",
       fontSize: 13,
-      color: "#e87070",
+      color: "var(--f-e87070, #e87070)",
       marginBottom: 8
     }
   }, "\u26A0\uFE0F ", passwortDlg.err), React.createElement("div", {
@@ -37990,12 +37907,12 @@ function App() {
     onKeyDown: e => e.key === 'Enter' && applyKontoSetup()
   }))), setupErr && React.createElement("div", {
     style: {
-      background: "#3a1010",
+      background: "var(--warn-grund, #3a1010)",
       border: "1px solid var(--crimson)",
       borderRadius: 4,
       padding: "8px 12px",
       fontSize: 13,
-      color: "#e87070",
+      color: "var(--f-e87070, #e87070)",
       marginBottom: 8
     }
   }, "\u26A0\uFE0F ", setupErr), React.createElement("div", {
@@ -38309,7 +38226,7 @@ function App() {
           cursor: 'pointer',
           border: '1px solid ' + (on ? col : col + '40'),
           background: on ? col + '22' : 'var(--bg-card)',
-          color: on ? col : 'var(--text-muted)'
+          color: on ? tinte(col) : 'var(--text-muted)'
         }
       }, c);
     }), DMG_LIST.map(d => {
@@ -38337,7 +38254,7 @@ function App() {
           cursor: 'pointer',
           border: `1px solid ${on ? dc : dc + '40'}`,
           background: on ? dc + '22' : 'var(--bg-card)',
-          color: on ? dc : 'var(--text-muted)'
+          color: on ? tinte(dc) : 'var(--text-muted)'
         }
       }, "\u2694\uFE0F ", d);
     }), hasTagFilter && React.createElement("button", {
@@ -38485,7 +38402,7 @@ function App() {
       style: {
         backgroundColor: "var(--crimson)",
         borderColor: "#a02020",
-        color: "#e87070",
+        color: "#ffd9d0",
         fontSize: 10
       },
       onClick: () => pickWeapon(w)
@@ -38544,7 +38461,7 @@ function App() {
       style: {
         backgroundColor: "var(--crimson)",
         borderColor: "#a02020",
-        color: "#e87070",
+        color: "#ffd9d0",
         fontSize: 10
       }
     }, w.damage), React.createElement("div", {

@@ -138,7 +138,7 @@ jobs:
           # mit einem TLS-Fehler ab (curl 35) — die Datei ist dann in
           # Ordnung, nur der Abruf leer. Deshalb bis zu dreimal, mit Pause.
           holen() { curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 "$1"; }
-          FILES="index.html demo.html demo.json styles.css PATCHNOTES.md js/data.js js/util.js js/zip.js js/app.js planer/index.html planer/planer.css planer/planer.js planer/sw.js data-spells.json data-weapons.json data-wildshapes.json data-merkmale.json vendor/react.production.min.js vendor/react-dom.production.min.js bilder/hut/gaukler.jpg bilder/hut/hut.jpg bilder/glueck/sonne.png bilder/glueck/sieben.png js/neu.js js/icons.js js/gegenstaende.js vendor/pdfjs/pdf.min.js vendor/pdfjs/pdf.worker.min.js vendor/fonts/alegreya.woff2 vendor/fonts/cormorant-sc-700.woff2 bilder/gewand/leder.webp bilder/gewand/pergament.webp"
+          FILES="index.html demo.html demo.json styles.css PATCHNOTES.md js/data.js js/util.js js/zip.js js/app.js planer/index.html planer/planer.css planer/planer.js planer/sw.js data-spells.json data-weapons.json data-wildshapes.json data-merkmale.json vendor/react.production.min.js vendor/react-dom.production.min.js bilder/hut/gaukler.jpg bilder/hut/hut.jpg bilder/glueck/sonne.png bilder/glueck/sieben.png js/neu.js js/icons.js js/gegenstaende.js vendor/pdfjs/pdf.min.js vendor/pdfjs/pdf.worker.min.js vendor/fonts/alegreya.woff2 vendor/fonts/cormorant-sc-700.woff2 bilder/gewand/motiv-klasse.svg bilder/gewand/pergament.webp"
           for f in $FILES; do
             LOCAL=$(sha256sum "deploy/$f" | cut -d' ' -f1)
             REMOTE=$(holen "$SITE_URL/$f?cachebust=${GITHUB_SHA}" | sha256sum | cut -d' ' -f1)

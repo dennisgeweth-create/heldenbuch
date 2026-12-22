@@ -194,6 +194,7 @@ function App() {
   // Seitenleiste weg, Held und Abenteuer wechselt man am Namen im Buch.
   const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
   const buchBreit = buchAn && !isTouchLayout;
+  window.HB_BUCH = buchBreit;  // fuer tinte(): schon beim Zeichnen, nicht erst danach
   useEffect(() => {
     document.body.classList.toggle('buch-an', buchBreit);
     return () => document.body.classList.remove('buch-an');
@@ -4154,10 +4155,10 @@ function App() {
               style={{flex:1,padding:"9px 0",minHeight:36,fontFamily:"'Roboto Condensed',sans-serif",fontSize:10,letterSpacing:"0.08em",textTransform:"uppercase",
                 background:listeArt===k?"var(--bg-panel)":"none",border:"1px solid",
                 borderColor:listeArt===k?(k==='nsc'?"#c060a0":"var(--gold-dim)"):"var(--border)",
-                color:listeArt===k?(k==='nsc'?"#c060a0":"var(--gold)"):"var(--text-muted)",
+                color:listeArt===k?(k==='nsc'?tinte("#c060a0"):"var(--gold)"):"var(--text-muted)",
                 borderRadius:i===0?"3px 0 0 3px":i===alle.length-1?"0 3px 3px 0":0,
                 cursor:"pointer",marginLeft:i===0?0:-1}}>
-              {wort} {zahl>0 && <span style={{opacity:0.7}}>({zahl})</span>}
+              {wort} {zahl>0 && <span style={{opacity:window.HB_BUCH?1:0.7}}>({zahl})</span>}
             </button>
           ))}
         </div>
@@ -4166,7 +4167,7 @@ function App() {
             {NSC_HALTUNGEN.map(h => (
               <button key={h.k} onClick={()=>openNewNsc(h.k)}
                 style={{flex:1,padding:"7px 0",fontFamily:"'Roboto Condensed',sans-serif",fontSize:10,letterSpacing:"0.06em",textTransform:"uppercase",
-                  background:"none",border:"1px dashed "+h.farbe+"66",borderRadius:3,color:h.farbe,cursor:"pointer"}}
+                  background:"none",border:"1px dashed "+h.farbe+"66",borderRadius:3,color:tinte(h.farbe),cursor:"pointer"}}
                 title={'Einen NSC von Hand anlegen — ' + h.wort + ' gegenüber der Gruppe'}>
                 + {h.zeichen} {h.wort}
               </button>
@@ -4180,7 +4181,7 @@ function App() {
             <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:14}}>
               {listeArt==='archiv' ? "Archiv ist leer" : listeArt==='nsc' ? "Noch kein NSC" : "Noch keine Helden"}
             </div>
-            <div style={{fontSize:12,marginTop:6,opacity:0.6}}>
+            <div style={{fontSize:12,marginTop:6,opacity:window.HB_BUCH?1:0.6}}>
               {listeArt==='archiv' ? "Archivierte Charaktere erscheinen hier"
                 : listeArt==='nsc' ? "Wirte, Begleiter, Widersacher — alles von Hand eingetragen"
                 : "Erstelle deinen ersten Charakter"}
@@ -4200,8 +4201,8 @@ function App() {
               <div className="char-item-name" style={{display:"flex",alignItems:"center",gap:6}}>
                 {showArchive && <span style={{fontSize:10,opacity:0.5}}>📦</span>}
                 {istNsc(c)
-                  ? <span title={'NSC — ' + nscArt(c).wort + ' gegenüber der Gruppe'} style={{fontSize:10,color:nscArt(c).farbe}}>{nscArt(c).zeichen}</span>
-                  : c.dmOnly && <span title="Nur Spielleitung" style={{fontSize:10,color:'#c060a0'}}>🔮</span>}
+                  ? <span title={'NSC — ' + nscArt(c).wort + ' gegenüber der Gruppe'} style={{fontSize:10,color:tinte(nscArt(c).farbe)}}>{nscArt(c).zeichen}</span>
+                  : c.dmOnly && <span title="Nur Spielleitung" style={{fontSize:10,color:'var(--f-c060a0, #c060a0)'}}>🔮</span>}
                 {/* Der eigene Bogen. Nur, wenn ueberhaupt jemandem etwas
                     gehoert — sonst waere es eine Marke ohne Gegenteil. */}
                 {konto && besitzer[c.id] === konto.id && (
@@ -4996,7 +4997,7 @@ function App() {
                     {['Artifizient', 'Barbar', 'Barde', 'Druide', 'Hexenmeister', 'Kleriker', 'Kämpfer', 'Magier', 'Mönch', 'Paladin', 'Schurke', 'Waldläufer', 'Zauberer'].map(c=>{
                       const cc={'Artifizient':'#70b8c8','Barbar':'#c84040','Barde':'#4090c0','Druide':'#52b788','Hexenmeister':'#9060c0','Kämpfer':'#c08040','Kleriker':'#e0c040','Magier':'#6080d0','Mönch':'#d09040','Paladin':'#e0a030','Schurke':'#808080','Waldläufer':'#70a050','Zauberer':'#c060a0'};const col=cc[c]||'#c9a84c';const on=(sf.classes||[]).includes(c);
                       return <button key={c} type="button" onClick={()=>setSf(f=>({...f,classes:on?(f.classes||[]).filter(x=>x!==c):[...(f.classes||[]),c]}))}
-                        style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?col:'var(--text-muted)'}}>{c}</button>;
+                        style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?tinte(col):'var(--text-muted)'}}>{c}</button>;
                     })}
                   </div>
                 </div>
@@ -5007,7 +5008,7 @@ function App() {
                       const on=(sf.damageTags||[]).includes(d);
                       const dc={Feuer:'#e07030',Kälte:'#70b8d8',Blitz:'#c0d850',Säure:'#90c040',Gift:'#80b030',Nekrose:'#9060c0',Strahlend:'#f0e060',Psychisch:'#c070d0',Kraft:'#80a0f0',Hieb:'#a07050',Stich:'#b08060',Wucht:'#c09070'}[d]||'#aaa';
                       return <button key={d} type="button" onClick={()=>setSf(f=>({...f,damageTags:on?(f.damageTags||[]).filter(x=>x!==d):[...(f.damageTags||[]),d]}))}
-                        style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?dc:'var(--text-muted)'}}>⚔️ {d}</button>;
+                        style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?tinte(dc):'var(--text-muted)'}}>⚔️ {d}</button>;
                     })}
                   </div>
                 </div>
@@ -5244,7 +5245,7 @@ function App() {
                 return (
                   <div style={{marginBottom:12,paddingBottom:12,borderBottom:'1px solid var(--border)'}}>
                     <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
-                      <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:isDmMode?'#c060a0':'var(--gold)',letterSpacing:'0.15em',textTransform:'uppercase'}}>
+                      <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:isDmMode?'var(--f-c060a0, #c060a0)':'var(--gold)',letterSpacing:'0.15em',textTransform:'uppercase'}}>
                         {isDmMode?'🔮 DM-Datenbank':'📚 Aus Datenbank'}
                       </div>
                       <div style={{fontSize:10,color:'var(--text-muted)',fontStyle:'italic'}}>{activeItems.length} Einträge</div>
@@ -5273,7 +5274,7 @@ function App() {
                             style={{padding:'3px 10px',borderRadius:12,fontFamily:"'Roboto Condensed',sans-serif",fontSize:10,cursor:'pointer',
                               border:'1px solid '+(isDmItem?'#c060a060':r.color+'60'),
                               background:isDmItem?'rgba(192,96,160,0.12)':r.color+'15',
-                              color:isDmItem?'#c060a0':r.color,letterSpacing:'0.05em'}}>
+                              color:tinte(isDmItem?'#c060a0':r.color),letterSpacing:'0.05em'}}>
                             {item.name}
                           </button>
                         );
@@ -5630,7 +5631,7 @@ function App() {
                     return (
                       <div key={item.id} style={{display:"flex",alignItems:"center",gap:8,padding:"4px 0",borderBottom:"1px solid var(--border)"}}>
                         <span style={{flex:1,fontSize:13,color:"var(--text-primary)"}}>{item.name}</span>
-                        <span style={{fontSize:11,color:r.color}}>{r.label}</span>
+                        <span style={{fontSize:11,color:tinte(r.color)}}>{r.label}</span>
                         <span style={{fontSize:12,color:"var(--text-muted)"}}>x{item.qty}</span>
                       </div>
                     );
@@ -5639,7 +5640,7 @@ function App() {
               </div>
               <div style={{fontSize:12,color:"var(--text-muted)",fontFamily:"'Roboto Condensed',sans-serif",marginBottom:8,letterSpacing:"0.1em",textTransform:"uppercase"}}>An wen übergeben?</div>
               {!isDmMode && cur.dmOnly && (
-                <div style={{fontSize:12,color:"#c060a0",fontStyle:"italic",marginBottom:8,padding:"6px 10px",background:"rgba(192,96,160,0.08)",borderRadius:4,border:"1px solid rgba(192,96,160,0.2)"}}>
+                <div style={{fontSize:12,color:"var(--f-c060a0, #c060a0)",fontStyle:"italic",marginBottom:8,padding:"6px 10px",background:"rgba(192,96,160,0.08)",borderRadius:4,border:"1px solid rgba(192,96,160,0.2)"}}>
                   🔮 DM-Held kann nur im DM-Modus Gegenstände an normale Helden übergeben.
                 </div>
               )}
@@ -5660,13 +5661,13 @@ function App() {
                         onMouseLeave={e=>e.currentTarget.style.borderColor=c.dmOnly?"rgba(192,96,160,0.4)":"var(--border)"}>
                         <div style={{width:8,height:8,borderRadius:"50%",background:c.dmOnly?"#c060a0":cc.bg,border:"1px solid "+(c.dmOnly?"#c060a0":cc.border),flexShrink:0}}/>
                         <div style={{flex:1}}>
-                          <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:13,color:c.dmOnly?"#c060a0":"var(--text-primary)",display:"flex",alignItems:"center",gap:5}}>
+                          <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:13,color:c.dmOnly?"var(--f-c060a0, #c060a0)":"var(--text-primary)",display:"flex",alignItems:"center",gap:5}}>
                             {c.dmOnly && <span style={{fontSize:10}}>🔮</span>}
                             {c.name||"Unbenannt"}
                           </div>
                           <div style={{fontSize:11,color:"var(--text-muted)",marginTop:2}}>{c.charClass} · Stufe {c.level} · {(c.inventory||[]).length} Gegenst. im Inventar</div>
                         </div>
-                        <div style={{color:c.dmOnly?"#c060a0":"#7ab8f5",fontSize:16}}>➤</div>
+                        <div style={{color:c.dmOnly?"var(--f-c060a0, #c060a0)":"#7ab8f5",fontSize:16}}>➤</div>
                       </button>
                     );
                   })}
@@ -5786,7 +5787,7 @@ function App() {
                     onClick={()=>gegenstandEinsetzen(item.id)}>▶ Benutzen</button>
                 )}
                 <button className="btn-icon" style={{flex:1}} onClick={()=>{setItemViewer(null);setItf({...item});setItfEditId(item.id);setShowIF(true);}}>✎ Bearbeiten</button>
-                <button style={{padding:'8px 14px',background:'rgba(180,60,60,0.15)',border:'1px solid rgba(180,60,60,0.4)',borderRadius:3,color:'#e07070',cursor:'pointer',fontFamily:"'Roboto Condensed',sans-serif",fontSize:11}}
+                <button style={{padding:'8px 14px',background:'rgba(180,60,60,0.15)',border:'1px solid rgba(180,60,60,0.4)',borderRadius:3,color:'var(--f-e07070, #e07070)',cursor:'pointer',fontFamily:"'Roboto Condensed',sans-serif",fontSize:11}}
                   onClick={()=>{setItemViewer(null);delItem(item.id);}}>✕ Löschen</button>
                 <button className="btn-cancel" onClick={()=>setItemViewer(null)}>Schließen</button>
               </div>
@@ -5870,7 +5871,7 @@ function App() {
                 <button className="btn-icon" style={{flex:1}} onClick={()=>toggleEquipped(w.id)}>⚔ {w.equipped?"Ablegen":"Anlegen"}</button>
                 {bogenModus && darfBearbeiten && <>
                 <button className="btn-icon" style={{flex:1}} onClick={()=>{setWeaponViewer(null);setWf({...w,properties:w.properties||[]});setWfEditId(w.id);setShowWF(true);}}>✎ Bearbeiten</button>
-                <button style={{padding:'8px 14px',background:'rgba(180,60,60,0.15)',border:'1px solid rgba(180,60,60,0.4)',borderRadius:3,color:'#e07070',cursor:'pointer',fontFamily:"'Roboto Condensed',sans-serif",fontSize:11}}
+                <button style={{padding:'8px 14px',background:'rgba(180,60,60,0.15)',border:'1px solid rgba(180,60,60,0.4)',borderRadius:3,color:'var(--f-e07070, #e07070)',cursor:'pointer',fontFamily:"'Roboto Condensed',sans-serif",fontSize:11}}
                   onClick={()=>{setWeaponViewer(null);delWeapon(w.id);}}>✕ Löschen</button>
                 </>}
               </div>
@@ -6037,7 +6038,7 @@ function App() {
         return (
           <Fenster onZu={()=>setShowDB(false)} leiste={{id: 'datenbank', titel: 'Datenbank', symbol: '📚'}}>
             <div className="form-modal" style={{maxWidth:600,height:'85vh',display:'flex',flexDirection:'column'}}>
-              <div className="form-title">📚 Datenbank verwalten {isDmMode && <span style={{fontSize:11,color:'#c060a0',fontFamily:"'Roboto Condensed',sans-serif",marginLeft:8}}>🔮 DM-Modus</span>}</div>
+              <div className="form-title">📚 Datenbank verwalten {isDmMode && <span style={{fontSize:11,color:'var(--f-c060a0, #c060a0)',fontFamily:"'Roboto Condensed',sans-serif",marginLeft:8}}>🔮 DM-Modus</span>}</div>
 
               {/* Tabs */}
               {/* Mit sieben Reitern reicht die Breite nicht mehr fuer alle
@@ -6126,7 +6127,7 @@ function App() {
                           {['Artifizient', 'Barbar', 'Barde', 'Druide', 'Hexenmeister', 'Kleriker', 'Kämpfer', 'Magier', 'Mönch', 'Paladin', 'Schurke', 'Waldläufer', 'Zauberer'].map(c=>{
                             const cc={'Artifizient':'#70b8c8','Barbar':'#c84040','Barde':'#4090c0','Druide':'#52b788','Hexenmeister':'#9060c0','Kämpfer':'#c08040','Kleriker':'#e0c040','Magier':'#6080d0','Mönch':'#d09040','Paladin':'#e0a030','Schurke':'#808080','Waldläufer':'#70a050','Zauberer':'#c060a0'};const col=cc[c]||'#c9a84c';const on=(dbForm.classes||[]).includes(c);
                             return <button key={c} type="button" onClick={()=>setDbForm(f=>({...f,classes:on?(f.classes||[]).filter(x=>x!==c):[...(f.classes||[]),c]}))}
-                              style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?col:'var(--text-muted)'}}>{c}</button>;
+                              style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?tinte(col):'var(--text-muted)'}}>{c}</button>;
                           })}
                         </div>
                       </div>
@@ -6137,7 +6138,7 @@ function App() {
                             const on=(dbForm.damageTags||[]).includes(d);
                             const dc={Feuer:'#e07030',Kälte:'#70b8d8',Blitz:'#c0d850',Säure:'#90c040',Gift:'#80b030',Nekrose:'#9060c0',Strahlend:'#f0e060',Psychisch:'#c070d0',Kraft:'#80a0f0',Hieb:'#a07050',Stich:'#b08060',Wucht:'#c09070'}[d]||'#aaa';
                             return <button key={d} type="button" onClick={()=>setDbForm(f=>({...f,damageTags:on?(f.damageTags||[]).filter(x=>x!==d):[...(f.damageTags||[]),d]}))}
-                              style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?dc:'var(--text-muted)'}}>⚔️ {d}</button>;
+                              style={{padding:'2px 9px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?tinte(dc):'var(--text-muted)'}}>⚔️ {d}</button>;
                           })}
                         </div>
                       </div>
@@ -6632,7 +6633,7 @@ function App() {
                                     }}
                                     style={{padding:'2px 8px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',
                                       border:`1px solid ${on?col:col+'50'}`,background:on?col+'20':'transparent',
-                                      color:on?col:'var(--text-muted)'}}>
+                                      color:on?tinte(col):'var(--text-muted)'}}>
                                     {t}
                                   </button>
                                 );
@@ -6823,8 +6824,8 @@ function App() {
             <div className="form-title">🛠 Verwaltung · {svCode}</div>
 
             {verwaltung.err && (
-              <div style={{background:"#3a1010",border:"1px solid var(--crimson)",borderRadius:4,
-                           padding:"8px 12px",fontSize:13,color:"#e87070",marginBottom:8}}>
+              <div style={{background:"var(--warn-grund, #3a1010)",border:"1px solid var(--crimson)",borderRadius:4,
+                           padding:"8px 12px",fontSize:13,color:"var(--f-e87070, #e87070)",marginBottom:8}}>
                 ⚠️ {verwaltung.err}
               </div>
             )}
@@ -6956,8 +6957,8 @@ function App() {
 
             {kontoDlg.laedt && <p className="einst-hinweis">Wird geholt…</p>}
             {kontoDlg.err && (
-              <div style={{background:"#3a1010",border:"1px solid var(--crimson)",borderRadius:4,
-                           padding:"8px 12px",fontSize:13,color:"#e87070",marginBottom:8}}>
+              <div style={{background:"var(--warn-grund, #3a1010)",border:"1px solid var(--crimson)",borderRadius:4,
+                           padding:"8px 12px",fontSize:13,color:"var(--f-e87070, #e87070)",marginBottom:8}}>
                 ⚠️ {kontoDlg.err}
               </div>
             )}
@@ -7132,8 +7133,8 @@ function App() {
                 onKeyDown={e=>e.key==='Enter'&&passwortAendern()} />
             </div>
             {passwortDlg.err && (
-              <div style={{background:"#3a1010",border:"1px solid var(--crimson)",borderRadius:4,
-                           padding:"8px 12px",fontSize:13,color:"#e87070",marginBottom:8}}>
+              <div style={{background:"var(--warn-grund, #3a1010)",border:"1px solid var(--crimson)",borderRadius:4,
+                           padding:"8px 12px",fontSize:13,color:"var(--f-e87070, #e87070)",marginBottom:8}}>
                 ⚠️ {passwortDlg.err}
               </div>
             )}
@@ -7365,7 +7366,7 @@ function App() {
               </div>
             </div>
             {setupErr && (
-              <div style={{background:"#3a1010",border:"1px solid var(--crimson)",borderRadius:4,padding:"8px 12px",fontSize:13,color:"#e87070",marginBottom:8}}>
+              <div style={{background:"var(--warn-grund, #3a1010)",border:"1px solid var(--crimson)",borderRadius:4,padding:"8px 12px",fontSize:13,color:"var(--f-e87070, #e87070)",marginBottom:8}}>
                 ⚠️ {setupErr}
               </div>
             )}
@@ -7536,7 +7537,7 @@ function App() {
                       const on=tplClassFilter.includes(c);const col=CLASS_COLORS_MAP[c]||'#c9a84c';
                       return <button key={c} onClick={()=>setTplClassFilter(f=>on?f.filter(x=>x!==c):[...f,c])}
                         style={{padding:'2px 8px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',
-                          border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?col:'var(--text-muted)'}}>
+                          border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?tinte(col):'var(--text-muted)'}}>
                         {c}
                       </button>;
                     })}
@@ -7545,7 +7546,7 @@ function App() {
                       const dc={Feuer:'#e07030',Kälte:'#70b8d8',Blitz:'#c0d850',Säure:'#90c040',Gift:'#80b030',Nekrose:'#9060c0',Strahlend:'#f0e060',Psychisch:'#c070d0',Kraft:'#80a0f0','Schall':'#c0a0e0'}[d]||'#aaa';
                       return <button key={d} onClick={()=>setTplDmgFilter(f=>on?f.filter(x=>x!==d):[...f,d])}
                         style={{padding:'2px 8px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',
-                          border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?dc:'var(--text-muted)'}}>
+                          border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?tinte(dc):'var(--text-muted)'}}>
                         ⚔️ {d}
                       </button>;
                     })}
@@ -7604,7 +7605,7 @@ function App() {
                       <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:'var(--gold)',letterSpacing:'0.15em',marginBottom:6,paddingBottom:4,borderBottom:'1px solid var(--border)'}}>★ EIGENE EINTRÄGE</div>
                       {customWeapons.map((w,i) => (
                         <div className="tpl-item" key={'c'+i} style={{borderColor:'var(--gold-dim)'}}>
-                          <div className="tpl-item-orb" style={{backgroundColor:"var(--crimson)",borderColor:"#a02020",color:"#e87070",fontSize:10}} onClick={()=>pickWeapon(w)}>{w.damage}</div>
+                          <div className="tpl-item-orb" style={{backgroundColor:"var(--crimson)",borderColor:"#a02020",color:"#ffd9d0",fontSize:10}} onClick={()=>pickWeapon(w)}>{w.damage}</div>
                           <div className="tpl-item-body" onClick={()=>pickWeapon(w)}>
                             <div className="tpl-item-name">{w.name}</div>
                             <div className="tpl-item-meta">{w.damage} {w.damageType}schaden · {(w.properties||[]).join(', ')||'Keine Eigenschaften'}</div>
@@ -7619,7 +7620,7 @@ function App() {
                     </>)}
                     {filtered.map((w,i) => (
                       <div className="tpl-item" key={i} onClick={()=>pickWeapon(w)}>
-                        <div className="tpl-item-orb" style={{backgroundColor:"var(--crimson)",borderColor:"#a02020",color:"#e87070",fontSize:10}}>{w.damage}</div>
+                        <div className="tpl-item-orb" style={{backgroundColor:"var(--crimson)",borderColor:"#a02020",color:"#ffd9d0",fontSize:10}}>{w.damage}</div>
                         <div className="tpl-item-body">
                           <div className="tpl-item-name">{w.name}</div>
                           <div className="tpl-item-meta">{w.damage} {w.damageType}schaden · {w.properties.join(', ')||'Keine Eigenschaften'}</div>

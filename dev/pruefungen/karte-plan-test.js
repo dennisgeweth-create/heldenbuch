@@ -181,21 +181,6 @@ ist('  … nicht auf der Karte: nur der Name', nameMitKuerzel('Wolf', kk, 'g9'),
 ist('  … ohne Karte: nur der Name', nameMitKuerzel('Wolf', null, 'g1'), 'Wolf');
 ist('  … ein Platzhalter zaehlt nicht', kartenKuerzelVon(kk, 'g2'), '');
 
-// ── Seiten im Buch ────────────────────────────────────────────────
-const reihe = (n, h, luecke) => Array.from({length: n}, (_, i) => ({o: i * (h + luecke), u: i * (h + luecke) + h}));
-ist('passt alles, ist es eine Seite', buchSeiten(reihe(3, 50, 10), 170, 400), [{von: 0, bis: 170}]);
-const karten = reihe(10, 90, 10);
-const blaetter = buchSeiten(karten, 990, 400);
-ist('zehn Karten auf drei Seiten', blaetter.length, 3);
-ist('  … gebrochen wird zwischen zwei Karten', blaetter.map(b => b.von), [0, 400, 800]);
-wahr('  … keine Karte wird zerschnitten', karten.every(k => blaetter.some(b => k.o >= b.von && k.u <= b.bis)));
-wahr('  … keine Seite ist zu hoch', blaetter.every(b => b.bis - b.von <= 400));
-const mitKopf = [{o: 0, u: 340}, {o: 350, u: 375, kopf: true}, {o: 385, u: 700}];
-ist('eine Ueberschrift bleibt nicht allein unten stehen', buchSeiten(mitKopf, 700, 400)[1].von, 350);
-const gross = buchSeiten([{o: 0, u: 1000}, ...reihe(50, 18, 2)], 1000, 400);
-wahr('ein Teil, der hoeher ist als die Seite, bricht an seinen Zeilen', gross.length === 3 && gross[1].von === 400);
-wahr('ohne messbare Hoehe eine Seite', buchSeiten(karten, 990, 0).length === 1);
-
 // ── Woher ein Merkmal kommt ──────────────────────────────────────
 const hk = {charClass: 'Kämpfer', subclass: 'Champion', race: 'Halbling (Leichtfuß)', background: 'Soldat',
   multiclasses: [{charClass: 'Magier', level: 2, subclass: 'Erkenntnis'}]};
@@ -213,6 +198,33 @@ const gr = merkmalGruppen({...hk, features: [{name: 'B', source: 'Soldat'}, {nam
 ist('Gruppen: Klasse zuerst, darin nach Stufe und Name', gr.map(g => [g.gruppe, g.liste.map(x => x.merkmal.name).join('')]),
   [['Kämpfer', 'CZA'], ['Soldat', 'B']]);
 ist('ohne Merkmale keine Gruppe', merkmalGruppen({}), []);
+// Das gemalte Bild: erst der Name, dann die Herkunft — und jedes gibt es.
+const mot = (name, source) => merkmalMotiv(hk, {name, source});
+ist('Motiv nach dem Namen', [mot('Dunkelsicht', 'Halbling'), mot('Zweiter Wind', 'Kämpfer 1'), mot('Kampfstil: Verteidigung', 'Kämpfer 1')],
+  ['erkenntnis', 'verzauberung', 'bann']);
+ist('  … sonst nach der Herkunft', [mot('Glück', 'Halbling'), mot('Aktionsschub', 'Kämpfer 2'), mot('Kamerad', 'Soldat'), mot('', '')],
+  ['volk', 'klasse', 'hintergrund', 'sonst']);
+const motive = [...MERKMAL_GRUPPEN, ...MERKMAL_MOTIVE.map(m => m[0]), ...Object.keys(SC).map(zauberMotiv)];
+const stil = fs.readFileSync('styles.css', 'utf8');
+ist('zu jedem Motiv gibt es Bild und Klasse', motive.filter(m => !fs.existsSync('bilder/gewand/motiv-' + m + '.svg')
+  || !stil.includes(".motiv-" + m + " { background-image: url('bilder/gewand/motiv-" + m + ".svg')")), []);
+ist('jede Zauberschule hat ihr eigenes', new Set(Object.keys(SC).map(zauberMotiv)).size, Object.keys(SC).length);
+
+// ── Tinte: die Farben des dunklen Gewands auf Pergament ─────────
+const hellig = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+  .map(x => x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)).reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+const aufPapier = (h) => (hellig('#e6d4ab') + 0.05) / (hellig(h) + 0.05);
+const datenFarben = [...[...TP_ZUSTAENDE, ...RARITIES].map(x => x.color), ...Object.values(SC).map(x => x.text)];
+ist('Lebensstatus, Seltenheit und Zauberschulen sind als Tinte lesbar', datenFarben.filter(f => aufPapier(tinteDunkel(f)) < 4.5), []);
+ist('was keine Farbe ist, bleibt', [tinteDunkel('var(--gold)'), tinteDunkel(undefined)], ['var(--gold)', undefined]);
+globalThis.window = {HB_BUCH: false}; const ohneBuch = tinte('#9cc45a');
+globalThis.window = {HB_BUCH: true};  const mitBuch = tinte('#9cc45a'); delete globalThis.window;
+wahr('nur im Buch wird abgedunkelt', ohneBuch === '#9cc45a' && mitBuch !== ohneBuch);
+const alleQuellen = stil + fs.readdirSync('js/src').map(d => fs.readFileSync('js/src/' + d, 'utf8')).join('');
+const benutzt = [...new Set([...alleQuellen.matchAll(/var\(--f-([0-9a-f]{6}),/g)].map(m => m[1]))];
+const tafel = Object.fromEntries([...stil.matchAll(/--f-([0-9a-f]{6}): (#[0-9a-f]{6});/g)].map(m => [m[1], m[2]]));
+wahr('die Tafel der Tintenfarben wird benutzt', benutzt.length > 30);
+ist('  … jede hat ihre Entsprechung im Buch, und die ist lesbar', benutzt.filter(f => !tafel[f] || aufPapier(tafel[f]) < 4.5), []);
 
 console.log('\n' + gut + ' Pruefungen gut, ' + schlecht + ' schlecht.');
 process.exit(schlecht ? 1 : 0);

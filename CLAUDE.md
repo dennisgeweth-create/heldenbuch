@@ -39,7 +39,7 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 | ↳ `2p-anhang.jsx` | **PDF-Anhänge** an Gegenständen: stückweise hochladen (Server: `anhang_stueck`, `hb_anhang`, Datei unter `planer-dateien/`), das Feld im Gegenstandsdialog und der Leser: eine Seite oder aufgeschlagen als Buch (`pdfOffen`, `pdfBlaettern`), mit pdf.js 3.11 aus `vendor/pdfjs/` — **immer mit `isEvalSupported: false`** (CVE-2024-4367); scheitert pdf.js, liest der Browser selbst |
 | ↳ `2q-ankuendigung.jsx` | **Ankündigungen**: kurze Animation über dem Bildschirm bei Neuigkeiten (Post, Kampfbeginn, am Zug, Probe, Rast, Beute, Laden). `ankuendigen(art, text, unter)` von überall, `AnkuendigungsBuehne` einmal in der App; je Gerät abschaltbar (`hb_animationen`, Mein Konto). Vorschau: `dev/ankuendigung-schau.html` |
 | ↳ `2r-benutzen.jsx` | **Benutzen am Bogen** — das Fenster „Wirken“ (Grad, Ritual, ohne Platz) und der kurze Hinweis danach. Die Rechnung (`zauberWirken`, `gegenstandBenutzen`, `merkmalEinsetzen`, `ressourceEinsetzen`, Ladungen und `ladungenAuffuellen` für die Rast) steht in `js/util.js`; eingetragen wird in der App (`benutzt` → Bogen + `addLog`) |
-| ↳ `2s-buch.jsx` | **Das Buch-Gewand**: `BuchSeite` zeigt immer genau eine Seite und blättert (Umbruch: `buchSeiten` in `js/util.js`), die Taschen für Zauber und Merkmale (`Tasche`, `KarteHeraus`; Herkunft: `merkmalGruppen` in `js/util.js`). Auf den Seiten **kein `transform`, `filter` oder `container-type`** — das finge die Dialoge ein, die im Bogen aufgehen (`position: fixed`) |
+| ↳ `2s-buch.jsx` | **Das Buch-Gewand**: `BuchSeite` füllt den Schirm und rollt innerhalb der Seite, die Taschen für Zauber und Merkmale (`Tasche`, `KarteHeraus`; Herkunft: `merkmalGruppen` in `js/util.js`). Auf den Seiten **kein `transform`, `filter`, `mask` oder `container-type`** — das finge die Dialoge ein, die im Bogen aufgehen (`position: fixed`) |
 | ↳ `3-sheet.jsx` | Charakterbogen mit den sieben Reitern |
 | ↳ `3a-ausruestung.jsx` | Ausrüstungspuppe mit ihren Plätzen |
 | ↳ `3b-aufstieg.jsx` | Stufenaufstieg — Vorschau, dann übernehmen |
@@ -53,7 +53,7 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 | `js/gegenstaende.js` | **Die Bilder der Gegenstände** — mehrfarbig, 48er Raster, eine Palette, eine Kontur; dort, wo Gegenstände groß stehen (Inventar, Ansicht, Auswahl, Puppe). Gespeichert als `ib:kettenhemd`, alte Emojis sind zugeordnet, `raten(name)` findet ein Bild nach dem Namen. Klein steht das Strich-Icon aus `linie`. Nach `icons.js` laden; in der App über `GegenstandBild` / `gegenstandZeichen` (0-basis.jsx). Kontaktbogen: `dev/ikonen-schau.html` |
 | `js/neu.js` | Erkennt eine neue Auslieferung (`version.json` gegen `window.HB_BAU`) und laedt neu oder zeigt einen Hinweis — von **beiden** Seiten geladen; ohne React |
 | `styles.css` | gesamte Oberfläche |
-| `bilder/` | Bilder der Automaten (`bilder/hut/`, `bilder/buch/`, `bilder/arena/`, `bilder/auge/` je 160 px JPEG; `bilder/glueck/`: Dreifaches Glück, freigestellt als PNG) — der Deploy kopiert den ganzen Ordner. `bilder/gewand/`: die Materialien des Buchs (Leder, Pergament, Messing …), **gerechnet** von `dev/gewand-bilder.py` (numpy, Pillow) — dort ändern, nicht im Bild |
+| `bilder/` | Bilder der Automaten (`bilder/hut/`, `bilder/buch/`, `bilder/arena/`, `bilder/auge/` je 160 px JPEG; `bilder/glueck/`: Dreifaches Glück, freigestellt als PNG) — der Deploy kopiert den ganzen Ordner. `bilder/gewand/`: die Materialien des Buchs (Pergament, Bronze, Naht …), **gerechnet** von `dev/gewand-bilder.py` (numpy, Pillow), und die gemalten Bilder der Karten (`motiv-*.svg`) von `dev/gewand-motive.py` — dort ändern, nicht im Bild. Das Leder ist glatte Farbe (`--buch-haut`), damit Schrift darauf lesbar bleibt |
 | `data-*.json` | SRD-Vorlagen, nach Art getrennt geladen |
 | ↳ `data-merkmale.json` | Klassen- **und Unterklassenmerkmale** Stufe 1–20 (SRD 5.1); der Aufstieg lädt sie beim Öffnen |
 | `planer/` | **Abenteuerplaner** — eigene Seite mit eigenem Bündel, gleiche Anmeldung und `api.php`. Konzept, Rechte, Paketformat und Stufen: `PLANER.md` |
@@ -123,7 +123,9 @@ und dann **http://localhost:8777/dev/echt.html** — und mit
 Das Konzept aller Ansichten im Buch steht in `dev/buch-ansichten.html`.
 Der Buch-Lauf misst auch die Lesbarkeit (`dev/kontrast.js`, WCAG AA) —
 von Hand in jeder Konsole: `kontrastPruefen('.buch-seiten')`. Wer im Buch
-eine feste helle Farbe einführt, bekommt sie dort als Fund zurück. Die Seite trägt ein
+eine feste helle Farbe einführt, bekommt sie dort als Fund zurück; feste
+Schriftfarben stehen als `var(--f-8fd9ae, #8fd9ae)` da und haben im Buch eine
+dunkle Entsprechung, Farben aus Daten gehen durch `tinte()` (`js/util.js`). Die Seite trägt ein
 `viewport`-Meta und laeuft deshalb auch schmal: wer am Layout war, prueft
 sie einmal breit (1400) und einmal wie ein Telefon (390). Immer im
 vordersten Tab: im Hintergrund scheitern zwei Prüfungen des Trackers

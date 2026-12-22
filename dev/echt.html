@@ -408,7 +408,29 @@
         if (!/kein Server/.test(g)) kaputt.push(g);
       });
 
+      // Im Buch misst die ganze Zeit eine Prüfung mit, ob ein Text zu blass
+      // ist: in jedem Fenster, das der Durchgang öffnet. Nur was zweimal
+      // hintereinander auffällt, zählt; Einblendungen und die Taverne mit
+      // ihrem eigenen dunklen Raum bleiben draussen.
+      const blass = {};
+      let blassVorher = new Set();
+      const blassUhr = !/\bbuch\b/.test(location.search) ? 0 : setInterval(() => {
+        const jetzt = new Set();
+        kontrastPruefen('.buch-seiten, .buch-lesezeichen, .form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .zug-fenster, .wert-fenster, .confirm-box')
+          .forEach(x => {
+            if (x.aus || x.v <= 1.02 || /schritt-text|hut-|automat/.test(x.eltern + x.wo)) return;
+            const s = x.eltern + ' > ' + x.wo;
+            jetzt.add(s);
+            if (blassVorher.has(s) && !blass[s]) blass[s] = x.v + ' «' + x.text.slice(0, 20) + '» ' + x.farbe + ' auf ' + x.grund;
+          });
+        blassVorher = jetzt;
+      }, 500);
       const schluss = () => {
+        if (blassUhr) {
+          clearInterval(blassUhr);
+          const funde = Object.entries(blass).map(([k, v]) => k + ' ' + v);
+          ja('Im ganzen Durchgang war kein Text zu blass (Kontrast ≥ 4,5:1)', !funde.length, funde.join(' | '));
+        }
         const d = document.createElement('div');
         d.className = 'summe ' + (schlecht ? 'weg' : 'gut');
         d.textContent = schlecht
@@ -417,7 +439,7 @@
         zeilen.appendChild(d);
         document.querySelector('#bericht h3').textContent =
           'Die echte Seite — ' + (schlecht ? 'da stimmt etwas nicht' : 'alles in Ordnung');
-        window.wbErgebnis = {gut: gut, schlecht: schlecht, kaputt: kaputt};
+        window.wbErgebnis = {gut: gut, schlecht: schlecht, kaputt: kaputt, blass: blass};
         console.log('[Werkbank] ' + gut + ' gut, ' + schlecht + ' schlecht');
       };
 
@@ -585,24 +607,19 @@
           ja('  … links Attribute und Rettungswürfe', document.querySelectorAll('.buch-links .buch-medaille').length === 6
              && document.querySelectorAll('.buch-links .buch-rettung').length === 6);
           ja('  … und alle achtzehn Fertigkeiten', document.querySelectorAll('.buch-links .buch-fertigkeiten li').length === 18);
-          // Eine Seite rollt nicht: was nicht passt, wird umgeblättert —
-          // und zusammen zeigen die Seiten alles.
+          // Was nicht passt, rollt in der Seite — umgeblättert wird nur von
+          // Reiter zu Reiter.
           const lang = [];
           for (const lz of [...document.querySelectorAll('.buch-lz')]) {
             lz.click(); await ruhe(200);
-            const r = document.querySelector('.buch-rechts');
-            const aus = r.querySelector('.buch-ausschnitt'), pl = r.querySelector('.buch-platz');
-            const zahl = /von (\d+)/.exec(r.querySelector('.buch-seitenzahl').textContent);
-            let ende = aus.scrollTop + aus.clientHeight, seite = 1;
-            while (zahl && seite < +zahl[1]) {
-              r.querySelector('.buch-blaettern.weiter').click(); await ruhe(80); seite++;
-              if (aus.scrollTop > ende + 61 || aus.scrollTop < ende - 2) lang.push(lz.textContent + ': Lücke vor Seite ' + seite);
-              ende = aus.scrollTop + aus.clientHeight;
-            }
-            if (aus.clientHeight > pl.clientHeight + 1) lang.push(lz.textContent + ': höher als die Seite');
-            if (ende < aus.scrollHeight - 2) lang.push(lz.textContent + ': ' + (aus.scrollHeight - ende) + 'px fehlen');
+            const r = document.querySelector('.buch-rechts'), aus = r.querySelector('.buch-ausschnitt');
+            if (aus.scrollTop) lang.push(lz.textContent + ': beginnt nicht oben');
+            if (aus.scrollWidth > aus.clientWidth + 1) lang.push(lz.textContent + ': zu breit');
+            aus.scrollTop = 99999; await ruhe(60);
+            if (aus.scrollTop + aus.clientHeight < aus.scrollHeight - 2) lang.push(lz.textContent + ': Ende nicht erreichbar');
+            if (/von \d/.test(r.querySelector('.buch-fuss').textContent)) lang.push(lz.textContent + ': blättert');
           }
-          ja('  … jeder Reiter steht auf ganzen Seiten, nichts fehlt', !lang.length, lang.join(' | '));
+          ja('  … jeder Reiter rollt auf seiner Seite, bis ganz nach unten', !lang.length, lang.join(' | '));
           ja('  … das Buch selbst rollt nicht', (() => { const m = document.querySelector('.main'); return m.scrollHeight <= m.clientHeight + 1; })());
           const nameK = document.querySelector('.buch-name-wahl .char-name-btn');
           if (ja('  … der Name ist ein Knopf', !!nameK)) {
@@ -2151,6 +2168,10 @@
                 .find(b => /Wache hat es gesehen/.test(b.textContent)), 3000);
               ja('  … Eingabe schickt ab, an Brunhilde', !!wbPost.find(x => x.eigen && x.an.charId === 'wb1'
                  && x.text === 'Die Wache hat es gesehen.'));
+              if (WB_BUCH) {
+                const blassP = kontrastPruefen('.post-fenster').filter(x => !x.aus);
+                ja('  … im Buch sind beide Blasen lesbar', !blassP.length, blassP.map(x => x.wo + ' ' + x.v).join(' | '));
+              }
               ja('  … und die Antwort steht rechts mit einem Häkchen', !!eigen
                  && /✓/.test(eigen.querySelector('.chat-haken').textContent));
             }

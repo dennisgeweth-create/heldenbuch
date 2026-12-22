@@ -250,6 +250,7 @@ const Sheet = ({ reiter } = {}) => {
           {...(heraus ? {} : clickable(()=>setExSpell(exSpell===s.id?null:s.id), s.name))}>
           {/* Header: colored band with name */}
           <div className="spell-card-header" style={{background:`linear-gradient(180deg, ${sc.border} 0%, ${sc.bg} 100%)`}}>
+            {heraus && <span className={"karten-motiv motiv-" + zauberMotiv(s.school)} aria-hidden="true" />}
             <div className="spell-card-name">{s.name}</div>
             <div className="spell-card-school-label">{levelLabel}</div>
           </div>
@@ -282,10 +283,10 @@ const Sheet = ({ reiter } = {}) => {
               {/* Getoent statt gefuellt: die Karte ist jetzt dunkel,
                   dort traegt die Farbe selbst als Schrift. */}
               {spellClasses.map(c=>{const col=CC_COLORS[c]||'#c9a84c';
-                return <span key={c} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:col}}>{c}</span>;
+                return <span key={c} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:tinte(col)}}>{c}</span>;
               })}
               {spellDmgTags.map(d=>{const col=DMG_COLORS[d]||'#a0a0a0';
-                return <span key={d} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:col}}>⚔ {d}</span>;
+                return <span key={d} style={{padding:'1px 6px',borderRadius:8,fontFamily:"'Roboto Condensed',sans-serif",fontSize:8,letterSpacing:'0.05em',background:col+'22',border:'1px solid '+col+'80',color:tinte(col)}}>⚔ {d}</span>;
               })}
             </div>
           )}
@@ -325,6 +326,7 @@ const Sheet = ({ reiter } = {}) => {
         {...(heraus ? {style: heraus} : clickable(()=>setExFeature(exFeature===feat.id?null:feat.id), feat.name))}>
         <div className="feature-card-banner">
           <div className="feature-card-orb">⭐</div>
+          {heraus && <span className={"karten-motiv motiv-" + merkmalMotiv(cur, feat)} aria-hidden="true" />}
           <div className="feature-card-name">{feat.name}</div>
           <div className="feature-actions" onClick={e=>e.stopPropagation()}>
             {/* Was aus der Chronik kommt, wird dort gepflegt.
@@ -597,7 +599,7 @@ const Sheet = ({ reiter } = {}) => {
             <span>❤ Trefferpunkte</span>
             <div style={{display:"flex",alignItems:"center",gap:8}}>
               {!tpOffen ? (
-                <span style={{color:tpZustand(cur.hp, effCur.maxHp).color,
+                <span className="tp-wort" style={{color:tinte(tpZustand(cur.hp, effCur.maxHp).color),
                               fontFamily:"'Roboto Condensed',sans-serif"}}
                   title="In diesem Abenteuer führt die Spielleitung die Trefferpunkte">
                   {tpZustand(cur.hp, effCur.maxHp).label}
@@ -613,19 +615,19 @@ const Sheet = ({ reiter } = {}) => {
                     style={{width:52,padding:"2px 4px",background:"var(--bg-card)",border:"1px solid var(--border-bright)",borderRadius:3,color:"var(--parchment)",fontSize:13,textAlign:"center"}}/>
                   <label style={{fontSize:10,color:"var(--text-muted)",fontFamily:"'Roboto Condensed',sans-serif"}}>Temp</label>
                   <ZahlFeld wert={cur.tempHp||0} onWert={v=>patchChar({tempHp:v})} min={0} leerWert={0}
-                    style={{width:52,padding:"2px 4px",background:"var(--bg-card)",border:"1px solid #4a90d9",borderRadius:3,color:"#7ab8f5",fontSize:13,textAlign:"center"}}/>
+                    style={{width:52,padding:"2px 4px",background:"var(--bg-card)",border:"1px solid #4a90d9",borderRadius:3,color:"var(--f-7ab8f5, #7ab8f5)",fontSize:13,textAlign:"center"}}/>
                   {/* Temporaeres Maximum: kommt meist aus dem Kampftracker und
                       muss nach der langen Rast wieder weg. Unsichtbar waere es
                       ein Bonus, den niemand mehr findet. */}
                   <label style={{fontSize:10,color:"var(--text-muted)",fontFamily:"'Roboto Condensed',sans-serif"}}>T.Max</label>
                   <ZahlFeld wert={cur.tempMaxHp||0} onWert={v=>patchChar({tempMaxHp:v})} min={0} leerWert={0}
-                    style={{width:52,padding:"2px 4px",background:"var(--bg-card)",border:"1px solid #7a4a68",borderRadius:3,color:"#d4a6c8",fontSize:13,textAlign:"center"}}/>
+                    style={{width:52,padding:"2px 4px",background:"var(--bg-card)",border:"1px solid #7a4a68",borderRadius:3,color:"var(--f-d4a6c8, #d4a6c8)",fontSize:13,textAlign:"center"}}/>
                 </div>
               ) : (
                 <span style={{color:"var(--crimson-bright)"}} title={fxTitle('maxHp')}>
                   {cur.hp} / <span className={fxOn('maxHp')?"fx-touched":undefined}>{effCur.maxHp}{fxOn('maxHp')&&<span className="fx-mark">✦</span>}</span>
-                  {(cur.tempHp||0) > 0 && <span style={{color:"#7ab8f5",marginLeft:6}}>(+{cur.tempHp} temp)</span>}
-                  {(cur.tempMaxHp||0) > 0 && <span style={{color:"#d4a6c8",marginLeft:6}}>(+{cur.tempMaxHp} max)</span>}
+                  {(cur.tempHp||0) > 0 && <span style={{color:"var(--f-7ab8f5, #7ab8f5)",marginLeft:6}}>(+{cur.tempHp} temp)</span>}
+                  {(cur.tempMaxHp||0) > 0 && <span style={{color:"var(--f-d4a6c8, #d4a6c8)",marginLeft:6}}>(+{cur.tempMaxHp} max)</span>}
                 </span>
               )}
             </div>
@@ -715,7 +717,7 @@ const Sheet = ({ reiter } = {}) => {
                 <div className="combat-box" key={b.k} title={fxTitle(b.t)}>
                   <div className="combat-label">{b.i} {b.l}</div>
                   <div className="combat-label-short">{b.s}</div>
-                  <div className={"combat-value"+(touched?" fx-touched":"")}>{b.v}{fxOn(b.t)&&<span className="fx-mark">✦</span>}</div>
+                  <div className={"combat-value"+(touched?" fx-touched":"")+(b.k==='hp'&&!tpOffen?" wort":"")}>{b.v}{fxOn(b.t)&&<span className="fx-mark">✦</span>}</div>
                 </div>
               );
             })
@@ -1422,7 +1424,7 @@ const Sheet = ({ reiter } = {}) => {
                   {allSpellClasses.map(c=>{const cc={'Artifizient':'#70b8c8','Barbar':'#c84040','Barde':'#4090c0','Druide':'#52b788','Hexenmeister':'#9060c0','Kämpfer':'#c08040','Kleriker':'#e0c040','Magier':'#6080d0','Mönch':'#d09040','Paladin':'#e0a030','Schurke':'#808080','Waldläufer':'#70a050','Zauberer':'#c060a0'};const col=cc[c]||'#c9a84c';const on=spellTagFilter.classes.includes(c);
                     return <button key={c} onClick={()=>setSpellTagFilter(f=>({...f,classes:on?f.classes.filter(x=>x!==c):[...f.classes,c]}))}
                       style={{padding:'2px 8px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',letterSpacing:'0.06em',
-                        border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?col:'var(--text-muted)'}}>
+                        border:'1px solid '+(on?col:col+'40'),background:on?col+'22':'var(--bg-card)',color:on?tinte(col):'var(--text-muted)'}}>
                       {c}
                     </button>;
                   })}
@@ -1432,7 +1434,7 @@ const Sheet = ({ reiter } = {}) => {
                     return (
                       <button key={d} onClick={()=>setSpellTagFilter(f=>({...f,dmg:f.dmg.includes(d)?f.dmg.filter(x=>x!==d):[...f.dmg,d]}))}
                         style={{padding:'2px 8px',borderRadius:10,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',letterSpacing:'0.06em',
-                          border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?dc:'var(--text-muted)'}}>
+                          border:`1px solid ${on?dc:dc+'40'}`,background:on?dc+'22':'var(--bg-card)',color:on?tinte(dc):'var(--text-muted)'}}>
                         ⚔️ {d}
                       </button>
                     );
@@ -1565,7 +1567,7 @@ const Sheet = ({ reiter } = {}) => {
 
             {(cur.charClass==="Druide" || (cur.multiclasses||[]).some(m=>m.charClass==="Druide")) && (
               <>
-                <button className="btn-add bleibt" style={{marginTop:8,borderColor:"#52b788",color:"#52b788",width:"100%"}} onClick={()=>openTpl('wildshape')}>🐺 Tierverwandlungs-Bestiar</button>
+                <button className="btn-add bleibt" style={{marginTop:8,borderColor:"#52b788",color:"var(--f-52b788, #52b788)",width:"100%"}} onClick={()=>openTpl('wildshape')}>🐺 Tierverwandlungs-Bestiar</button>
                 {(cur.wsFavorites||[]).length > 0 && tplData && tplData.wildshapes && (() => {
                   const statMod = v => { const m=Math.floor((v-10)/2); return (m>=0?'+':'')+m; };
                   const favAnimals = tplData.wildshapes.filter(w => (cur.wsFavorites||[]).includes(w.name));
@@ -1591,7 +1593,7 @@ const Sheet = ({ reiter } = {}) => {
                                 </div>
                               </div>
                               <div className="spell-card-body">
-                                <div className="spell-card-name" style={{fontSize:10,color:"#52b788",opacity:0.85}}>{w.size} · {w.type}</div>
+                                <div className="spell-card-name" style={{fontSize:10,color:"#8fd9ae",opacity:0.85}}>{w.size} · {w.type}</div>
                                 <div className="spell-card-stats">
                                   <div className="spell-card-stat"><strong>RK</strong>{w.ac}</div>
                                   <div className="spell-card-stat"><strong>TP</strong>{w.hp}</div>
@@ -1612,7 +1614,7 @@ const Sheet = ({ reiter } = {}) => {
                                     {w.abilities && w.abilities.map((a,ai)=><div key={ai} style={{marginBottom:3}}>• {a}</div>)}
                                     {w.actions && w.actions.map((a,ai)=>(
                                       <div key={ai} style={{marginTop:4,borderTop:"1px solid #52b78830",paddingTop:4}}>
-                                        <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:11,color:"#52b788",marginBottom:2}}>⚔ {a.name}</div>
+                                        <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:11,color:"var(--f-52b788, #52b788)",marginBottom:2}}>⚔ {a.name}</div>
                                         <div style={{fontSize:12}}>{a.desc}</div>
                                       </div>
                                     ))}
@@ -1676,7 +1678,7 @@ const Sheet = ({ reiter } = {}) => {
                   <button className="btn-icon inv-neu" style={{padding:"4px 10px",fontSize:11,borderColor:"var(--border-bright)",color:"var(--text-secondary)"}}
                     onClick={()=>{setItf(newItem());setItfEditId(null);setShowIF(true);}}>+ Hinzufügen</button>
                   {inv.length > 0 && chars.filter(c=>c.id!==sel && !c.archived && (!c.dmOnly || isDmMode)).length > 0 && (
-                    <button className="btn-icon" style={{padding:"4px 10px",fontSize:11,borderColor:"#7ab8f5",color:"#7ab8f5"}}
+                    <button className="btn-icon" style={{padding:"4px 10px",fontSize:11,borderColor:"#7ab8f5",color:"var(--f-7ab8f5, #7ab8f5)"}}
                       onClick={()=>{setTransferMode(true);setTransferSel(new Set());}}>➤ Übergeben</button>
                   )}
                 </>
@@ -1868,7 +1870,7 @@ const Sheet = ({ reiter } = {}) => {
                                         <button onClick={e=>{e.stopPropagation();setItf({...item});setItfEditId(item.id);setShowIF(true);}}
                                           style={{background:'rgba(232,213,163,0.10)',border:'none',color:'var(--text-secondary)',cursor:'pointer',fontSize:10,padding:'3px 8px',borderRadius:3}}>✎</button>
                                         <button onClick={e=>{e.stopPropagation();delItem(item.id);}}
-                                          style={{background:'rgba(232,213,163,0.10)',border:'none',color:'#d98a8a',cursor:'pointer',fontSize:10,padding:'3px 8px',borderRadius:3}}>✕</button>
+                                          style={{background:'rgba(232,213,163,0.10)',border:'none',color:'var(--f-d98a8a, #d98a8a)',cursor:'pointer',fontSize:10,padding:'3px 8px',borderRadius:3}}>✕</button>
                                       </div>
                                   }
                                 </div>
