@@ -1725,13 +1725,13 @@
      Anteil waere die Karte auf einem breiten Schirm 440px breit und
      ueber 600px hoch — die Plaetze daneben wuerden dann auf 98px
      auseinandergezogen und die Puppe passte nicht mehr ins Bild. */
-  .gear-doll { display:grid; grid-template-columns:1fr minmax(150px,255px) 1fr; gap:8px; align-items:stretch; }
+  .gear-doll { display:grid; grid-template-columns:minmax(0,1fr) minmax(150px,255px) minmax(0,1fr); gap:8px; align-items:stretch; }
   .gear-col { display:flex; flex-direction:column; gap:6px; }
   .gear-col .gear-slot { flex:1 1 0; min-height:44px; }
   .gear-col .gear-slot-btn { height:100%; }
-  .gear-hands { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-top:6px; }
+  .gear-hands { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:6px; }
 
-  .gear-slot { position:relative; display:flex; }
+  .gear-slot { position:relative; display:flex; min-width:0; }
   .gear-slot-btn {
     flex:1; min-width:0; display:flex; align-items:center; gap:8px; text-align:left;
     background:var(--bg-card); border:1px solid var(--border); border-radius:5px;
@@ -1761,7 +1761,7 @@
   @media (hover:none), (pointer:coarse) {
     .gear-slot-info { width:32px; height:32px; font-size:14px; top:2px; right:2px; }
     /* Platz fuer den Knopf, damit er den Namen nicht ueberdeckt. */
-    .gear-slot-btn { padding-right:36px; }
+    .gear-slot.belegt .gear-slot-btn { padding-right:44px; }
   }
 
   /* Das Bild fuellt die Mitte; Name und Herleitung liegen als eigene
@@ -5915,11 +5915,16 @@
     color: var(--text-muted); font-size: 13px; }
   /* Links Attribute mit Rettungswurf, rechts die Fertigkeiten. Beide
      Spalten sind achtzehn Zeilen hoch — je Attribut drei —, und die Zeile
-     wächst mit dem Schirm. --neben: was auf der Seite sonst noch steht. */
-  .buch-attr { --neben: 474px; --zeile: clamp(16px, calc((100vh - var(--neben) - var(--fl-h, 0px)) / 18), 32px);
+     wächst mit dem Schirm. --neben: was auf der Seite sonst noch steht,
+     lieber zu viel gerechnet — den Rest verteilt das Raster selbst. */
+  .buch-links .buch-satz { box-sizing: border-box; min-height: 100%; display: flex; flex-direction: column; }
+  .buch-links .buch-satz > * { flex: none; }
+  .buch-links .buch-satz > .buch-attr { flex: 1 0 auto; max-height: 660px; }
+  .buch-attr > .buch-spalte { display: flex; flex-direction: column; min-width: 0; }
+  .buch-attr { --neben: 504px; --zeile: clamp(16px, calc((100vh - var(--neben) - var(--fl-h, 0px)) / 18), 32px);
     display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr); gap: 0 24px; }
-  .buch-links:has(.tp-tasten) .buch-attr { --neben: 520px; }
-  .buch-medaillen { display: grid; grid-template-rows: repeat(6, calc(var(--zeile) * 3)); }
+  .buch-links:has(.tp-tasten) .buch-attr { --neben: 550px; }
+  .buch-medaillen { flex: 1; display: grid; grid-template-rows: repeat(6, minmax(calc(var(--zeile) * 3), 1fr)); }
   .buch-medaille { display: flex; align-items: center; gap: 8px; min-width: 0; border-bottom: 1px dotted #c9ae7c; }
   .buch-medaille:last-child { border-bottom: 0; }
   .buch-attr-wort { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
@@ -5939,6 +5944,8 @@
   .buch-liste { list-style: none; margin: 0; padding: 0; font-size: min(16px, max(13px, calc(var(--zeile) * 0.74))); line-height: 1.1; }
   .buch-liste small { font-size: 11px; color: var(--text-muted); font-weight: 400; }
   .buch-liste li.fx-touched b { color: var(--arcane-bright); }
+  .buch-fertigkeiten { flex: 1; display: grid; grid-template-rows: repeat(18, minmax(var(--zeile), 1fr)); }
+  .buch-fertigkeiten li { height: auto !important; }
   .buch-fertigkeiten .buch-p { width: 17px; text-align: right; letter-spacing: -1px; }
   .buch-rechts .inv-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
   .buch-rechts .inv-card-name { letter-spacing: 0; text-transform: none; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
@@ -6128,8 +6135,8 @@
     .buch-rechts { padding-left: 32px; }
     .buch-rund b { font-size: 18px; }
     .sheet.buch-bogen .char-name { font-size: 27px; }
-    .buch-attr { --neben: 432px; }
-    .buch-links:has(.tp-tasten) .buch-attr { --neben: 478px; }
+    .buch-attr { --neben: 456px; }
+    .buch-links:has(.tp-tasten) .buch-attr { --neben: 502px; }
   }
   @media (max-width: 1320px) {
     .sheet.buch-bogen { grid-template-columns: minmax(0, 1fr) 128px; padding: 14px 10px 28px 14px; }
@@ -6149,6 +6156,7 @@
     .buch-links .hp-bar-container { margin-bottom: 7px; }
     .sheet.buch-bogen .sheet-header { margin-bottom: 7px; padding-bottom: 5px; }
     .buch-links .buch-rubrik { margin: 5px 0 3px; }
+    .buch-links .buch-fuss { height: 16px; margin-top: 0; font-size: 11px; }
   }
   /* Sehr niedriger Schirm: die linke Seite rückt noch einmal zusammen */
   @media (max-height: 740px) {
@@ -6158,6 +6166,81 @@
     .buch-bogen .combat-box { padding: 2px 4px; }
     .buch-bogen .hp-bar-container { margin-bottom: 6px; }
     .buch-fuss { height: 24px; margin-top: 0; }
+  }
+
+  /* Die Waffen: ein Blatt im Lederrahmen, links Bild und Griff, rechts die Werte */
+  body.buch-an .weapon-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 12px; align-items: stretch; }
+  body.buch-an .weapon-card { aspect-ratio: auto; min-height: 104px; display: flex; padding: 8px; border: 0; border-radius: 10px;
+    background: linear-gradient(155deg, rgba(255,215,170,0.14), rgba(0,0,0,0) 40%, rgba(0,0,0,0.30)), var(--buch-haut), #5b3621;
+    box-shadow: 0 0 0 1px #21110a, 0 2px 3px rgba(45,24,6,0.55), 0 6px 10px rgba(45,24,6,0.35), inset 0 1.5px 1px rgba(255,215,170,0.45), inset 0 -2px 3px rgba(0,0,0,0.45); }
+  body.buch-an .weapon-card-img { position: relative; inset: auto; flex: 0 0 56px; border-radius: 4px 0 0 4px; box-shadow: 0 0 0 1px rgba(60,34,14,0.75);
+    background: linear-gradient(90deg, rgba(90,54,33,0.16), rgba(90,54,33,0.08)), var(--buch-papier), #ecdcb8; }
+  body.buch-an .weapon-card-img img { position: absolute; inset: 0; }
+  body.buch-an .weapon-card-glyph { display: none; }
+  body.buch-an .weapon-equip-btn { position: relative; top: auto; right: auto; border-color: #a88b58; background: #f5ead0; color: #5e4b38; }
+  body.buch-an .weapon-card-img:has(img) .weapon-equip-btn { align-self: flex-end; margin-bottom: 5px; }
+  body.buch-an .weapon-card.equipped .weapon-equip-btn { background: linear-gradient(180deg, #a42a24, #761717); color: #f8ead0; border-color: #5c1010; }
+  body.buch-an .weapon-card-info { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0; border-radius: 0 4px 4px 0;
+    background: linear-gradient(180deg, rgba(255,250,232,0.55), rgba(255,250,232,0.15)), var(--buch-papier), #ecdcb8; box-shadow: 0 0 0 1px rgba(60,34,14,0.75); }
+  body.buch-an .weapon-card-name { padding: 8px 10px 0; text-align: left; font-size: 15px; line-height: 1.15; letter-spacing: 0; text-transform: none; text-shadow: none; color: #2b1d14; overflow-wrap: anywhere; hyphens: auto; }
+  body.buch-an .weapon-card-meta { padding: 1px 10px 6px; text-align: left; font-size: 13px; text-shadow: none; color: #5e4b38; }
+  body.buch-an .weapon-card-stats { margin-top: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); background: none; border-top: 1px solid #c9ae7c; }
+  body.buch-an .weapon-card-stat + .weapon-card-stat { border-left: 1px solid #c9ae7c; }
+  body.buch-an .weapon-card-stat-label { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: #5e4b38; }
+  body.buch-an .weapon-card-stat-value { font-size: 16px; font-weight: 700; white-space: normal; text-shadow: none; color: #2b1d14; }
+  body.buch-an .weapon-card-stat-value.atk { color: #8f1d1d; }
+  /* Die Puppe: ohne Bild steht die Herleitung auf Papier */
+  .buch-rechts .gear-slot-txt b { font-size: 11.5px; letter-spacing: 0.04em; }
+  .buch-rechts .gear-slot-txt i { font-size: 14px; line-height: 1.1; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .buch-rechts .gear-mid:not(:has(.gear-mid-bild)) .gear-mid-info { background: rgba(255,250,235,0.55); border-top: 1px solid #c9ae7c; backdrop-filter: none; }
+  .buch-rechts .gear-mid:not(:has(.gear-mid-bild)) :is(.gear-herleitung, .gear-summe) { border-color: #c9ae7c; }
+  .buch-rechts .gear-herleitung { font-size: 13px; line-height: 1.45; }
+  .buch-rechts .gear-mid-name { font-size: 14px; }
+
+  /* Zwei Spalten statt drei: so bleibt jeder Name neben seinem Knopf lesbar */
+  .buch-rechts .gear-doll { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .buch-rechts .gear-hands { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; }
+  .buch-rechts .gear-hands .gear-slot:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* Oben quer: links das Bild, rechts die Herleitung der Rüstungsklasse */
+  .buch-rechts .gear-mid { grid-column: 1 / -1; order: -1; width: auto; aspect-ratio: auto; align-self: stretch; flex-direction: row; min-height: 112px; }
+  .buch-rechts .gear-mid:has(.gear-mid-bild) { height: 200px; }
+  .buch-rechts .gear-mid-bild { position: static; flex: 0 0 150px; width: 150px; height: 100%; object-position: 50% 20%; }
+  .buch-rechts .gear-portrait-tools { right: auto; left: 5px; }
+  .buch-rechts .gear-mid > .bild-ablage { flex: 0 0 150px; }
+  .buch-rechts .gear-mid .gear-mid-info { flex: 1; min-width: 0; margin: 0; max-height: none; padding: 10px 14px; border-top: 0; border-left: 1px solid #c9ae7c;
+    background: rgba(255,250,235,0.55); backdrop-filter: none; color: #33241a;
+    --text-primary: #33241a; --text-secondary: #4a3828; --text-muted: #5e4b38; --parchment: #33241a; --parchment-dim: #5e4b38; --gold: #8f1d1d; --gold-bright: #a82b25; }
+  .buch-rechts .gear-mid-name { text-align: left; margin-bottom: 4px; }
+  .buch-rechts .gear-mid :is(.gear-herleitung, .gear-summe) { border-color: #c9ae7c; }
+  .buch-rechts .gear-block { margin-bottom: 18px; padding-bottom: 14px; }
+  /* ── iPad quer und kleine Notebooks ── Die Seite ist hier rund 450 Punkte
+     breit: weniger Leder, und was nebeneinander gequetscht stünde, bekommt
+     zwei Spalten. */
+  @media (max-width: 1400px) {
+    .buch-buch { padding: 42px 20px 24px; }
+    .buch-seite.buch-links { padding: 14px 24px 4px 20px; }
+    .buch-seite.buch-rechts { padding: 14px 18px 4px 30px; }
+    .buch-links .combat-label { display: none; } .buch-links .combat-label-short { display: block; }
+    .buch-spalte .buch-rubrik i.lang { display: none; }
+    .buch-rechts .note-card { min-width: 0; }
+    .buch-attr { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 0 14px; }
+    .buch-medaille { gap: 6px; }
+    .buch-rund { width: min(48px, calc(var(--zeile) * 2.7)); height: min(48px, calc(var(--zeile) * 2.7)); }
+    .buch-rund b { font-size: 18px; }
+    .buch-attr-name { font-size: 14.5px; letter-spacing: 0; }
+    .buch-fertigkeiten li { gap: 5px; } .buch-fertigkeiten .buch-p { width: 14px; } .buch-fertigkeiten .buch-f { min-width: 0; }
+    .buch-werkzeuge .btn-tool { display: block; line-height: 23px; padding-block: 0; padding-right: 4px; white-space: nowrap; text-overflow: ellipsis; }
+    .buch-werkzeuge .btn-tool .ik { margin-right: 2px; vertical-align: -3px; }
+  }
+  @media (max-width: 1500px) { .buch-links .combat-label { letter-spacing: 0; } }
+  @media (max-width: 1400px) and (min-height: 861px) {
+    .buch-rund { width: 62px; height: 62px; } .buch-rund b { font-size: 21px; } .buch-attr-name { font-size: 15.5px; }
+  }
+  /* Safari auf dem iPad: 100vh reicht unter die eigene Leiste, 100dvh nicht */
+  @supports (height: 100dvh) {
+    body.buch-an .app { height: calc(100dvh - var(--demo-kopf, 0px)); }
+    body.buch-an.mit-fl .app { height: calc(100dvh - var(--fl-h) - var(--demo-kopf, 0px)); }
+    .buch-attr { --zeile: clamp(16px, calc((100dvh - var(--neben) - var(--fl-h, 0px)) / 18), 32px); }
   }
 
   /* Kapitälchen und Titel im Buch — mit Vorrang vor der Grundschrift oben */
@@ -6184,8 +6267,8 @@
   /* Merkmalskarten: das Band hell statt dunkel */
   :is(.buch-seiten, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm) .feature-card-banner {
     background: linear-gradient(90deg, rgba(143,29,29,0.13), rgba(143,29,29,0.02)) !important; }
-  /* Dunkle Inseln (Waffenkarte, Mitte der Puppe): dort gilt wieder helle Schrift */
-  :is(.buch-seiten, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm) :is(.weapon-card, .gear-mid-info, .spell-card-header) {
+  /* Dunkle Inseln (die Puppe im Kampffenster): dort gilt wieder helle Schrift */
+  :is(.buch-seiten, body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm) :is(.gear-mid-info:not(.buch-rechts *), .spell-card-header) {
     --text-primary: #efe4cc; --text-secondary: #ddd0b4; --text-muted: #c9bc9e; --parchment: #efe4cc; --parchment-dim: #ddd0b4;
     --gold: #f0a89c; --gold-bright: #f6c0b4; --crimson-bright: #f0a89c; color: #efe4cc; }
   /* Die Lederköpfe: helle Schrift auf Leder */

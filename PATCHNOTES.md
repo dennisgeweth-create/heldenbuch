@@ -1,5 +1,20 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.24.0
+
+### Im Buch: mehr Luft auf dem iPad
+
+- **Linke Seite:** Attributnamen stehen ganz da („Konstitution“ statt
+  „Konstituti…“), und Attribute wie Fertigkeiten verteilen sich über die
+  volle Höhe der Seite.
+- **Ausrüstung:** zwei Spalten statt drei. Nichts ist mehr abgeschnitten,
+  kein Knopf liegt mehr auf einem Namen, lange Namen brechen um. Bild und
+  Rüstungsklasse stehen quer darüber — auf Pergament statt auf Schwarz.
+- **Waffen** sind Blätter im Lederrahmen, mit ganzem Namen, Angriff und
+  Schaden nebeneinander.
+- Der Einband ist auf kleinen Schirmen schmaler, die Seiten sind breiter.
+- Das Buch richtet sich nach der sichtbaren Höhe in Safari.
+
 ## v6.23.0
 
 ### Fenster lassen sich ordentlich verschieben

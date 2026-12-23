@@ -161,7 +161,7 @@ const AusruestungsPuppe = () => {
             </>
           ) : (
             <BildAblage bild={null} maxPx={480} hoehe={0}
-              aufschrift="📷 Bild wählen" hinweis="ziehen · klicken · Strg+V"
+              aufschrift="📷 Bild wählen" hinweis={HB_FINGER ? 'antippen' : 'ziehen · klicken · Strg+V'}
               onBild={bildSetzen} />
           )}
           <div className="gear-mid-info">

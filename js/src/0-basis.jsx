@@ -156,7 +156,7 @@ const ListeEinfuegen = ({ anweisung, platzhalter, aufschrift, onText }) => {
 // ── Die Ausgabe ─────────────────────────────────────────────────
 // Steht an einer Stelle und wird an zweien gezeigt: im Logo der
 // Heldenleiste und in der schmalen Ansicht.
-const HB_VERSION = 'v6.23.0';
+const HB_VERSION = 'v6.24.0';
 // Merkt je Tab, dass die Spielleitung ueber ihr Konto im DM-Modus war —
 // ein Neuladen bringt sie dorthin zurueck (4-app.jsx).
 const DM_MERKER = 'hb_dm_modus';
@@ -648,6 +648,8 @@ const BILD_ART = /^image\//;
 // Strg+V bei zwei offenen Formularen in beide.
 let bildAblageZaehler = 0;
 
+// Am Tablet gibt es weder Ziehen noch Strg+V.
+const HB_FINGER = !!(window.matchMedia && window.matchMedia('(hover:none) and (pointer:coarse)').matches);
 const BildAblage = ({ bild, maxPx, aufschrift, hinweis, hoehe, rund, onBild, onWeg }) => {
   const [ueber, setUeber] = React.useState(false);
   const [laeuft, setLaeuft] = React.useState(false);
@@ -717,7 +719,7 @@ const BildAblage = ({ bild, maxPx, aufschrift, hinweis, hoehe, rund, onBild, onW
           : ueber ? <b>Loslassen</b>
           : <>
               <b>{aufschrift || (bild ? '🖼 Anderes Bild' : '📷 Bild')}</b>
-              <i>{hinweis || 'ziehen · klicken · Strg+V'}</i>
+              <i>{hinweis || (HB_FINGER ? 'antippen' : 'ziehen · klicken · Strg+V')}</i>
             </>}
       </div>
 

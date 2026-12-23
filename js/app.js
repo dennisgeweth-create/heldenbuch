@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.23.0';
+const HB_VERSION = 'v6.24.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -620,6 +620,7 @@ const PatchnotesFenster = ({
 };
 const BILD_ART = /^image\//;
 let bildAblageZaehler = 0;
+const HB_FINGER = !!(window.matchMedia && window.matchMedia('(hover:none) and (pointer:coarse)').matches);
 const BildAblage = ({
   bild,
   maxPx,
@@ -709,7 +710,7 @@ const BildAblage = ({
     alt: ""
   }), React.createElement("div", {
     className: "bild-ablage-text"
-  }, laeuft ? React.createElement("b", null, "Wird verkleinert\u2026") : ueber ? React.createElement("b", null, "Loslassen") : React.createElement(React.Fragment, null, React.createElement("b", null, aufschrift || (bild ? '🖼 Anderes Bild' : '📷 Bild')), React.createElement("i", null, hinweis || 'ziehen · klicken · Strg+V'))), React.createElement("input", {
+  }, laeuft ? React.createElement("b", null, "Wird verkleinert\u2026") : ueber ? React.createElement("b", null, "Loslassen") : React.createElement(React.Fragment, null, React.createElement("b", null, aufschrift || (bild ? '🖼 Anderes Bild' : '📷 Bild')), React.createElement("i", null, hinweis || (HB_FINGER ? 'antippen' : 'ziehen · klicken · Strg+V')))), React.createElement("input", {
     ref: eingabe,
     type: "file",
     accept: "image/*",
@@ -26258,7 +26259,7 @@ const AusruestungsPuppe = () => {
     maxPx: 480,
     hoehe: 0,
     aufschrift: "\uD83D\uDCF7 Bild w\xE4hlen",
-    hinweis: "ziehen \xB7 klicken \xB7 Strg+V",
+    hinweis: HB_FINGER ? 'antippen' : 'ziehen · klicken · Strg+V',
     onBild: bildSetzen
   }), React.createElement("div", {
     className: "gear-mid-info"

@@ -351,6 +351,7 @@
   <script src="../js/gegenstaende.js?v=dev"></script>
   <script src="../js/app.js?v=dev"></script>
   <script src="kontrast.js?v=dev"></script>
+  <script src="enge.js?v=dev"></script>
   <script>
     // ── Der Durchgang ──────────────────────────────────────────────
     // Geklickt wird, was ein Mensch klicken wuerde: gesucht wird nach
@@ -638,6 +639,19 @@
             kontrastPruefen('.buch-seiten, .buch-lesezeichen').filter(x => !x.aus)
               .forEach(x => unlesbar.push(lz.textContent + ': ' + x.wo + ' «' + x.text.slice(0, 20) + '» ' + x.v));
           }
+          // Genug Platz: nichts ragt aus der Seite, nichts liegt unter einem Knopf (dev/enge.js).
+          const eng = [];
+          for (const lz of [...document.querySelectorAll('.buch-lz')]) {
+            lz.click(); await ruhe(120);
+            // Auch mit Bild muss die Herleitung daneben lesbar bleiben.
+            const mitte = document.querySelector('.buch-rechts .gear-mid');
+            if (mitte && !mitte.querySelector('.gear-mid-bild')) {
+              const probe = document.createElement('i'); probe.className = 'gear-mid-bild'; mitte.append(probe);
+              kontrastPruefen('.gear-mid-info').forEach(x => eng.push('blass neben dem Bild: ' + x.wo + ' ' + x.v)); probe.remove();
+            }
+            engePruefen('.buch-seite').forEach(x => eng.push(lz.textContent + ': ' + x.was + ' ' + x.wo + ' «' + x.text + '»'));
+          }
+          ja('  … und auf keiner Seite ist etwas abgeschnitten', !eng.length, [...new Set(eng)].slice(0, 10).join(' · '));
           const attrLz = [...document.querySelectorAll('.buch-lz')].find(b => /Überblick/.test(b.textContent));
           if (attrLz) { attrLz.click(); await ruhe(120); }
           ja('  … jeder Reiter ist lesbar (Kontrast ≥ 4,5:1)', unlesbar.length === 0, unlesbar.slice(0, 4).join(' | '));

@@ -122,7 +122,9 @@ und dann **http://localhost:8777/dev/echt.html** — und mit
 **`?buch`** derselbe Lauf im Buch-Gewand (`hb_buch`, ohne Seitenleiste).
 Das Konzept aller Ansichten im Buch steht in `dev/buch-ansichten.html`.
 Der Buch-Lauf misst auch die Lesbarkeit (`dev/kontrast.js`, WCAG AA) —
-von Hand in jeder Konsole: `kontrastPruefen('.buch-seiten')`. Wer im Buch
+von Hand in jeder Konsole: `kontrastPruefen('.buch-seiten')`. Ebenso den
+Platz (`dev/enge.js`): `engePruefen('.buch-seite')` meldet, was abgeschnitten
+ist oder unter einem Knopf liegt. Fürs iPad bei 1180×746 laufen lassen. Wer im Buch
 eine feste helle Farbe einführt, bekommt sie dort als Fund zurück; feste
 Schriftfarben stehen als `var(--f-8fd9ae, #8fd9ae)` da und haben im Buch eine
 dunkle Entsprechung, Farben aus Daten gehen durch `tinte()` (`js/util.js`). Die Seite trägt ein
