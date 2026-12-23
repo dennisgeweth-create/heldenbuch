@@ -1287,7 +1287,7 @@
   @media (min-width:641px) {
     .fenster > .fenster-kopf { cursor:grab; touch-action:none; user-select:none; }
     .fenster > .fenster-kopf:active { cursor:grabbing; }
-    .fenster.los > .fenster-kopf { cursor:grabbing; }
+    .fenster.los > .fenster-kopf { cursor:grab; }
     .form-modal { max-height:min(88svh, 920px); }
   }
   @media (min-width:1025px) {
@@ -5431,6 +5431,7 @@
   .kopf-knopf.modus { border-color:var(--gold); color:var(--gold-bright); background:rgba(201,168,76,0.14); }
 
   /* ── Die Fensterleiste ── */
+  body.schiebt, body.schiebt * { cursor:grabbing !important; user-select:none !important; }
   .fl-huelle { display:contents; }
   .fl-huelle[hidden] { display:none !important; }
   /* Eine Taskleiste: eine Zeile am unteren Rand, so breit wie der
@@ -5677,7 +5678,8 @@
      im Buch und in den Fenstern darüber — Dialoge, Kampf, Tracker, Karte. */
   .buch-seiten, .buch-leer-blatt,
   body.buch-an .form-modal, body.buch-an .ks-fenster, body.buch-an .kampf-schirm,
-  body.buch-an .sf-fenster, body.buch-an .wert-fenster, body.buch-an .zug-fenster {
+  body.buch-an .sf-fenster, body.buch-an .wert-fenster, body.buch-an .zug-fenster,
+  body.buch-an :is(.automat-schirm, .probe-balken, .probe-knopf, .benutzt-hinweis, .chronik, .hb-neu, .confirm-box) {
     color-scheme: light;
     --bg-void: #e6d4ab; --bg-deep: #e9d8b2; --bg-card: #f5ead0;
     --bg-panel: #efe1c0; --bg-hover: #e8d6ae;
@@ -5702,17 +5704,91 @@
     color: var(--text-primary);
   }
   .sheet.buch-bogen, .sheet.buch-bogen *, .buch-leer-blatt, .buch-leer-blatt *,
-  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .wert-fenster, .zug-fenster),
-  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .wert-fenster, .zug-fenster) * {
+  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .wert-fenster, .zug-fenster, .fl-leiste, .ank-text,
+    .automat-schirm, .probe-balken, .probe-knopf, .benutzt-hinweis, .chronik, .hb-neu, .confirm-box),
+  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .wert-fenster, .zug-fenster, .fl-leiste, .ank-text,
+    .automat-schirm, .probe-balken, .probe-knopf, .benutzt-hinweis, .chronik, .hb-neu, .confirm-box) * {
     font-family: var(--buch-schrift) !important; }
+  body.buch-an .automat-schirm .karte { font-family: Georgia, 'Times New Roman', serif !important; }
 
   /* ── Die Fenster im Buch: Pergament in einem Lederrahmen ── */
-  body.buch-an :is(.form-modal, .ks-fenster, .sf-fenster, .wert-fenster) {
+  body.buch-an :is(.form-modal, .ks-fenster, .sf-fenster, .wert-fenster, .automat-schirm, .confirm-box) {
     background: var(--buch-papier) padding-box, var(--buch-haut) border-box, #ecdcb8 !important;
     border: 9px solid transparent !important; border-radius: 14px;
     box-shadow: 0 0 0 1.5px #21110a, inset 0 0 0 1px rgba(60,34,14,0.75), inset 0 2px 8px rgba(110,70,25,0.35), 0 10px 18px rgba(0,0,0,0.4), 0 28px 60px rgba(0,0,0,0.55) !important; }
   body.buch-an .zug-fenster:not(.eingebettet) { background: var(--buch-papier) padding-box, var(--buch-haut) border-box, #ecdcb8 !important;
     border: 9px solid transparent !important; }
+  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .automat-schirm, .chronik),
+  body.buch-an :is(.form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .automat-schirm, .chronik) * { scrollbar-width: thin; scrollbar-color: #a88b58 transparent; }
+  /* Der Lederrahmen nimmt den Tischen nichts von ihrer Breite */
+  @media (min-width: 701px) { body.buch-an .automat-schirm { width: calc(var(--aut-breit, 430px) + 18px); min-width: calc(var(--aut-breit, 430px) + 18px); } }
+  body.buch-an :is(.probe-balken, .probe-knopf, .benutzt-hinweis, .hb-neu) { color: var(--text-primary) !important;
+    background: var(--buch-papier) padding-box, var(--buch-haut) border-box, #ecdcb8 !important; border: 6px solid transparent !important; border-radius: 11px !important;
+    box-shadow: 0 0 0 1.5px #21110a, inset 0 0 0 1px rgba(60,34,14,0.6), 0 10px 22px rgba(0,0,0,0.5) !important; }
+  body.buch-an .confirm-icon { color: var(--buch-rot); }
+  body.buch-an .confirm-msg { font-size: 17.5px; }
+  body.buch-an :is(.confirm-ok, .confirm-cancel) { font-size: 15px; letter-spacing: 0.02em; }
+  body.buch-an .confirm-cancel { background: rgba(255,250,235,0.55); color: #3b2b1e; border-color: #a88b58; }
+  body.buch-an .confirm-ok { background: linear-gradient(180deg, #a42a24, #761717); color: #f8ead0; border-color: #5c1010; }
+  body.buch-an .hb-neu button:first-of-type { background: linear-gradient(180deg, #a42a24, #761717) !important; color: #f8ead0 !important; border-color: #5c1010 !important; }
+  body.buch-an .hb-neu button:last-of-type { color: #5e4b38 !important; }
+  body.buch-an .chronik { background: var(--buch-papier), #ecdcb8; border-left: 9px solid #55301d; box-shadow: inset 1px 0 0 rgba(60,34,14,0.75); }
+  body.buch-an .ank-text b { font-family: var(--buch-titel) !important; letter-spacing: 0.06em; text-transform: none; }
+
+  /* Die Fensterleiste: ein genähter Lederstreifen, jedes Fenster ein
+     Schildchen darauf. Das vorderste ist aus Pergament. */
+  body.buch-an.mit-fl { --fl-h: calc(38px + env(safe-area-inset-bottom, 0px)); }
+  body.buch-an .fl-leiste { gap: 6px; padding: 7px 14px calc(4px + env(safe-area-inset-bottom, 0px)); border-top: 0;
+    background: linear-gradient(180deg, rgba(20,8,0,0.12), rgba(20,8,0,0.48)), var(--buch-haut), #4a2b19;
+    box-shadow: 0 -1px 0 #21110a, 0 -5px 12px rgba(0,0,0,0.45), inset 0 1.5px 1px rgba(255,215,170,0.45); }
+  body.buch-an .fl-leiste::before { content: ''; position: absolute; left: 0; right: 0; top: 3px; border-top: 1.5px dashed rgba(226,178,120,0.6); pointer-events: none; }
+  body.buch-an .fl-eintrag { max-width: 230px; border-radius: 5px; background: rgba(18,8,0,0.42); color: #efe0bf;
+    box-shadow: 0 0 0 1px rgba(18,9,5,0.75), inset 0 1px 1px rgba(255,215,170,0.22); }
+  body.buch-an .fl-eintrag :is(.fl-knopf, .fl-x) { color: inherit; background: none; box-shadow: none; }
+  body.buch-an .fl-eintrag .fl-knopf { font-size: 14.5px; gap: 7px; padding: 0 5px 0 11px; }
+  body.buch-an .fl-eintrag .fl-symbol { font-size: 15px; color: #edcf8f; }
+  body.buch-an .fl-eintrag .fl-x { width: 22px; font-size: 11px; opacity: 0.8; }
+  body.buch-an .fl-eintrag.offen { background: linear-gradient(180deg, #8a5a37, #6b4128); color: #fff0d2; }
+  body.buch-an .fl-eintrag.vorn { background: var(--buch-papier), #ecdcb8; color: var(--buch-tinte); box-shadow: 0 0 0 1px #21110a, 0 0 0 2px #d9b36a; }
+  body.buch-an .fl-eintrag.vorn .fl-symbol { color: var(--buch-rot); }
+  body.buch-an .fl-eintrag:hover { filter: brightness(1.08); }
+  body.buch-an .fl-x:hover { color: #fff !important; background: #8f1d1d !important; border-radius: 0 5px 5px 0; }
+  body.buch-an .fl-zaehler { font-size: 11.5px; background: #8f1d1d; border-color: #5c1010; color: #fff0d2; }
+
+  /* ── Die Taverne im Buch ──
+     Halle und Tafeln auf Pergament. Was am Tisch selbst dunkel ist — Filz,
+     Walzen, Kessel, Rad —, bleibt es und bekommt seine hellen Farben zurück. */
+  body.buch-an .automat-kopf { background: linear-gradient(180deg, rgba(20,8,0,0.38), rgba(20,8,0,0.62)), var(--buch-haut), #3f2516; border-bottom: 1px solid rgba(201,168,76,0.45); }
+  body.buch-an .automat-schirm :is(.automat-kopf, .filz, .rlt-tuch, .automat-feld, .walzen-feld, .rlt-kessel, .rlt-zahl, .frei-leiste, .buch-blatt, .auge-leiter, .leiter, .rad-buehne, .bahn-zahl, .rlt-nabe, .automat-nachladen) {
+    --bg-void: #170f0a; --bg-deep: #1d130c; --bg-card: #291b11; --bg-panel: #33220f; --bg-hover: #432d18;
+    --border: #5b4227; --border-bright: #8a6a3e; --text-primary: #f6ead0; --text-secondary: #e3d2ae; --text-muted: #c9b48c;
+    --inspiration: #f0c75e; --inspiration-dim: #8a6720; --gold: #ff9d8a; --gold-bright: #ffb3a3; --gold-dim: #8f3030; color: var(--text-primary); }
+  body.buch-an .automat-nachladen { background: linear-gradient(180deg, #4a2f1a, #3a2413); }
+  body.buch-an .automat-titel { font-family: var(--buch-titel) !important; font-weight: 700; font-size: 21px; letter-spacing: 0.03em; line-height: 1.1; }
+  body.buch-an :is(.automat-ort, .automat-beutel) { font-size: 13px; letter-spacing: 0.02em; text-transform: none; }
+  body.buch-an .automat-kasse { background: rgba(12,6,2,0.55); }
+  body.buch-an .halle-tisch { background: linear-gradient(180deg, rgba(255,250,232,0.75), rgba(255,250,232,0.4)); border-color: #c3a877; box-shadow: 0 1px 2px rgba(70,40,10,0.25); }
+  body.buch-an .halle-tisch:hover:not(.spaeter) { border-color: var(--buch-rot); background: #fff6df; }
+  body.buch-an .halle-zeichen { color: #6f3a1e; }
+  body.buch-an .halle-name { font-size: 17.5px; font-weight: 700; color: var(--buch-tinte); letter-spacing: 0; }
+  body.buch-an .halle-unter { font-size: 14px; line-height: 1.25; } body.buch-an :is(.halle-rand, .halle-stat, .halle-fuss, .halle-wirt, .tisch-wirt) { font-size: 13px; }
+  body.buch-an .halle-gruppe { font-family: var(--buch-kapital) !important; font-size: 16px; font-weight: 700; letter-spacing: 0.05em; text-transform: none; color: var(--buch-rot); }
+  body.buch-an :is(.filz, .rlt-tuch) { background: linear-gradient(180deg, #17553a, #0f3826 68%, #0c2e20), #123f2b; border-color: #5b3621; box-shadow: 0 0 0 1px #21110a, 0 0 0 4px #6a4029, 0 0 0 5px #21110a, inset 0 6px 18px rgba(0,0,0,0.4); margin: 5px; }
+  /* Nichts unter 12,5 Punkt: die alten Größen waren für eine Schrift gedacht, die breiter läuft */
+  body.buch-an .automat-mitte :is(.bj-druck, .bj-tafel i, .bj-wer, .pk-wer, .cr-band i, .cr-feld-hinweis, .cr-feld-titel, .cr-kasten i, .cr-prop b, .cr-prop i, .cr-serie i,
+    .nam i, .rlt-lauf-titel, .rlt-modus i, .rlt-partage, .rlt-partage b, .rlt-summe, .rn-name i, .rn-quote i, .rn-strecke, .rlt-feld.aussen) { font-size: 12.5px; letter-spacing: 0.02em; text-transform: none; }
+  body.buch-an .automat-mitte :is(.automat-fussnote, .automat-fussnote b, .bj-melde, .cr-stand i, .leise, .pk-trips span, .pk-trips b, .pk-trips i, .rlt-hinweis, .rlt-leer, .rlt-modus, .rn-art, .rn-hinweis, .rn-ruf, .tafel-quote) { font-size: 13.5px; }
+  body.buch-an .automat-mitte :is(.bj-druck.gross, .cr-prop b) { font-size: 14.5px; }
+  body.buch-an .automat-mitte .cr-band i.cr-jeton, body.buch-an .automat-mitte .cr-kasten i.cr-jeton, body.buch-an .automat-mitte .cr-prop i.cr-jeton { font-size: 11.5px; letter-spacing: 0; }
+  body.buch-an .rn-spur-nr { color: #f6ead0 !important; } body.buch-an .rn-decke { color: #000; font-size: 19px; }
+  body.buch-an .cr-feld-hinweis { color: #a9d3bb; } body.buch-an .cr-prop.mies b, body.buch-an .rlt-feld.rouge { color: #ffb3a3; }
+  /* Der wichtige Knopf rot, wie überall im Buch */
+  body.buch-an .automat-schirm :is(.bj-taste.haupt, .automat-hebel:not(.frei):not(:disabled), .rn-art.an) { background: linear-gradient(180deg, #a42a24, #761717); color: #f8ead0; border-color: #5c1010; }
+  body.buch-an .automat-hebel.frei { background: linear-gradient(180deg, #2f6b4a, #1f4a32); color: #f4f0dc; border-color: #1a3d29; }
+  body.buch-an .automat-schirm :is(.automat-kasten, .automat-tafel, .rad-fenster) { background: linear-gradient(180deg, rgba(255,250,232,0.65), rgba(255,250,232,0.35)), #ecdcb8; border-color: #a88b58; }
+  body.buch-an .automat-kasten { box-shadow: 0 2px 6px rgba(70,40,10,0.3); }
+  body.buch-an .automat-schirm .automat-label, body.buch-an .automat-tafel-kopf { font-size: 13px; letter-spacing: 0.05em; text-transform: none; }
+
   body.buch-an .kampf-schirm { background: var(--buch-papier), #ead9b3 !important; }
   body.buch-an .sf-kopf, body.buch-an .ks-kopf, body.buch-an .kampf-kopf {
     background: linear-gradient(180deg, rgba(20,8,0,0.38), rgba(20,8,0,0.62)), var(--buch-haut), #3f2516 !important; color: #efe0bf !important;

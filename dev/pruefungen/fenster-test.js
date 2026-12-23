@@ -15,6 +15,9 @@ globalThis.localStorage = {
   removeItem: (k) => { delete speicher[k]; },
 };
 globalThis.window = {innerWidth: 1400, innerHeight: 900};
+// Die Fensterleiste am unteren Rand: null = keine da.
+let leiste = null;
+globalThis.document = {querySelector: (s) => (s === '.fl-leiste' ? leiste : null)};
 
 // Der Beobachter meldet, wenn jemand ihn dazu auffordert.
 const beobachter = [];
@@ -51,8 +54,10 @@ globalThis.React = {
 const quelle = fs.readFileSync('js/src/0-basis.jsx', 'utf8');
 const anfang = quelle.indexOf('const schiebeMasz');
 const ende   = quelle.indexOf('const useEingeklappt');
-eval(quelle.slice(anfang, ende)
-     + ';globalThis.M = {schiebeMasz, schiebeKlemmen, useSchiebefenster};');
+// Das gemeinsame Schieben steht weiter oben, vor den Dialogen.
+const zug = quelle.slice(quelle.indexOf('const FENSTER_LUFT'), quelle.indexOf('const FENSTER_RAND ='));
+eval(zug + quelle.slice(anfang, ende)
+     + ';globalThis.M = {schiebeMasz, fensterGrenzen, useSchiebefenster};');
 Object.assign(globalThis, M);
 
 let gut = 0, schlecht = 0;
@@ -173,7 +178,12 @@ wahr('  … und von unten auch', f.pos.y <= 900 - 60);
 
 // Und ein Fenster, das links hinausragt, bleibt greifbar.
 ist('am linken Rand bleibt ein Griff stehen',
-  schiebeKlemmen({x: -9999, y: 10}, 460).x, -460 + 140);
+  fensterGrenzen({x: -9999, y: 10}, 460).x, -460 + 140);
+ist('nach oben hinaus geht es nicht', fensterGrenzen({x: 10, y: -80}, 460).y, 0);
+leiste = {offsetHeight: 38};
+ist('der Kopf bleibt über der Fensterleiste stehen',
+  fensterGrenzen({x: 10, y: 5000}, 460).y, 900 - 38 - 60);
+leiste = null;
 
 console.log('\n' + gut + ' Pruefungen gut, ' + schlecht + ' schlecht.');
 process.exit(schlecht ? 1 : 0);

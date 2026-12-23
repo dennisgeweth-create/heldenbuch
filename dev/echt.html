@@ -410,15 +410,15 @@
 
       // Im Buch misst die ganze Zeit eine Prüfung mit, ob ein Text zu blass
       // ist: in jedem Fenster, das der Durchgang öffnet. Nur was zweimal
-      // hintereinander auffällt, zählt; Einblendungen und die Taverne mit
-      // ihrem eigenen dunklen Raum bleiben draussen.
+      // hintereinander auffällt, zählt; Einblendungen und die gemalten
+      // Kartenbuchstaben der Walzen bleiben draussen.
       const blass = {};
       let blassVorher = new Set();
       const blassUhr = !/\bbuch\b/.test(location.search) ? 0 : setInterval(() => {
         const jetzt = new Set();
-        kontrastPruefen('.buch-seiten, .buch-lesezeichen, .form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .zug-fenster, .wert-fenster, .confirm-box')
+        kontrastPruefen('.buch-seiten, .buch-lesezeichen, .form-modal, .ks-fenster, .kampf-schirm, .sf-fenster, .zug-fenster, .wert-fenster, .confirm-box, .automat-schirm, .fl-leiste, .probe-balken, .probe-knopf, .benutzt-hinweis, .chronik')
           .forEach(x => {
-            if (x.aus || x.v <= 1.02 || /schritt-text|hut-|automat/.test(x.eltern + x.wo)) return;
+            if (x.aus || x.v <= 1.02 || /schritt-text|hut-|span\.karte/.test(x.eltern + x.wo)) return;
             const s = x.eltern + ' > ' + x.wo;
             jetzt.add(s);
             if (blassVorher.has(s) && !blass[s]) blass[s] = x.v + ' «' + x.text.slice(0, 20) + '» ' + x.farbe + ' auf ' + x.grund;
@@ -768,6 +768,51 @@
           ja('Das Gerät merkt sich, was offen ist und was vorn liegt',
              (gem.offen || []).includes('taverne') && (gem.offen || []).includes('heldtext')
              && (gem.vorne || [])[(gem.vorne || []).length - 1] === 'heldtext', JSON.stringify(gem));
+          // ── Schieben ── echte Zeigerereignisse, am Kopf und am Rahmen.
+          if (innerWidth > 700) {
+            const ziehe = async (el, x, y, dx, dy) => {
+              const ev = (t, ziel, a, b) => ziel.dispatchEvent(new PointerEvent(t, {bubbles: true, cancelable: true, pointerId: 1,
+                pointerType: 'mouse', button: t === 'pointermove' ? -1 : 0, buttons: t === 'pointerup' ? 0 : 1, clientX: a, clientY: b}));
+              ev('pointerdown', el, x, y);
+              for (let i = 1; i <= 4; i++) { ev('pointermove', el, x + dx * i / 4, y + dy * i / 4); await ruhe(20); }
+              ev('pointerup', el, x + dx, y + dy); await ruhe(120);
+            };
+            const lage = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+            const nah = (a, b) => a.every((v, i) => Math.abs(v - b[i]) <= 2);
+            const textF = document.querySelector('.hb-text-feld').closest('.fenster');
+            const kopfF = textF.querySelector('.fenster-kopf');
+            const v0 = lage(textF);
+            await ziehe(kopfF, v0[0] + 60, v0[1] + 30, 0, 0);
+            ja('Ein Klick auf den Kopf verschiebt nichts', !textF.classList.contains('los'));
+            await ziehe(kopfF, v0[0] + 60, v0[1] + 30, -90, 120);
+            const v1 = lage(textF);
+            ja('Ein Fenster folgt der Hand und behält seine Größe', nah(v1, [v0[0] - 90, Math.max(0, v0[1] + 120), v0[2], v0[3]]), v0 + ' → ' + v1);
+            const gemerkt = Object.keys(wbSpeicher).filter(k => k.startsWith('hb_fenster:')).map(k => wbSpeicher[k]).join();
+            ja('  … und merkt sich die Stelle', gemerkt.includes('"x":' + v1[0]), gemerkt);
+            await ziehe(kopfF, v1[0] + 60, v1[1] + 30, 0, 3000);
+            const leisteO = document.querySelector('.fl-leiste').getBoundingClientRect().top;
+            ja('  … es verschwindet nicht hinter der Fensterleiste', lage(textF)[1] + 40 <= leisteO, lage(textF) + ' / ' + leisteO);
+            kopfF.dispatchEvent(new MouseEvent('dblclick', {bubbles: true})); await ruhe(120);
+            ja('  … ein Doppelklick auf den Kopf stellt es zurück', nah(lage(textF), v0), lage(textF) + ' statt ' + v0);
+            const tavF = document.querySelector('.automat-schirm');
+            const t0 = lage(tavF);
+            await ziehe(tavF.querySelector('.automat-kopf-text'), t0[0] + 60, t0[1] + 30, -120, 40);
+            ja('Die Taverne lässt sich ebenso schieben', nah(lage(tavF), [t0[0] - 120, t0[1] + 40, t0[2], t0[3]]), t0 + ' → ' + lage(tavF));
+            if (WB_BUCH) {
+              const t1 = lage(tavF);
+              await ziehe(tavF, t1[0] + 3, t1[1] + 200, 50, -20);
+              ja('  … im Buch auch am Lederrahmen', nah(lage(tavF), [t1[0] + 50, t1[1] - 20, t1[2], t1[3]]), t1 + ' → ' + lage(tavF));
+              // Jeder Tisch lesbar auf Pergament und Filz.
+              const blassT = [];
+              for (let i = 0; i < tavF.querySelectorAll('.halle-tisch').length; i++) {
+                tavF.querySelectorAll('.halle-tisch')[i].click(); await ruhe(90);
+                kontrastPruefen('.automat-schirm').filter(x => !x.aus && !/span\.karte/.test(x.wo))
+                  .forEach(x => blassT.push(tavF.querySelector('.automat-titel').textContent + ': ' + x.wo + ' ' + x.v + ' «' + x.text + '»'));
+                tavF.querySelector('.automat-x.zurueck').click(); await ruhe(60);
+              }
+              ja('  … jeder Tisch der Taverne ist lesbar', !blassT.length, blassT.slice(0, 8).join(' · '));
+            }
+          }
           eintragL('Taverne').querySelector('.fl-x').click(); await ruhe(150);
         }
 

@@ -1,5 +1,28 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.23.0
+
+### Fenster lassen sich ordentlich verschieben
+
+- Ein Fenster **behält beim Ziehen seine Größe**. Bisher wurde es kürzer,
+  je tiefer man es zog, und konnte hinter der Fensterleiste verschwinden.
+- Im Buch ist auch der **Lederrahmen** ein Griff, nicht nur der Kopf.
+- Fenster aus der Fensterleiste (Post, Beute, Datenbank …) kommen dort
+  wieder, **wo man sie hingelegt hat**. Ein Doppelklick auf den Kopf
+  stellt sie zurück in die Mitte.
+- Taverne und Kampffenster folgen der Maus flüssiger, und am Zipfel
+  unten rechts läuft ein Fenster der Maus nicht mehr davon.
+
+### Im Buch: Taverne und Fensterleiste
+
+- Die **Taverne** hat ein Buchgewand: Halle und Tafeln auf Pergament im
+  Lederrahmen, Filz und Walzen bleiben dunkel. Die kleinen Schriften an
+  den Tischen sind größer.
+- Die **Fensterleiste** ist ein genähter Lederstreifen, das vorderste
+  Fenster darauf ein Schildchen aus Pergament.
+- Ebenso: Rückfragen und Meldungen, Proben-Balken, Chronik, die kurzen
+  Hinweise nach dem Benutzen und „Eine neue Fassung ist da“.
+
 ## v6.22.0
 
 ### Im Buch: Zauber und Merkmale als kleine Heldenbücher

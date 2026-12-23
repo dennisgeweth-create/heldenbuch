@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.22.0';
+const HB_VERSION = 'v6.23.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -220,7 +220,72 @@ const ReiterSeite = ({
   "data-seite": k,
   hidden: k !== aktiv
 }, children);
-const FENSTER_LUFT = 120;
+const FENSTER_LUFT = 140;
+const fensterLeisteHoehe = () => {
+  const l = document.querySelector('.fl-leiste');
+  return l ? l.offsetHeight : 0;
+};
+const fensterGrenzen = (p, breite) => ({
+  x: Math.round(Math.max(-(breite || 460) + FENSTER_LUFT, Math.min(p.x, (window.innerWidth || 1200) - FENSTER_LUFT))),
+  y: Math.round(Math.max(0, Math.min(p.y, (window.innerHeight || 800) - fensterLeisteHoehe() - 60)))
+});
+const fensterZipfel = (e, el) => {
+  const r = el.getBoundingClientRect();
+  return e.target === el && e.clientX > r.right - 26 && e.clientY > r.bottom - 26;
+};
+const fensterRahmen = (e, el) => {
+  if (e.target !== el || e.pointerType === 'touch' || fensterZipfel(e, el)) return false;
+  const r = el.getBoundingClientRect(),
+    rand = el.clientLeft;
+  return rand > 3 && (e.clientX < r.left + rand || e.clientX > r.right - rand || e.clientY < r.top + rand || e.clientY > r.bottom - rand);
+};
+const fensterZiehen = (e, el, {
+  start,
+  fertig
+}) => {
+  if (!el || e.button > 0) return;
+  const r = el.getBoundingClientRect();
+  const id = e.pointerId,
+    x0 = e.clientX,
+    y0 = e.clientY;
+  let p = null;
+  const bewegen = ev => {
+    if (ev.pointerId !== id) return;
+    const dx = ev.clientX - x0,
+      dy = ev.clientY - y0;
+    if (!p && Math.hypot(dx, dy) < 4) return;
+    const neu = !p;
+    p = fensterGrenzen({
+      x: r.left + dx,
+      y: r.top + dy
+    }, r.width);
+    if (neu) {
+      document.body.classList.add('schiebt');
+      try {
+        el.setPointerCapture(id);
+      } catch (err) {}
+      if (start) start(p, r);
+    }
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+  };
+  const ende = ev => {
+    if (ev.pointerId !== id) return;
+    window.removeEventListener('pointermove', bewegen);
+    window.removeEventListener('pointerup', ende);
+    window.removeEventListener('pointercancel', ende);
+    document.body.classList.remove('schiebt');
+    if (p) fertig(p);
+  };
+  window.addEventListener('pointermove', bewegen);
+  window.addEventListener('pointerup', ende);
+  window.addEventListener('pointercancel', ende);
+};
+const fensterZeiger = e => {
+  const el = e.currentTarget;
+  const c = !e.buttons && fensterRahmen(e, el) ? 'grab' : '';
+  if (el.style.cursor !== c) el.style.cursor = c;
+};
 const FENSTER_RAND = 12;
 const FENSTER_KNOPF_RAND = 12;
 const FENSTER_AUSGANG = /^(abbrechen|schlie(ss|ß)en|fertig|verstanden)$/i;
@@ -266,7 +331,36 @@ const FensterLeib = ({
   const [zu, setZu] = useState(false);
   const [ausgang, setAusgang] = useState(false);
   const haus = useRef(null);
-  const zug = useRef(null);
+  const fensterId = React.useContext(FensterIdCtx);
+  const merkName = schwebend && fensterId ? 'hb_fenster:' + fensterId : null;
+  const stelleMerken = p => {
+    if (!merkName) return;
+    try {
+      if (p) localStorage.setItem(merkName, JSON.stringify({
+        x: p.x,
+        y: p.y
+      }));else localStorage.removeItem(merkName);
+    } catch (e) {}
+  };
+  React.useLayoutEffect(() => {
+    if (!merkName || !haus.current || (window.innerWidth || 0) <= 640) return;
+    let d = null;
+    try {
+      d = JSON.parse(localStorage.getItem(merkName) || 'null');
+    } catch (e) {}
+    if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
+    const w = haus.current.getBoundingClientRect().width;
+    if (!w) return;
+    const x = Math.max(FENSTER_RAND, Math.min(d.x, Math.max(FENSTER_RAND, (window.innerWidth || 1200) - w - FENSTER_RAND)));
+    setPos({
+      ...fensterGrenzen({
+        x,
+        y: d.y
+      }, w),
+      w,
+      w0: w
+    });
+  }, []);
   const [einruecken, setEinruecken] = useState(0);
   React.useLayoutEffect(() => {
     const el = haus.current;
@@ -297,35 +391,41 @@ const FensterLeib = ({
     const el = haus.current;
     if (!el || !e.target.closest) return;
     if ((window.innerWidth || 0) <= 640) return;
-    if (!e.target.closest('.fenster-kopf')) return;
-    if (e.target.closest('button, a, input, select, textarea, [contenteditable]')) return;
-    const r = el.getBoundingClientRect();
-    zug.current = {
-      dx: e.clientX - r.left,
-      dy: e.clientY - r.top
-    };
-    setPos({
-      x: r.left,
-      y: r.top,
+    const festhalten = (p, r) => setPos(alt => ({
       w: r.width,
-      w0: r.width
+      w0: r.width,
+      ...alt,
+      x: p.x,
+      y: p.y
+    }));
+    if (!pos && !zu && fensterZipfel(e, el)) {
+      const r = el.getBoundingClientRect();
+      festhalten({
+        x: r.left,
+        y: r.top
+      }, r);
+      return;
+    }
+    if (!fensterRahmen(e, el)) {
+      if (!e.target.closest('.fenster-kopf')) return;
+      if (e.target.closest('button, a, input, select, textarea, [contenteditable]')) return;
+    }
+    fensterZiehen(e, el, {
+      start: festhalten,
+      fertig: p => {
+        setPos(alt => alt && {
+          ...alt,
+          x: p.x,
+          y: p.y
+        });
+        stelleMerken(p);
+      }
     });
-    try {
-      el.setPointerCapture(e.pointerId);
-    } catch (err) {}
   };
-  const zugBewegen = e => {
-    if (!zug.current) return;
-    const b = window.innerWidth || 1200,
-      h = window.innerHeight || 800;
-    setPos(p => p && {
-      ...p,
-      x: Math.max(-p.w + FENSTER_LUFT, Math.min(e.clientX - zug.current.dx, b - FENSTER_LUFT)),
-      y: Math.max(0, Math.min(e.clientY - zug.current.dy, h - 44))
-    });
-  };
-  const zugEnde = () => {
-    zug.current = null;
+  const zurMitte = e => {
+    if (!pos || !e.target.closest('.fenster-kopf') || e.target.closest('button, a, input, select, textarea')) return;
+    setPos(null);
+    stelleMerken(null);
   };
   useEffect(() => {
     const el = haus.current;
@@ -349,7 +449,7 @@ const FensterLeib = ({
         h = window.innerHeight || 800;
       const w = Math.max(280, Math.min(p.w0 || p.w, b - 2 * FENSTER_RAND));
       const x = Math.max(FENSTER_RAND, Math.min(p.x, Math.max(FENSTER_RAND, b - w - FENSTER_RAND)));
-      const y = Math.max(0, Math.min(p.y, Math.max(0, h - 44)));
+      const y = Math.max(0, Math.min(p.y, Math.max(0, h - fensterLeisteHoehe() - 60)));
       return w === p.w && x === p.x && y === p.y ? p : {
         ...p,
         w,
@@ -402,14 +502,12 @@ const FensterLeib = ({
         top: pos.y,
         width: pos.w,
         maxWidth: 'none',
-        margin: 0,
-        maxHeight: 'calc(100vh - ' + Math.round(pos.y) + 'px - 14px)'
+        margin: 0
       } : null)
     },
     onPointerDown: zugStart,
-    onPointerMove: zugBewegen,
-    onPointerUp: zugEnde,
-    onPointerCancel: zugEnde,
+    onPointerMove: fensterZeiger,
+    onDoubleClick: zurMitte,
     onClick: e => {
       if (kind.props.onClick) kind.props.onClick(e);
       e.stopPropagation();
@@ -643,10 +741,6 @@ const schiebeMasz = g => {
     h: Math.max(120, Math.min(+g.h, h - 24))
   };
 };
-const schiebeKlemmen = (pos, breite) => ({
-  x: Math.max(-(breite || 460) + 140, Math.min(pos.x, (window.innerWidth || 1200) - 140)),
-  y: Math.max(0, Math.min(pos.y, (window.innerHeight || 800) - 60))
-});
 const useSchiebefenster = (schluessel, standard, breite) => {
   const gemerkt = () => {
     try {
@@ -657,12 +751,11 @@ const useSchiebefenster = (schluessel, standard, breite) => {
   };
   const [pos, setPos] = React.useState(() => {
     const d = gemerkt();
-    return schiebeKlemmen(d ? {
+    return fensterGrenzen(d ? {
       x: +d.x,
       y: +d.y
     } : standard, breite);
   });
-  const zug = React.useRef(null);
   const leib = React.useRef(null);
   const uhr = React.useRef(null);
   const posRef = React.useRef(pos);
@@ -677,9 +770,19 @@ const useSchiebefenster = (schluessel, standard, breite) => {
     } catch {}
   };
   React.useEffect(() => () => clearTimeout(uhr.current), []);
+  const ziehen = e => fensterZiehen(e, leib.current, {
+    fertig: p => {
+      setPos(p);
+      merken(p);
+    }
+  });
   return {
     pos,
     masz: {
+      onPointerDown: e => {
+        if (fensterRahmen(e, e.currentTarget)) ziehen(e);
+      },
+      onPointerMove: fensterZeiger,
       ref: el => {
         if (!el || el === leib.current) return;
         leib.current = el;
@@ -706,33 +809,8 @@ const useSchiebefenster = (schluessel, standard, breite) => {
     },
     griff: {
       onPointerDown: e => {
-        if (e.target.closest('button')) return;
-        zug.current = {
-          dx: e.clientX - pos.x,
-          dy: e.clientY - pos.y
-        };
-        try {
-          e.currentTarget.setPointerCapture(e.pointerId);
-        } catch {}
-      },
-      onPointerMove: e => {
-        if (!zug.current) return;
-        setPos(schiebeKlemmen({
-          x: e.clientX - zug.current.dx,
-          y: e.clientY - zug.current.dy
-        }, breite));
-      },
-      onPointerUp: () => {
-        if (zug.current) {
-          zug.current = null;
-          merken(pos);
-        }
-      },
-      onPointerCancel: () => {
-        if (zug.current) {
-          zug.current = null;
-          merken(pos);
-        }
+        if (e.target.closest('button, a, input, select')) return;
+        ziehen(e);
       }
     }
   };
@@ -10126,15 +10204,12 @@ const groesseSchreiben = groesse => {
     }));
   } catch {}
 };
-const fensterKlemmen = pos => ({
-  x: Math.max(-FENSTER_BREITE + 140, Math.min(pos.x, (window.innerWidth || 1200) - 140)),
-  y: Math.max(0, Math.min(pos.y, (window.innerHeight || 800) - 60))
-});
+const fensterKlemmen = pos => fensterGrenzen(pos, FENSTER_BREITE);
 const fensterZeigen = (pos, breite) => {
   const b = window.innerWidth || 1200,
     h = window.innerHeight || 800;
   const x = Math.max(8, Math.min(pos.x, Math.max(8, b - breite - 8)));
-  const y = Math.max(0, Math.min(pos.y, Math.max(0, h - 60)));
+  const y = Math.max(0, Math.min(pos.y, Math.max(0, h - fensterLeisteHoehe() - 60)));
   return x === pos.x && y === pos.y ? pos : {
     x,
     y
@@ -10705,7 +10780,6 @@ const TaverneSchirm = ({
     x: Math.max(20, (window.innerWidth || 1200) - FENSTER_BREITE - 40),
     y: 70
   }));
-  const zug = React.useRef(null);
   const [schirm, setSchirm] = React.useState(() => window.innerWidth || 1200);
   React.useEffect(() => {
     const messen = () => setSchirm(window.innerWidth || 1200);
@@ -10815,37 +10889,24 @@ const TaverneSchirm = ({
   React.useEffect(() => {
     if (tisch && !offen.some(t => t.k === tisch)) setTisch(null);
   }, [offen, tisch]);
+  const schirmEl = React.useRef(null);
   React.useEffect(() => {
-    const k = fensterZeigen(pos, tischBreite(jetzt, schirm));
+    const el = schirmEl.current;
+    const k = fensterZeigen(pos, Math.max(tischBreite(jetzt, schirm), el ? el.offsetWidth : 0));
     if (k !== pos) {
       setPos(k);
       fensterSchreiben(k);
     }
   }, [schirm, jetzt]);
-  const zugStart = e => {
-    if (e.target.closest('button, select')) return;
-    zug.current = {
-      dx: e.clientX - pos.x,
-      dy: e.clientY - pos.y
-    };
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {}
-  };
-  const zugBewegen = e => {
-    if (!zug.current) return;
-    setPos(fensterKlemmen({
-      x: e.clientX - zug.current.dx,
-      y: e.clientY - zug.current.dy
-    }));
-  };
-  const zugEnde = () => {
-    if (zug.current) {
-      zug.current = null;
-      fensterSchreiben(pos);
+  const ziehen = e => fensterZiehen(e, schirmEl.current, {
+    fertig: p => {
+      setPos(p);
+      fensterSchreiben(p);
     }
+  });
+  const zugStart = e => {
+    if (!e.target.closest('button, select')) ziehen(e);
   };
-  const schirmEl = React.useRef(null);
   const groessenUhr = React.useRef(null);
   React.useEffect(() => () => clearTimeout(groessenUhr.current), []);
   const fensterMasz = el => {
@@ -10877,6 +10938,10 @@ const TaverneSchirm = ({
   }, React.createElement("div", {
     className: "automat-schirm",
     ref: fensterMasz,
+    onPointerDown: e => {
+      if (fensterRahmen(e, e.currentTarget)) ziehen(e);
+    },
+    onPointerMove: fensterZeiger,
     style: {
       left: pos.x,
       top: pos.y,
@@ -10885,9 +10950,6 @@ const TaverneSchirm = ({
   }, React.createElement("div", {
     className: "automat-kopf",
     onPointerDown: zugStart,
-    onPointerMove: zugBewegen,
-    onPointerUp: zugEnde,
-    onPointerCancel: zugEnde,
     title: "Zum Verschieben ziehen"
   }, jetzt && React.createElement("button", {
     className: "automat-x zurueck",

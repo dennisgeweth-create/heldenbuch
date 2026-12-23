@@ -47,6 +47,7 @@
     if (hinweis || weggeklickt === neu) return;
     hinweis = document.createElement('div');
     hinweis.setAttribute('role', 'status');
+    hinweis.className = 'hb-neu';
     hinweis.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100000;'
       + 'display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);padding:9px 10px 9px 14px;'
       + 'border-radius:8px;background:#1a1c1e;border:1px solid #e8b84b;box-shadow:0 10px 30px rgba(0,0,0,.6);'

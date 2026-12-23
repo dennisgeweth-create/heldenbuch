@@ -740,11 +740,7 @@ const groesseSchreiben = (groesse) => {
     localStorage.setItem(AUTOMAT_SPEICHER, JSON.stringify({...d, groesse}));
   } catch {}
 };
-// Immer so viel stehen lassen, dass man den Kopf noch zu fassen bekommt.
-const fensterKlemmen = (pos) => ({
-  x: Math.max(-FENSTER_BREITE + 140, Math.min(pos.x, (window.innerWidth || 1200) - 140)),
-  y: Math.max(0, Math.min(pos.y, (window.innerHeight || 800) - 60)),
-});
+const fensterKlemmen = (pos) => fensterGrenzen(pos, FENSTER_BREITE);
 // Wird der Schirm kleiner, gilt eine strengere Regel als beim Schieben:
 // was hineinpasst, wird auch ganz hereingeholt. Wer sein Fenster selbst
 // halb hinausschiebt, darf das — wer nur sein Browserfenster kleiner
@@ -752,7 +748,7 @@ const fensterKlemmen = (pos) => ({
 const fensterZeigen = (pos, breite) => {
   const b = window.innerWidth || 1200, h = window.innerHeight || 800;
   const x = Math.max(8, Math.min(pos.x, Math.max(8, b - breite - 8)));
-  const y = Math.max(0, Math.min(pos.y, Math.max(0, h - 60)));
+  const y = Math.max(0, Math.min(pos.y, Math.max(0, h - fensterLeisteHoehe() - 60)));
   return (x === pos.x && y === pos.y) ? pos : {x, y};
 };
 
@@ -1307,7 +1303,6 @@ const TaverneSchirm = ({ cfg, helden, heldStart, beutel, onSchliessen, onAbend }
   const [laeuft, setLaeuft] = React.useState(false);   // sperrt Beutel und Rueckweg
   const [pos, setPos] = React.useState(() => fensterLesen()
     || fensterKlemmen({x: Math.max(20, (window.innerWidth || 1200) - FENSTER_BREITE - 40), y: 70}));
-  const zug = React.useRef(null);   // {dx, dy} waehrend des Schiebens
   // Die Breite haengt am Schirm, also muss sie ihm folgen.
   const [schirm, setSchirm] = React.useState(() => window.innerWidth || 1200);
   React.useEffect(() => {
@@ -1423,32 +1418,24 @@ const TaverneSchirm = ({ cfg, helden, heldStart, beutel, onSchliessen, onAbend }
     if (tisch && !offen.some(t => t.k === tisch)) setTisch(null);
   }, [offen, tisch]);
 
+  const schirmEl = React.useRef(null);
   // Wird das Browserfenster kleiner — oder legt ein breiterer Tisch auf,
   // waehrend das Fenster schon rechts steht —, holt es sich zurueck ins
   // Bild. Sonst waere die Taverne nur noch ueber das Zuruecksetzen des
   // Speichers zu erreichen.
   React.useEffect(() => {
-    const k = fensterZeigen(pos, tischBreite(jetzt, schirm));
+    // Gemessen, wo es geht: im Buch kommt der Lederrahmen zur Breite dazu.
+    const el = schirmEl.current;
+    const k = fensterZeigen(pos, Math.max(tischBreite(jetzt, schirm), el ? el.offsetWidth : 0));
     if (k !== pos) { setPos(k); fensterSchreiben(k); }
   }, [schirm, jetzt]);
 
-  // Schieben am Kopf. Zeigerereignisse statt Maus: dasselbe fuer Finger
-  // und Stift, und der Zeiger bleibt beim Fenster, auch wenn er darueber
-  // hinausrutscht.
-  const zugStart = (e) => {
-    if (e.target.closest('button, select')) return;   // Knoepfe schieben nicht
-    zug.current = {dx: e.clientX - pos.x, dy: e.clientY - pos.y};
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
-  };
-  const zugBewegen = (e) => {
-    if (!zug.current) return;
-    setPos(fensterKlemmen({x: e.clientX - zug.current.dx, y: e.clientY - zug.current.dy}));
-  };
-  const zugEnde = () => { if (zug.current) { zug.current = null; fensterSchreiben(pos); } };
+  // Schieben am Kopf oder am Rahmen (fensterZiehen in 0-basis.jsx).
+  const ziehen = (e) => fensterZiehen(e, schirmEl.current, {fertig: (p) => { setPos(p); fensterSchreiben(p); }});
+  const zugStart = (e) => { if (!e.target.closest('button, select')) ziehen(e); };   // Knoepfe schieben nicht
 
   // Die selbst gezogene Groesse. Sie wird gemerkt wie die Stelle — wer
   // sich den Tisch einmal breit gezogen hat, will ihn morgen wieder so.
-  const schirmEl = React.useRef(null);
   const groessenUhr = React.useRef(null);
   React.useEffect(() => () => clearTimeout(groessenUhr.current), []);
   const fensterMasz = (el) => {
@@ -1476,6 +1463,7 @@ const TaverneSchirm = ({ cfg, helden, heldStart, beutel, onSchliessen, onAbend }
   return (
     <LeistenFenster id="taverne" titel="Taverne" symbol="🍺" onSchliessen={hinaus}>
     <div className="automat-schirm" ref={fensterMasz}
+      onPointerDown={e => { if (fensterRahmen(e, e.currentTarget)) ziehen(e); }} onPointerMove={fensterZeiger}
       style={{left: pos.x, top: pos.y,
               // Die entworfene Breite steht als Eigenschaft da und nicht
               // als `width`: gezogen wird ueber `style.width`, und ein
@@ -1484,7 +1472,6 @@ const TaverneSchirm = ({ cfg, helden, heldStart, beutel, onSchliessen, onAbend }
               // nicht gebaut, und was darunter passiert, waere Verlust.
               '--aut-breit': tischBreite(jetzt, schirm) + 'px'}}>
       <div className="automat-kopf" onPointerDown={zugStart}
-        onPointerMove={zugBewegen} onPointerUp={zugEnde} onPointerCancel={zugEnde}
         title="Zum Verschieben ziehen">
         {/* Der Weg zurueck in die Halle steht links vom Namen — nicht,
             solange die Walzen laufen: ein Einsatz, der unterwegs ist,

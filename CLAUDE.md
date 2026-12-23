@@ -9,7 +9,7 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 |---|---|
 | `index.html` | Gerüst, Kopfdaten, API-Client, Ladebild |
 | `js/src/*.jsx` | **Anwendungscode — hier wird bearbeitet** |
-| ↳ `0-basis.jsx` | Hooks und Kürzel, gilt für alle folgenden Dateien — auch die Register der Bearbeiten-Fenster (`ReiterLeiste`, `ReiterSeite`; welches offen ist, hält die App in `reiterWahl`) |
+| ↳ `0-basis.jsx` | Hooks und Kürzel, gilt für alle folgenden Dateien — auch die Register der Bearbeiten-Fenster (`ReiterLeiste`, `ReiterSeite`; welches offen ist, hält die App in `reiterWahl`). Alle Fenster schieben über `fensterZiehen`: beim Ziehen wandert nur das Element, React erfährt die Stelle erst beim Loslassen |
 | ↳ `1-editors.jsx` | Rich-Text- und Effekt-Editor |
 | ↳ `2-logtab.jsx` | Abenteuerlog eines Helden |
 | ↳ `2b-gegner.jsx` | Gegnersammlung und Begegnungen der Spielleitung |

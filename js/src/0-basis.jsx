@@ -156,7 +156,7 @@ const ListeEinfuegen = ({ anweisung, platzhalter, aufschrift, onText }) => {
 // ── Die Ausgabe ─────────────────────────────────────────────────
 // Steht an einer Stelle und wird an zweien gezeigt: im Logo der
 // Heldenleiste und in der schmalen Ansicht.
-const HB_VERSION = 'v6.22.0';
+const HB_VERSION = 'v6.23.0';
 // Merkt je Tab, dass die Spielleitung ueber ihr Konto im DM-Modus war —
 // ein Neuladen bringt sie dorthin zurueck (4-app.jsx).
 const DM_MERKER = 'hb_dm_modus';
@@ -251,7 +251,73 @@ const ReiterSeite = ({ k, aktiv, children }) => (
 // Titelzeile, die jeder ohnehin hat — und haengt die beiden Knoepfe
 // daneben. Wer <Fenster> statt <div className="form-overlay"> schreibt,
 // bekommt alles Weitere geschenkt.
-const FENSTER_LUFT = 120;   // so viel bleibt immer greifbar am Rand
+const FENSTER_LUFT = 140;   // so viel bleibt immer greifbar am Rand
+
+// ── Das Schieben, für alle Fenster dasselbe ─────────────────────
+// Dialoge, Karte, Kampffenster und Taverne schieben alle hiermit. Solange
+// die Hand zieht, wandert nur das Element selbst; erst beim Loslassen
+// erfährt es React. Sonst zeichnete jede Mausbewegung das ganze Fenster
+// neu — in der Taverne und im Kampf hing es deshalb hinterher.
+const fensterLeisteHoehe = () => {
+  const l = document.querySelector('.fl-leiste');
+  return l ? l.offsetHeight : 0;
+};
+// Der Kopf bleibt immer zu fassen: nie über den oberen Rand, nie hinter
+// die Fensterleiste, und seitlich bleibt ein Stück stehen.
+const fensterGrenzen = (p, breite) => ({
+  x: Math.round(Math.max(-(breite || 460) + FENSTER_LUFT, Math.min(p.x, (window.innerWidth || 1200) - FENSTER_LUFT))),
+  y: Math.round(Math.max(0, Math.min(p.y, (window.innerHeight || 800) - fensterLeisteHoehe() - 60))),
+});
+// Der Rahmen (im Buch das Leder) ist ebenfalls ein Griff — außer am
+// Zipfel unten rechts, dort wird die Größe gezogen.
+const fensterZipfel = (e, el) => {
+  const r = el.getBoundingClientRect();
+  return e.target === el && e.clientX > r.right - 26 && e.clientY > r.bottom - 26;
+};
+const fensterRahmen = (e, el) => {
+  if (e.target !== el || e.pointerType === 'touch' || fensterZipfel(e, el)) return false;
+  const r = el.getBoundingClientRect(), rand = el.clientLeft;
+  return rand > 3 && (e.clientX < r.left + rand || e.clientX > r.right - rand
+                   || e.clientY < r.top + rand || e.clientY > r.bottom - rand);
+};
+// start(p) kommt beim ersten echten Zug — ein bloßer Klick auf den Kopf
+// schiebt nichts —, fertig(p) beim Loslassen.
+const fensterZiehen = (e, el, {start, fertig}) => {
+  if (!el || e.button > 0) return;
+  const r = el.getBoundingClientRect();
+  const id = e.pointerId, x0 = e.clientX, y0 = e.clientY;
+  let p = null;
+  const bewegen = (ev) => {
+    if (ev.pointerId !== id) return;
+    const dx = ev.clientX - x0, dy = ev.clientY - y0;
+    if (!p && Math.hypot(dx, dy) < 4) return;
+    const neu = !p;
+    p = fensterGrenzen({x: r.left + dx, y: r.top + dy}, r.width);
+    if (neu) {
+      document.body.classList.add('schiebt');
+      try { el.setPointerCapture(id); } catch (err) {}
+      if (start) start(p, r);
+    }
+    el.style.left = p.x + 'px';
+    el.style.top = p.y + 'px';
+  };
+  const ende = (ev) => {
+    if (ev.pointerId !== id) return;
+    window.removeEventListener('pointermove', bewegen);
+    window.removeEventListener('pointerup', ende);
+    window.removeEventListener('pointercancel', ende);
+    document.body.classList.remove('schiebt');
+    if (p) fertig(p);
+  };
+  window.addEventListener('pointermove', bewegen);
+  window.addEventListener('pointerup', ende);
+  window.addEventListener('pointercancel', ende);
+};
+const fensterZeiger = (e) => {
+  const el = e.currentTarget;
+  const c = !e.buttons && fensterRahmen(e, el) ? 'grab' : '';
+  if (el.style.cursor !== c) el.style.cursor = c;
+};
 const FENSTER_RAND = 12;    // so viel Abstand bleibt, wenn es hereingeholt wird
 const FENSTER_KNOPF_RAND = 12;   // so nah kommen Minimieren und Schließen dem Rand höchstens
 
@@ -302,7 +368,28 @@ const FensterLeib = ({ onClick, onZu, children, schwebend, schliesserRef, ...res
   const [zu, setZu]   = useState(false);
   const [ausgang, setAusgang] = useState(false);
   const haus = useRef(null);
-  const zug  = useRef(null);
+  // Was in der Fensterleiste steht, kommt dort wieder, wo man es hingelegt
+  // hat. Dialoge dagegen stehen jedes Mal in der Mitte.
+  const fensterId = React.useContext(FensterIdCtx);
+  const merkName = schwebend && fensterId ? 'hb_fenster:' + fensterId : null;
+  const stelleMerken = (p) => {
+    if (!merkName) return;
+    try {
+      if (p) localStorage.setItem(merkName, JSON.stringify({x: p.x, y: p.y}));
+      else localStorage.removeItem(merkName);
+    } catch (e) {}
+  };
+  React.useLayoutEffect(() => {
+    if (!merkName || !haus.current || (window.innerWidth || 0) <= 640) return;
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(merkName) || 'null'); } catch (e) {}
+    if (!d || !Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
+    const w = haus.current.getBoundingClientRect().width;
+    if (!w) return;
+    // Hereingeholt, falls der Schirm inzwischen kleiner ist.
+    const x = Math.max(FENSTER_RAND, Math.min(d.x, Math.max(FENSTER_RAND, (window.innerWidth || 1200) - w - FENSTER_RAND)));
+    setPos({...fensterGrenzen({x, y: d.y}, w), w, w0: w});
+  }, []);
   // Wie weit die Knöpfe oben rechts einrücken müssen. Sie stehen im
   // Inhalt des Fensters — bei einem Formular mit 24 Punkten Innenabstand
   // also weit genug vom Rand. Waffe, Gegenstand und Gegnerblatt legen
@@ -328,30 +415,37 @@ const FensterLeib = ({ onClick, onZu, children, schwebend, schliesserRef, ...res
   };
   if (schliesserRef) schliesserRef.current = schliessen;
 
-  // Geschoben wird am Kopf — und nur dort, damit ein Griff daneben nicht
-  // aus Versehen das ganze Fenster mitnimmt.
+  // Geschoben wird am Kopf oder am Rahmen — nicht im Inhalt, damit ein
+  // Griff daneben nicht aus Versehen das ganze Fenster mitnimmt. Die
+  // Größe bleibt dabei, wie sie ist; bis v6.22 wurde das Fenster kürzer,
+  // je tiefer man es zog.
   const zugStart = (e) => {
     const el = haus.current;
     if (!el || !e.target.closest) return;
     if ((window.innerWidth || 0) <= 640) return;   // am Telefon liegt es unten fest
-    if (!e.target.closest('.fenster-kopf')) return;
-    if (e.target.closest('button, a, input, select, textarea, [contenteditable]')) return;
-    const r = el.getBoundingClientRect();
-    zug.current = {dx: e.clientX - r.left, dy: e.clientY - r.top};
     // w ist die Breite, die gerade gilt; w0 die, die das Fenster haben
     // will. Auf einem schmalen Schirm sind sie verschieden, und wird er
     // wieder breit, soll das Fenster seine alte Breite zurueckbekommen.
-    setPos({x: r.left, y: r.top, w: r.width, w0: r.width});
-    try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    const festhalten = (p, r) => setPos(alt => ({w: r.width, w0: r.width, ...alt, x: p.x, y: p.y}));
+    // Ein Fenster in der Mitte wüchse am Zipfel nach beiden Seiten und
+    // liefe der Maus davon. Es bleibt deshalb erst stehen, wo es steht.
+    if (!pos && !zu && fensterZipfel(e, el)) {
+      const r = el.getBoundingClientRect();
+      festhalten({x: r.left, y: r.top}, r);
+      return;
+    }
+    if (!fensterRahmen(e, el)) {
+      if (!e.target.closest('.fenster-kopf')) return;
+      if (e.target.closest('button, a, input, select, textarea, [contenteditable]')) return;
+    }
+    fensterZiehen(e, el, {start: festhalten,
+      fertig: (p) => { setPos(alt => alt && ({...alt, x: p.x, y: p.y})); stelleMerken(p); }});
   };
-  const zugBewegen = (e) => {
-    if (!zug.current) return;
-    const b = window.innerWidth || 1200, h = window.innerHeight || 800;
-    setPos(p => p && ({...p,
-      x: Math.max(-p.w + FENSTER_LUFT, Math.min(e.clientX - zug.current.dx, b - FENSTER_LUFT)),
-      y: Math.max(0, Math.min(e.clientY - zug.current.dy, h - 44))}));
+  // Doppelklick auf den Kopf: zurück in die Mitte.
+  const zurMitte = (e) => {
+    if (!pos || !e.target.closest('.fenster-kopf') || e.target.closest('button, a, input, select, textarea')) return;
+    setPos(null); stelleMerken(null);
   };
-  const zugEnde = () => { zug.current = null; };
 
   // Ein verschobenes Fenster traegt seine Breite als style-Attribut. Wer
   // es am Zipfel zieht, aendert dieselbe Eigenschaft — und das naechste
@@ -380,7 +474,7 @@ const FensterLeib = ({ onClick, onZu, children, schwebend, schliesserRef, ...res
       const b = window.innerWidth || 1200, h = window.innerHeight || 800;
       const w = Math.max(280, Math.min(p.w0 || p.w, b - 2 * FENSTER_RAND));
       const x = Math.max(FENSTER_RAND, Math.min(p.x, Math.max(FENSTER_RAND, b - w - FENSTER_RAND)));
-      const y = Math.max(0, Math.min(p.y, Math.max(0, h - 44)));
+      const y = Math.max(0, Math.min(p.y, Math.max(0, h - fensterLeisteHoehe() - 60)));
       return (w === p.w && x === p.x && y === p.y) ? p : {...p, w, x, y};
     });
     window.addEventListener('resize', anpassen);
@@ -418,12 +512,10 @@ const FensterLeib = ({ onClick, onZu, children, schwebend, schliesserRef, ...res
                 + (zu ? ' zu' : '') + (pos ? ' los' : '')).trim(),
     style: {...(kind.props.style || {}),
             ...(pos ? {position: 'fixed', left: pos.x, top: pos.y, width: pos.w,
-                       maxWidth: 'none', margin: 0,
-                       maxHeight: 'calc(100vh - ' + Math.round(pos.y) + 'px - 14px)'} : null)},
+                       maxWidth: 'none', margin: 0} : null)},
     onPointerDown: zugStart,
-    onPointerMove: zugBewegen,
-    onPointerUp: zugEnde,
-    onPointerCancel: zugEnde,
+    onPointerMove: fensterZeiger,
+    onDoubleClick: zurMitte,
     // Ein Klick im Fenster ist kein Klick auf den Hintergrund. Das
     // stand bisher in jedem Dialog einzeln; wer es vergass, dessen
     // Fenster schloss sich beim ersten Knopfdruck darin. Es gehoert
@@ -655,9 +747,8 @@ const BildAblage = ({ bild, maxPx, aufschrift, hinweis, hoehe, rund, onBild, onW
 // wird die Stelle geklemmt: ein Fenster, das seit dem letzten Mal auf
 // einem breiteren Schirm stand, waere sonst nicht mehr zu fassen.
 //
-// Das Fenster der Taverne (2f-automat.jsx) macht dasselbe noch selbst.
-// Es umzustellen waere Arbeit ohne Gewinn fuer den Spieler — wer dort
-// einmal etwas anfasst, kann es dann mit erledigen.
+// Das Ziehen selbst (fensterZiehen) teilen sich alle Fenster, auch die
+// Dialoge oben und die Taverne (2f-automat.jsx).
 // Und dasselbe fuer die Groesse. Ein Fenster, das am Schreibtisch auf
 // neunhundert Punkte gezogen wurde, darf auf dem iPad nicht neunhundert
 // Punkte breit aufgehen — sonst haengt sein Fuss unter dem Schirmrand,
@@ -670,11 +761,6 @@ const schiebeMasz = (g) => {
           h: Math.max(120, Math.min(+g.h, h - 24))};
 };
 
-const schiebeKlemmen = (pos, breite) => ({
-  x: Math.max(-(breite || 460) + 140, Math.min(pos.x, (window.innerWidth || 1200) - 140)),
-  y: Math.max(0, Math.min(pos.y, (window.innerHeight || 800) - 60)),
-});
-
 const useSchiebefenster = (schluessel, standard, breite) => {
   const gemerkt = () => {
     try {
@@ -685,9 +771,8 @@ const useSchiebefenster = (schluessel, standard, breite) => {
   };
   const [pos, setPos] = React.useState(() => {
     const d = gemerkt();
-    return schiebeKlemmen(d ? {x: +d.x, y: +d.y} : standard, breite);
+    return fensterGrenzen(d ? {x: +d.x, y: +d.y} : standard, breite);
   });
-  const zug = React.useRef(null);
   const leib = React.useRef(null);
   const uhr = React.useRef(null);
   // Die Stelle steht auch als Referenz da: der Beobachter der Groesse
@@ -702,6 +787,7 @@ const useSchiebefenster = (schluessel, standard, breite) => {
     try { localStorage.setItem(schluessel, JSON.stringify({...alt, ...p})); } catch {}
   };
   React.useEffect(() => () => clearTimeout(uhr.current), []);
+  const ziehen = (e) => fensterZiehen(e, leib.current, {fertig: (p) => { setPos(p); merken(p); }});
   return {
     pos,
     // An den Leib des Fensters angebracht. Der Browser aendert die
@@ -711,6 +797,8 @@ const useSchiebefenster = (schluessel, standard, breite) => {
     // Die Mindestgroesse steht im Stylesheet, nicht hier: sie haengt am
     // Inhalt, und der weiss es besser als eine Zahl in einem Haken.
     masz: {
+      onPointerDown: (e) => { if (fensterRahmen(e, e.currentTarget)) ziehen(e); },
+      onPointerMove: fensterZeiger,
       ref: (el) => {
         if (!el || el === leib.current) return;
         leib.current = el;
@@ -734,17 +822,9 @@ const useSchiebefenster = (schluessel, standard, breite) => {
     // und darf nicht mitschieben.
     griff: {
       onPointerDown: (e) => {
-        if (e.target.closest('button')) return;
-        zug.current = {dx: e.clientX - pos.x, dy: e.clientY - pos.y};
-        try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+        if (e.target.closest('button, a, input, select')) return;
+        ziehen(e);
       },
-      onPointerMove: (e) => {
-        if (!zug.current) return;
-        setPos(schiebeKlemmen({x: e.clientX - zug.current.dx,
-                               y: e.clientY - zug.current.dy}, breite));
-      },
-      onPointerUp:     () => { if (zug.current) { zug.current = null; merken(pos); } },
-      onPointerCancel: () => { if (zug.current) { zug.current = null; merken(pos); } },
     },
   };
 };
