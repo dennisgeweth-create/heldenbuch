@@ -46,9 +46,9 @@ Fuß, von den Attributen bis zum Abenteuerlog.*
 
 ![Ansagen im Kampf](bilder/kampf-ansage.png)
 
-*Was ein Spieler ansagt: Aktion, Zauber, Grad, Ziele, ein Satz dazu. Der
-Zauberplatz wird abgehakt, wenn es hinausgeht. Die Spielleitung sieht es
-und trägt ein, was daraus wurde — gewürfelt wird von Hand.*
+*Was ein Spieler ansagt: unten der nächste Angriff, mit Ziel und dem, was
+der W20 zeigt. Oben der vorige: Die Spielleitung hat „Treffer“ gesagt,
+jetzt kommt der Schaden dazu. Gewürfelt wird von Hand.*
 
 ![Der Kampftracker](bilder/tracker.png)
 
