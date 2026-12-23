@@ -23,7 +23,7 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 | ↳ `2f4-craps.jsx` | Craps — Linien, Odds, Come, Place, Feld, Mitte |
 | ↳ `2f5-rennen.jsx` | Pferderennen — Simulation, und die Quoten daraus |
 | ↳ `2f6-poker.jsx` | Ultimate Texas Hold’em — Blattbewertung, Tafel, Abrechnung |
-| ↳ `2f7-walzen.jsx` | Fünfwalzen-Gerüst: zehn Linien, Bänder, Wild, Streuzeichen, Rechnung |
+| ↳ `2f7-walzen.jsx` | Fünfwalzen-Gerüst: zehn Linien, Bänder, Wild, Streuzeichen, Rechnung — und der gemeinsame Tisch (`useWalzenTisch`, `WalzenTisch`), an dem die vier Automaten nur ihre Regel mitbringen |
 | ↳ `2f8-buch.jsx` | „Das Verschollene Kapitel“ — gelostes Sonderzeichen, das ganze Walzen füllt |
 | ↳ `2f9-arena.jsx` | „Klinge und Hörner“ — klebende Wilds in zehn Freispielen |
 | ↳ `2fa-auge.jsx` | „Das Wachsame Auge“ — Wild füllt die Walze und veredelt die Tafel |

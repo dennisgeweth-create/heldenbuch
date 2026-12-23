@@ -1,5 +1,14 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.25.1
+
+### Aufgeräumt
+
+- Unter der Haube ist einiges weggefallen, was niemand mehr brauchte, und
+  Doppeltes steht nur noch einmal da. Zu sehen ist davon fast nichts.
+- Das **Abenteuerlog** wurde bei jedem Öffnen zweimal geladen. Jetzt nur
+  noch einmal.
+
 ## v6.25.0
 
 ### Das Buch im Hochformat

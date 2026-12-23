@@ -12,7 +12,7 @@ const AusruestungsPuppe = () => {
   const {
     cur, effCur, computedAC, displayAC, itemFx,
     gearWornList, nhGesperrt, setGearSlot, gearArmor, gearShield, gearAusVorlage, gearSetList,
-    gearPick, setGearPick, fxOn, fxTitle, patchChar, appAlert, appConfirm,
+    gearPick, setGearPick, fxOn, fxTitle, patchChar, appConfirm,
     setItemViewer, setWeaponViewer, setItf, setItfEditId, setShowIF, setImgViewer,
     darfBearbeiten,
   } = React.useContext(SheetCtx);

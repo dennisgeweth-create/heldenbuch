@@ -468,21 +468,6 @@ const WirtSagt = ({ spruch }) => (
   <div className="tisch-wirt">{spruch ? <span>🧔 {spruch}</span> : null}</div>
 );
 
-// ── Echtes Gold ────────────────────────────────────────
-// Genau dafuer haengt der Beutel seit v4.7 am Helden. Die Tische kennen
-// nur "lesen" und "schreiben", nicht das Feld dahinter — also reicht
-// es, hier ein zweites Feld einzusetzen. Marken liegen im Geraet und
-// gehen niemanden etwas an; Gold liegt im Bogen, geht ueber den Server
-// und ist Teil der Kampagne. Was gilt, entscheidet die Spielleitung je
-// Abenteuer.
-const WAEHRUNG_GOLD = (lesen, schreiben) => ({
-  name: 'Goldmünzen', kurz: '◉', gold: true,
-  // Die Einsaetze sind andere: fuenfzig Goldmuenzen sind kein
-  // Zeitvertreib mehr, sondern eine Ruestung.
-  leiter: [1, 2, 5, 10],
-  lesen, schreiben, zuletzt: () => null,
-});
-
 // Der Beutel des Geraets. Er gilt nur noch fuer den Fall ohne Bogen —
 // wer keinen Helden hat, spielt trotzdem, und dann liegt sein Beutel
 // hier. Was frueher fuer alle hier lag, zieht beim ersten Blick in den
@@ -564,9 +549,8 @@ const radZiel = (k, aktuell) => {
 const RISIKO_STUFEN = 5;              // so oft hoechstens beim Kartenraten
 const LEITER_TAKT = 170;              // so schnell blinkt die Leiter
 const LEITER_HALT = 750;              // so lange steht das Licht nach dem Druecken
-// Die Tische geben beim Start noch ein Ziel mit (aus der Zeit, als die
-// Leiter ein Lauflicht war); gebraucht wird es nicht mehr.
-const LEITER_FELDER = 8;
+// Womit jedes Risiko beginnt: mit dem ganzen Betrag, unten auf der Leiter.
+const neuesRisiko = (art, betrag) => ({art, betrag, stufe: 0, aus: false, letztes: null});
 
 const RisikoFenster = ({ risiko, setRisiko, onNehmen, onTeilen, onSchliessen }) => {
   const {art, betrag, aus, letztes} = risiko;
@@ -616,7 +600,6 @@ const RisikoFenster = ({ risiko, setRisiko, onNehmen, onTeilen, onSchliessen }) 
     const gezogen = Math.random() < 0.5 ? 'rabe' : 'rose';
     const gut = gezogen === farbe;
     setRisiko(r => ({...r,
-      gezogen,
       verlauf: [gezogen, ...(r.verlauf || [])].slice(0, 5),
       letztes: gut ? 'gut' : 'schlecht',
       betrag: gut ? r.betrag * 2 : 0,
@@ -938,9 +921,7 @@ const AutomatTisch = ({ cfg, marken, setMarken, zahlen, onLaeuft }) => {
     if (einsatzRisiko <= 0) return;
     setMarken(marken - einsatzRisiko);
     setRiskierbar(0);
-    setRisiko({art, betrag: einsatzRisiko, stufe: 0, aus: false, letztes: null,
-               laeuft: art === 'leiter', pos: 0,
-               ziel: Math.floor(Math.random() * LEITER_FELDER), gezogen: null});
+    setRisiko(neuesRisiko(art, einsatzRisiko));
   };
 
   // Der Gewinn zaehlt hoch, statt dazustehen. Kurz genug, dass niemand

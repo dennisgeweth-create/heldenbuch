@@ -2444,25 +2444,6 @@ switch ($action) {
         if ($pdo->inTransaction()) $pdo->commit();
         respond(200, 'Chronik gespeichert.');
 
-    case 'set_dm_password':
-        checkRateLimit($pdo);
-        if (!validateCode($code))       respond(400, 'Ungültiger Code.');
-        if (!validatePassword($dmPass)) respond(400, 'DM-Passwort zu kurz.');
-        zugang($pdo, $code, $pass, $body);
-        $pdo->prepare("UPDATE hb_sessions SET dm_pass_hash=? WHERE code=?")
-            ->execute([password_hash($dmPass, PASSWORD_BCRYPT, ['cost'=>11]), $code]);
-        respond(200, 'DM-Passwort gesetzt.');
-
-    case 'change_password':
-        checkRateLimit($pdo);
-        $newPass = $body['new_password'] ?? '';
-        if (!validateCode($code))        respond(400, 'Ungültiger Code.');
-        if (!validatePassword($newPass)) respond(400, 'Neues Passwort zu kurz.');
-        zugang($pdo, $code, $pass, $body);
-        $pdo->prepare("UPDATE hb_sessions SET password_hash=? WHERE code=?")
-            ->execute([password_hash($newPass, PASSWORD_BCRYPT, ['cost'=>11]), $code]);
-        respond(200, 'Passwort geändert.');
-
     case 'save_log':
         if (!validateCode($code)) respond(400, 'Ungültiger Code.');
         $entry = $body['entry'] ?? null;

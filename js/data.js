@@ -38,7 +38,6 @@ const RARITIES = [
 ];
 const AC = {str:"#c06060",dex:"#60a060",con:"#c09040",int:"#6080c0",wis:"#80c0a0",cha:"#c080b0"};
 const AL = {str:"STR",dex:"GES",con:"KON",int:"INT",wis:"WEI",cha:"CHA"};
-const AF = {str:"Stärke",dex:"Geschicklichkeit",int:"Intelligenz",wis:"Weisheit",cha:"Charisma"};
 const SKILLS = [
   {key:"athletik",      label:"Athletik",              attr:"str"},
   {key:"akrobatik",     label:"Akrobatik",              attr:"dex"},
@@ -372,7 +371,6 @@ const PAKT_PLAETZE = [
   {n:4,g:5},{n:4,g:5},{n:4,g:5},{n:4,g:5},
 ];
 
-const CLASSES = Object.keys(CC);
 const SCHOOLS = Object.keys(SC);
 const SPELL_ATTR = {Barde:"cha",Kleriker:"wis",Druide:"wis",Paladin:"cha",Waldläufer:"wis",Zauberer:"int",Hexenmeister:"cha",Magier:"int",Schurke:"int"};
 const WPROPS  = ["Finesse","Leicht","Schwer","Reichweite","Wurfwaffe","Zweihändig","Vielseitig","Ladezeit","Munition","Spezial"];

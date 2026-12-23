@@ -163,84 +163,19 @@ const ARENA_HAEUFIGKEIT = {
 // ── Der Tisch ────────────────────────────────────────────────────
 const ArenaTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
   const symbole = React.useMemo(() => wSymboleAus(ARENA_SYMBOLE, cfg && cfg.arenaSymbole), [cfg]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [feld, setFeld] = React.useState(() => wZiehen(ARENA_BAENDER, Math.random));
-  const [baender, setBaender] = React.useState(
-    () => [0,1,2,3,4].map(w => wBandBauen(feld, w, symbole, Math.random)));
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
-  const [frei, setFrei] = React.useState(null);       // {uebrig, gesamt, klebt}
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-
-  const {laeuft, starten} = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-
-  React.useEffect(() => { if (onLaeuft) onLaeuft(laeuft); }, [laeuft]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-
-  const quote = React.useMemo(() => wQuote(ARENA_HAEUFIGKEIT, symbole), [symbole]);
-
-  const imFrei = !!(frei && frei.uebrig > 0);
-  const kannDrehen = !laeuft && !risiko && (imFrei || marken >= einsatz);
-
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const gezogen = wZiehen(ARENA_BAENDER, Math.random);
-    const e = arenaDreh(gezogen, symbole, einsatz, imFrei ? frei.klebt : null);
-    const hoerner = arenaZahl(gezogen, symbole);
-    const gewinn = Math.round(e.gewinn);
-
-    // Der Einsatz geht sofort, der Gewinn beim Halt (useWalzenLauf) —
-    // sonst verriete die Kasse den Ausgang, bevor die Walzen stehen.
-    if (!imFrei) zahlen(-einsatz);
-
-    setFeld(e.feld);
-    setBaender([0,1,2,3,4].map(w => wBandBauen(e.feld, w, symbole, Math.random)));
-    setErgebnis(null); setRiskierbar(0); setRisiko(null);
-    setDreh(d => d + 1);
-
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({...e, gewinn});
-      setRiskierbar(imFrei ? 0 : gewinn);
+  const t = useWalzenTisch({symbole, walzen: ARENA_BAENDER, haeufigkeit: ARENA_HAEUFIGKEIT,
+    cfg, marken, zahlen, onLaeuft,
+    rechne: (gezogen, einsatz, frei) => arenaDreh(gezogen, symbole, einsatz, frei ? frei.klebt : null),
+    danach: (e, gewinn, gezogen, imFrei) => {
       if (imFrei) {
-        setFrei(f => f && {...f, uebrig: f.uebrig - 1, gesamt: f.gesamt + gewinn,
-                           klebt: e.klebt});
-      } else if (hoerner >= ARENA_AUSLOESER) {
+        t.setFrei(f => f && {...f, uebrig: f.uebrig - 1, gesamt: f.gesamt + gewinn, klebt: e.klebt});
+      } else if (arenaZahl(gezogen, symbole) >= ARENA_AUSLOESER) {
         // Die Runde faengt mit leerem Sand an: was im Ausloeser lag,
         // klebt noch nicht.
-        setFrei({uebrig: ARENA_FREISPIELE, gesamt: 0, klebt: []});
+        t.setFrei({uebrig: ARENA_FREISPIELE, gesamt: 0, klebt: []});
       }
-    });
-  };
-
-  // Was der Autolauf als Naechstes tut — und ob es etwas kostet.
-  const weiter = (darfZahlen) => {
-    if (frei && frei.uebrig <= 0) { setFrei(null); return 'frei'; }
-    if (imFrei) { drehen(); return 'frei'; }
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko, weiter,
-                           ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-
-  const risikoStarten = (art) => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    zahlen(-gesamt);
-    setRiskierbar(0);
-    setRisiko({art, betrag: gesamt, stufe: 0, aus: false, letztes: null,
-               laeuft: art === 'leiter', pos: 0,
-               ziel: Math.floor(Math.random() * LEITER_FELDER), gezogen: null});
-  };
-
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
+    }});
+  const {frei, imFrei, ergebnis, laeuft} = t;
   // Gezeigt wird, was nach diesem Dreh steckt — auch die Klinge, die
   // gerade erst gefallen ist.
   const klebt = React.useMemo(
@@ -248,91 +183,14 @@ const ArenaTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
     [laeuft, imFrei, ergebnis]);
 
   return (
-    <>
-      {risiko && (
-        <RisikoFenster risiko={risiko} setRisiko={setRisiko}
-          onNehmen={(b)=>{ zahlen(b); setRisiko(null); }}
-          onTeilen={(b)=>zahlen(b)}
-          onSchliessen={()=>setRisiko(null)} />
+    <WalzenTisch t={t} schirm={{klebt}} freiZeichen="🐂" schluss="Der Sand wird geharkt."
+      kopf={frei && (
+        <WalzenFreiLeiste frei={frei} zeichen={wSymbol('klinge', symbole)}
+          titel={frei.klebt.length + (frei.klebt.length === 1 ? ' Torero steht' : ' Toreros stehen')}
+          unter="sie bleiben bis zum letzten Dreh" />
       )}
-
-      <div className="automat-mitte aut-mitte">
-        <div className="automat-kasten walzen-kasten">
-          {frei && (
-            <div className="frei-leiste">
-              <span className="frei-zeichen">{wZeichen(wSymbol('klinge', symbole))}</span>
-              <span className="frei-text">
-                <b>{frei.klebt.length} {frei.klebt.length === 1 ? 'Torero steht' : 'Toreros stehen'}</b>
-                <i>sie bleiben bis zum letzten Dreh</i>
-              </span>
-              <span className="frei-zahl">
-                {frei.uebrig > 0 ? frei.uebrig : 0}
-                <i>{frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'}</i>
-              </span>
-            </div>
-          )}
-
-          <WalzenSchirm baender={baender} symbole={symbole} dreh={dreh}
-            laeuft={laeuft} leuchtet={leuchtet} klebt={klebt} />
-
-          <div className="automat-meldung" aria-live="polite">
-            {laeuft ? (
-              <span className="leise">…</span>
-            ) : !ergebnis ? (
-              <span className="leise">Einsatz wählen und drehen.</span>
-            ) : ergebnis.gewinn > 0 ? (
-              <>
-                <b className="gewinn">+{zaehler}</b>
-                <span className="leise">
-                  {ergebnis.treffer.length > 1 && zeigeLinie >= 0
-                    ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name
-                      + ' ×' + ergebnis.treffer[zeigeLinie].laenge
-                      + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')'
-                    : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   ')}
-                </span>
-              </>
-            ) : (
-              <span className="leise">Nichts. Nochmal.</span>
-            )}
-            {ergebnis && !laeuft && ergebnis.streu.length > 0 && (
-              <span className="vollbild">🐂 Der Stier!</span>
-            )}
-          </div>
-
-          {frei && frei.uebrig <= 0 && (
-            <div className="frei-schluss">
-              <span>Der Sand wird geharkt. Zusammen <b>{frei.gesamt}</b>.</span>
-              <button className="risiko-knopf" onClick={()=>setFrei(null)}>Verstanden</button>
-            </div>
-          )}
-
-          <div className="automat-einsatz">
-            <span className="automat-label">Einsatz</span>
-            {einsaetze.map(n => (
-              <button key={n} className={'automat-chip' + (einsatz === n ? ' aktiv' : '')}
-                disabled={imFrei || !!lauf.auto} onClick={()=>setEinsatz(n)}>{n}</button>
-            ))}
-          </div>
-
-          <button className={'automat-hebel' + (imFrei ? ' frei' : '')}
-            disabled={!kannDrehen || !!lauf.auto} onClick={drehen}>
-            {laeuft ? 'Läuft…'
-              : imFrei ? '🐂 Freidreh · noch ' + frei.uebrig
-              : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig im Beutel'}
-          </button>
-
-          <AutolaufLeiste lauf={lauf} gesperrt={!kannDrehen} />
-
-          {riskierbar > 0 && !laeuft && !risiko && !lauf.auto && !imFrei && (
-            <div className="risiko-angebot">
-              <span className="risiko-angebot-text">{riskierbar} setzen?</span>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('leiter')}>🪜 Leiter</button>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('karte')}>🂠 Rabe oder Rose</button>
-            </div>
-          )}
-        </div>
-
-        <WalzenTafel symbole={symbole} quote={quote} kinder={
+      dazu={ergebnis && ergebnis.streu.length > 0 && <span className="vollbild">🐂 Der Stier!</span>}
+      kinder={
           <p className="automat-fussnote">
             <b>Der Stier</b> — {ARENA_AUSLOESER} Stiere auf Walze 1, 3 und 5 öffnen
             {' '}{ARENA_FREISPIELE} Freispiele. Anderswo liegt der Stier nicht, und je
@@ -341,8 +199,6 @@ const ArenaTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
             wird nicht: nach {ARENA_FREISPIELE} Drehungen ist die Runde zu Ende,
             gleich was fällt.
           </p>
-        } />
-      </div>
-    </>
+      } />
   );
 };

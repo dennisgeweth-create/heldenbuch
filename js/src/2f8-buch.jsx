@@ -194,73 +194,37 @@ const BUCH_BLAETTER_ZUEGE = 11;
 
 const BuchTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
   const symbole = React.useMemo(() => wSymboleAus(BUCH_SYMBOLE, cfg && cfg.buchSymbole), [cfg]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [feld, setFeld] = React.useState(() => wZiehen(BUCH_BAENDER, Math.random));
-  const [baender, setBaender] = React.useState(
-    () => [0,1,2,3,4].map(w => wBandBauen(feld, w, symbole, Math.random)));
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
-  const [frei, setFrei] = React.useState(null);      // {uebrig, sonderK, gesamt, neu}
-  const [blaettert, setBlaettert] = React.useState(null);   // {zeigt, fertig}
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-
-  const {laeuft, starten, reduziert} = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-
-  React.useEffect(() => { if (onLaeuft) onLaeuft(laeuft || !!blaettert); }, [laeuft, blaettert]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-
-  // Gemessen wurde in der Werkbank, gerechnet wird hier — ein
-  // Skalarprodukt aus der Haeufigkeitstafel und der Tafel, die gerade
-  // gilt. Stellt die Spielleitung eine Auszahlung um, stimmt die Zahl
-  // sofort wieder.
-  const quote = React.useMemo(() => wQuote(BUCH_HAEUFIGKEIT, symbole), [symbole]);
-
-  const imFrei = !!(frei && frei.uebrig > 0);
-  const kannDrehen = !laeuft && !blaettert && !risiko && (imFrei || marken >= einsatz);
-
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const neuesFeld = wZiehen(BUCH_BAENDER, Math.random);
-    const sonderK = imFrei ? frei.sonderK : null;
-    const e = buchDreh(neuesFeld, symbole, einsatz, sonderK);
-    const buecher = buchZahl(neuesFeld, symbole);
-
-    // Der Einsatz geht sofort, der Gewinn beim Halt (useWalzenLauf) —
-    // sonst verriete die Kasse den Ausgang, bevor die Walzen stehen.
-    const gewinn = Math.round(e.gewinn);
-    if (!imFrei) zahlen(-einsatz);
-
-    setFeld(e.feld);
-    setBaender([0,1,2,3,4].map(w => wBandBauen(e.feld, w, symbole, Math.random)));
-    setErgebnis(null); setRiskierbar(0); setRisiko(null);
-    setDreh(d => d + 1);
-
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({...e, gewinn});
-      setRiskierbar(imFrei ? 0 : gewinn);
+  const [blaettert, setBlaettert] = React.useState(null);   // {zeigt, sonderK, steht}
+  // frei: {uebrig, sonderK, gesamt, neu}
+  const t = useWalzenTisch({symbole, walzen: BUCH_BAENDER, haeufigkeit: BUCH_HAEUFIGKEIT,
+    cfg, marken, zahlen, onLaeuft,
+    belegt: !!blaettert, autoWartet: !!blaettert && !blaettert.steht,
+    zuerst: () => {
+      if (!blaettert) return null;
+      if (!blaettert.steht) return 'warten';
+      rundeStarten();
+      return 'frei';
+    },
+    rechne: (gezogen, einsatz, frei) => buchDreh(gezogen, symbole, einsatz, frei ? frei.sonderK : null),
+    danach: (e, gewinn, gezogen, imFrei) => {
+      const ausgeloest = buchZahl(gezogen, symbole) >= BUCH_AUSLOESER;
       if (imFrei) {
         // Nachladen: drei Buecher im Freispiel legen zehn drauf.
-        const dazu = buecher >= BUCH_AUSLOESER ? BUCH_FREISPIELE : 0;
-        setFrei(f => f && {...f, uebrig: f.uebrig - 1 + dazu,
-                           gesamt: f.gesamt + gewinn, neu: dazu});
-      } else if (buecher >= BUCH_AUSLOESER) {
+        const dazu = ausgeloest ? BUCH_FREISPIELE : 0;
+        t.setFrei(f => f && {...f, uebrig: f.uebrig - 1 + dazu,
+                             gesamt: f.gesamt + gewinn, neu: dazu});
+      } else if (ausgeloest) {
         blaettern();
       }
-    });
-  };
+    }});
+  const {frei, ergebnis, laeuft} = t;
 
+  const runde = (sonderK) => t.setFrei({uebrig: BUCH_FREISPIELE, sonderK, gesamt: 0, neu: 0});
   // Das Blaettern: das Buch laeuft durch die Tafel und bleibt stehen.
   // Gelost wird vorher — was durchlaeuft, ist Anzeige.
   const blaettern = () => {
     const sonderK = symbole[Math.floor(Math.random() * symbole.length)].k;
-    if (reduziert) { setFrei({uebrig: BUCH_FREISPIELE, sonderK, gesamt: 0, neu: 0}); return; }
+    if (t.reduziert) { runde(sonderK); return; }
     let i = 0;
     setBlaettert({zeigt: symbole[0].k, sonderK, steht: false});
     const takt = setInterval(() => {
@@ -273,52 +237,13 @@ const BuchTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
       setBlaettert({zeigt: symbole[i % symbole.length].k, sonderK, steht: false});
     }, BUCH_BLAETTER_TAKT);
   };
-  const rundeStarten = () => {
-    const sonderK = blaettert.sonderK;
-    setBlaettert(null);
-    setFrei({uebrig: BUCH_FREISPIELE, sonderK, gesamt: 0, neu: 0});
-  };
+  const rundeStarten = () => { const {sonderK} = blaettert; setBlaettert(null); runde(sonderK); };
 
-  // Setzen statt einstecken — dieselben zwei Spiele wie am dreiwalzigen
-  // Automaten. Waehrend der Freispiele nicht: dort gehoert der Gewinn der
-  // Runde und nicht dem einzelnen Dreh.
-  // Was der Autolauf als Naechstes tut — und ob es etwas kostet.
-  const weiter = (darfZahlen) => {
-    if (blaettert) { if (!blaettert.steht) return null; rundeStarten(); return 'frei'; }
-    if (frei && frei.uebrig <= 0) { setFrei(null); return 'frei'; }
-    if (imFrei) { drehen(); return 'frei'; }
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko && !(blaettert && !blaettert.steht), weiter,
-                           ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-
-  const risikoStarten = (art, halb) => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    const setzen = halb ? Math.floor(gesamt / 2) : gesamt;
-    if (setzen <= 0) return;
-    zahlen(-setzen);
-    setRiskierbar(0);
-    setRisiko({art, betrag: setzen, stufe: 0, aus: false, letztes: null,
-               laeuft: art === 'leiter', pos: 0,
-               ziel: Math.floor(Math.random() * LEITER_FELDER), gezogen: null});
-  };
-
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
   const gefuellt = (!laeuft && ergebnis && ergebnis.walzen) || [];
   const sonder = frei ? wSymbol(frei.sonderK, symbole) : null;
 
   return (
     <>
-      {risiko && (
-        <RisikoFenster risiko={risiko} setRisiko={setRisiko}
-          onNehmen={(b)=>{ zahlen(b); setRisiko(null); }}
-          onTeilen={(b)=>zahlen(b)}
-          onSchliessen={()=>setRisiko(null)} />
-      )}
-
       {blaettert && (
         <div className="rad-huelle">
           <div className="rad-fenster">
@@ -344,92 +269,24 @@ const BuchTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
         </div>
       )}
 
-      <div className="automat-mitte aut-mitte">
-        <div className="automat-kasten walzen-kasten">
-          {frei && (
-            <div className="frei-leiste">
-              <span className="frei-zeichen">{sonder ? wZeichen(sonder) : ''}</span>
-              <span className="frei-text">
-                <b>{sonder ? sonder.name : ''}</b>
-                <i>Sonderzeichen dieser Runde</i>
-              </span>
-              <span className="frei-zahl">
-                {frei.uebrig > 0 ? frei.uebrig : 0}
-                <i>{frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'}</i>
-              </span>
-            </div>
+      <WalzenTisch t={t} schirm={{gefuellt}} freiZeichen="📜" schluss="Die Runde ist zu Ende."
+        kopf={frei && (
+          <WalzenFreiLeiste frei={frei} zeichen={sonder} titel={sonder ? sonder.name : ''}
+            unter="Sonderzeichen dieser Runde" />
+        )}
+        gewinnText={ergebnis && ergebnis.ausdehnung
+          ? ergebnis.ausdehnung.sym.name + ' auf ' + ergebnis.ausdehnung.walzen.length
+            + ' Walzen · alle zehn Linien' : ''}
+        dazu={<>
+          {ergebnis && ergebnis.streu.length > 0 && (
+            <span className="vollbild">
+              📜 {ergebnis.streu[0].anzahl === 2 ? 'Zwei Bücher'
+                  : ergebnis.streu[0].anzahl + ' Bücher!'}
+            </span>
           )}
-
-          <WalzenSchirm baender={baender} symbole={symbole} dreh={dreh}
-            laeuft={laeuft} leuchtet={leuchtet} gefuellt={gefuellt} />
-
-          <div className="automat-meldung" aria-live="polite">
-            {laeuft ? (
-              <span className="leise">…</span>
-            ) : !ergebnis ? (
-              <span className="leise">Einsatz wählen und drehen.</span>
-            ) : ergebnis.gewinn > 0 ? (
-              <>
-                <b className="gewinn">+{zaehler}</b>
-                <span className="leise">
-                  {ergebnis.ausdehnung
-                    ? ergebnis.ausdehnung.sym.name + ' auf ' + ergebnis.ausdehnung.walzen.length
-                      + ' Walzen · alle zehn Linien'
-                    : ergebnis.treffer.length > 1 && zeigeLinie >= 0
-                    ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name
-                      + ' ×' + ergebnis.treffer[zeigeLinie].laenge
-                      + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')'
-                    : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   ')}
-                </span>
-              </>
-            ) : (
-              <span className="leise">Nichts. Nochmal.</span>
-            )}
-            {ergebnis && ergebnis.streu.length > 0 && !laeuft && (
-              <span className="vollbild">
-                📜 {ergebnis.streu[0].anzahl === 2 ? 'Zwei Bücher'
-                    : ergebnis.streu[0].anzahl + ' Bücher!'}
-              </span>
-            )}
-            {frei && frei.neu > 0 && !laeuft && (
-              <span className="freidreh">+{frei.neu} nachgelegt</span>
-            )}
-          </div>
-
-          {frei && frei.uebrig <= 0 && (
-            <div className="frei-schluss">
-              <span>Die Runde ist zu Ende. Zusammen <b>{frei.gesamt}</b>.</span>
-              <button className="risiko-knopf" onClick={()=>setFrei(null)}>Verstanden</button>
-            </div>
-          )}
-
-          <div className="automat-einsatz">
-            <span className="automat-label">Einsatz</span>
-            {einsaetze.map(n => (
-              <button key={n} className={'automat-chip' + (einsatz === n ? ' aktiv' : '')}
-                disabled={imFrei || !!lauf.auto} onClick={()=>setEinsatz(n)}>{n}</button>
-            ))}
-          </div>
-
-          <button className={'automat-hebel' + (imFrei ? ' frei' : '')}
-            disabled={!kannDrehen || !!lauf.auto} onClick={drehen}>
-            {laeuft ? 'Läuft…'
-              : imFrei ? '📜 Freidreh · noch ' + frei.uebrig
-              : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig ' + (marken >= 0 ? 'im Beutel' : '')}
-          </button>
-
-          <AutolaufLeiste lauf={lauf} gesperrt={!kannDrehen} />
-
-          {riskierbar > 0 && !laeuft && !risiko && !lauf.auto && !imFrei && (
-            <div className="risiko-angebot">
-              <span className="risiko-angebot-text">{riskierbar} setzen?</span>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('leiter', false)}>🪜 Leiter</button>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('karte', false)}>🂠 Rabe oder Rose</button>
-            </div>
-          )}
-        </div>
-
-        <WalzenTafel symbole={symbole} quote={quote} kinder={
+          {frei && frei.neu > 0 && <span className="freidreh">+{frei.neu} nachgelegt</span>}
+        </>}
+        kinder={
           <p className="automat-fussnote">
             <b>Das Kapitel</b> — {BUCH_AUSLOESER} Bücher irgendwo auf dem Feld öffnen
             {' '}{BUCH_FREISPIELE} Freispiele. Vorher blättert das Buch und bleibt bei
@@ -439,7 +296,6 @@ const BuchTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
             Bücher im Freispiel legen {BUCH_FREISPIELE} nach.
           </p>
         } />
-      </div>
     </>
   );
 };

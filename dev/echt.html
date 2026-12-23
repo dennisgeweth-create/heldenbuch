@@ -222,7 +222,6 @@
       const i = wbPost.findIndex(x => x.id === id); if (i >= 0) wbPost.splice(i, 1);
       return Promise.resolve({});
     };
-    const apiPostSenden = wbStumm;
     // Die Spielleitung schreibt zurück: der Zettel liegt danach im Kasten.
     const apiPostSchreiben = (u, c, a, teil) => {
       (teil.an || []).forEach(cid => wbPost.push({id: wbPost.length + 100, von: {charId: '', name: 'Spielleitung'},
@@ -320,7 +319,6 @@
     const apiSaveItem = wbStumm;
     const apiSaveLibrary = wbStumm;
     const apiSaveLog = wbStumm;
-    const apiSetDmPassword = wbStumm;
     const apiSetupNoetig = wbStumm;
     // Die Rolle haengt an der Gruppe, nicht am Konto — deshalb die
     // Liste, und deshalb muss der Code derselbe sein wie in serverCreds.

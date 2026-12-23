@@ -217,8 +217,6 @@ const BlackjackTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
     setMeldung(ja ? 'Versichert. Der Wirt hat keinen Blackjack.' : '');
   };
 
-  const setzeHand = (i, p) => setHaende(hs => hs.map((h, j) => j === i ? {...h, ...p} : h));
-
   const weiter = (hs, i) => {
     // Die nächste Hand, die noch etwas zu entscheiden hat.
     let n = i;

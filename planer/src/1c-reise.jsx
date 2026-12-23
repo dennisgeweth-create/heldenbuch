@@ -310,7 +310,6 @@ const wetterFuerTage = (anzahl, klima, jahreszeit, samen, vorgaben) => {
 // Alles, was dort an Boegen haengt, laeuft dann den gewohnten Weg.
 const PLANER_AUFTRAG = 'hb_planer_auftrag';
 const PLANER_QUITTUNG = 'hb_planer_quittung';
-const AUFTRAG_FRIST_MS = 30 * 60 * 1000;
 const auftragZeit = (advId, stunden) => ({ art: 'zeit', advId, stunden: Math.max(0, Math.round(stunden)) });
 const auftragRast = (advId, wetter, text) => ({ art: 'rast', advId, rastArt: 'lang', basis: 2,
   niederschlag: (wetter && wetter.niederschlag) || 'leicht', temperatur: (wetter && wetter.temperatur) || 'mild',

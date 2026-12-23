@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.25.0';
+const HB_VERSION = 'v6.25.1';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -1499,7 +1499,106 @@ const WirkungFelder = ({
     wirkung: w,
     onWirkung: onWirkung
   }));
-}; // ==== js/src/2-logtab.jsx ====
+};
+const TagFeld = ({
+  tags,
+  onTags,
+  platzhalter
+}) => {
+  const liste = tags || [];
+  const dazu = feld => {
+    const t = feld.value.replace(/[,;]/g, '').trim();
+    feld.value = '';
+    if (t && !liste.includes(t)) onTags([...liste, t]);
+  };
+  return React.createElement("div", {
+    className: "tag-input-wrap",
+    onClick: e => e.currentTarget.querySelector('input').focus()
+  }, liste.map(t => React.createElement("span", {
+    key: t,
+    className: "tag-chip"
+  }, t, React.createElement("button", {
+    type: "button",
+    className: "tag-chip-del",
+    "aria-label": t + ' entfernen',
+    onClick: () => onTags(liste.filter(x => x !== t))
+  }, "\xD7"))), React.createElement("input", {
+    className: "tag-text-input",
+    placeholder: liste.length ? '' : platzhalter,
+    onKeyDown: e => {
+      if (['Enter', ',', ';'].includes(e.key) && e.target.value.trim()) {
+        e.preventDefault();
+        dazu(e.target);
+      } else if (e.key === 'Backspace' && !e.target.value && liste.length) onTags(liste.slice(0, -1));
+    },
+    onBlur: e => dazu(e.target)
+  }));
+};
+
+// ==== js/src/2-logtab.jsx ====
+const logNur = marken => Object.keys(marken).filter(t => marken[t] === 'nur');
+const logZeit = ts => new Date(ts.replace(' ', 'T') + 'Z').toLocaleString('de-DE', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit'
+});
+const LogMarken = ({
+  marken,
+  onMarken
+}) => React.createElement("div", {
+  className: "marken-reihe",
+  style: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: 4
+  }
+}, LOG_TABS.map(t => {
+  const an = marken[t];
+  return React.createElement("button", {
+    key: t,
+    className: 'log-marke' + (an ? ' ' + an : ''),
+    title: an === 'nur' ? 'Klicken zum Ausschließen' : an ? 'Klicken zum Zurücksetzen' : 'Klicken zum Einschließen',
+    onClick: () => {
+      const neu = {
+        ...marken,
+        [t]: an === 'nur' ? 'ohne' : 'nur'
+      };
+      if (an === 'ohne') delete neu[t];
+      onMarken(neu);
+    }
+  }, (LOG_TAB_ICONS[t] || '📌') + ' ' + t);
+}));
+const LogZeile = ({
+  e,
+  kopf
+}) => React.createElement("div", {
+  className: "log-zeile",
+  style: {
+    borderLeftColor: LOG_TAB_FARBEN[e.tab] || 'var(--border-bright)'
+  }
+}, React.createElement("div", {
+  style: {
+    fontSize: 13,
+    flexShrink: 0
+  }
+}, LOG_TAB_ICONS[e.tab] || '📌'), React.createElement("div", {
+  style: {
+    flex: 1,
+    minWidth: 0
+  }
+}, kopf && React.createElement("div", {
+  className: "log-kopf"
+}, kopf), React.createElement("div", {
+  className: "log-was"
+}, e.action), e.details && Object.keys(e.details).length > 0 && React.createElement("div", {
+  className: "log-mehr"
+}, logEinzelheiten(e.details).join(' · '))), React.createElement("div", {
+  className: "log-wann"
+}, React.createElement("div", null, logZeit(e.created_at)), e.user_name && React.createElement("div", {
+  className: "log-wer"
+}, e.user_name)));
 const LogTab = ({
   charId,
   isDmMode
@@ -1507,10 +1606,7 @@ const LogTab = ({
   const [entries, setEntries] = React.useState([]);
   const [loading, setLoading] = React.useState(false);
   const [search, setSearch] = React.useState('');
-  const [tabFilter, setTabFilter] = React.useState([]);
-  const [tabExclude, setTabExclude] = React.useState([]);
-  const tabFilterRef = React.useRef([]);
-  const tabExcludeRef = React.useRef([]);
+  const [marken, setMarken] = React.useState({});
   React.useEffect(() => {
     if (!charId) return;
     setLoading(true);
@@ -1535,21 +1631,13 @@ const LogTab = ({
   }, [charId]);
   const q = search.toLowerCase();
   const dmCharIds = new Set(JSON.parse(localStorage.getItem('dnd_chars') || '[]').filter(c => c.dmOnly === true).map(c => c.id));
+  const nur = logNur(marken);
   const filtered = entries.filter(e => {
     if (!isDmMode && dmCharIds.has(e.char_id)) return false;
-    if (tabFilter.length > 0 && !tabFilter.includes(e.tab)) return false;
-    if (tabExclude.length > 0 && tabExclude.includes(e.tab)) return false;
+    if (marken[e.tab] === 'ohne' || nur.length && !nur.includes(e.tab)) return false;
     if (q && !e.action.toLowerCase().includes(q)) return false;
     return true;
   });
-  const fmt = ts => new Date(ts.replace(' ', 'T') + 'Z').toLocaleString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-  const tabColor = t => LOG_TAB_FARBEN[t] || 'var(--border-bright)';
   return React.createElement("div", null, React.createElement("div", {
     className: "section-title",
     style: {
@@ -1572,50 +1660,12 @@ const LogTab = ({
     value: search,
     onChange: e => setSearch(e.target.value)
   })), React.createElement("div", {
-    className: "marken-reihe",
     style: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: 4,
       marginBottom: 10
     }
-  }, LOG_TABS.map(t => {
-    const inc = tabFilter.includes(t);
-    const exc = tabExclude.includes(t);
-    return React.createElement("button", {
-      key: t,
-      onClick: () => {
-        const curInc = tabFilterRef.current.includes(t);
-        const curExc = tabExcludeRef.current.includes(t);
-        if (!curInc && !curExc) {
-          tabFilterRef.current = [...tabFilterRef.current, t];
-          setTabFilter([...tabFilterRef.current]);
-        } else if (curInc) {
-          tabFilterRef.current = tabFilterRef.current.filter(x => x !== t);
-          setTabFilter([...tabFilterRef.current]);
-          tabExcludeRef.current = [...tabExcludeRef.current, t];
-          setTabExclude([...tabExcludeRef.current]);
-        } else {
-          tabExcludeRef.current = tabExcludeRef.current.filter(x => x !== t);
-          setTabExclude([...tabExcludeRef.current]);
-        }
-      },
-      title: inc ? 'Klicken zum Ausschließen' : exc ? 'Klicken zum Zurücksetzen' : 'Klicken zum Einschließen',
-      style: {
-        padding: '3px 8px',
-        borderRadius: 12,
-        fontFamily: "'Roboto Condensed',sans-serif",
-        fontSize: 9,
-        cursor: 'pointer',
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
-        border: '1px solid',
-        background: inc ? 'var(--gold)' : exc ? 'rgba(200,60,60,0.25)' : 'var(--bg-card)',
-        borderColor: inc ? 'var(--gold)' : exc ? '#c83c3c' : 'var(--border)',
-        color: inc ? 'var(--bg-deep)' : exc ? '#e07070' : 'var(--text-muted)',
-        textDecoration: exc ? 'line-through' : 'none'
-      }
-    }, LOG_TAB_ICONS[t] || '📌', " ", t);
+  }, React.createElement(LogMarken, {
+    marken: marken,
+    onMarken: setMarken
   })), loading && React.createElement("div", {
     style: {
       color: 'var(--text-muted)',
@@ -1634,55 +1684,10 @@ const LogTab = ({
       flexDirection: 'column',
       gap: 4
     }
-  }, filtered.map((e, i) => React.createElement("div", {
-    key: i,
-    style: {
-      display: 'flex',
-      gap: 8,
-      padding: '7px 10px',
-      background: 'var(--bg-card)',
-      borderRadius: 4,
-      borderLeft: '3px solid ' + tabColor(e.tab),
-      alignItems: 'flex-start'
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 13,
-      flexShrink: 0
-    }
-  }, LOG_TAB_ICONS[e.tab] || '📌'), React.createElement("div", {
-    style: {
-      flex: 1,
-      minWidth: 0
-    }
-  }, React.createElement("div", {
-    style: {
-      fontFamily: "'Roboto Condensed',sans-serif",
-      fontSize: 11,
-      color: 'var(--text-primary)',
-      lineHeight: 1.3
-    }
-  }, e.action), e.details && Object.keys(e.details).length > 0 && React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: 'var(--text-muted)',
-      marginTop: 2
-    }
-  }, logEinzelheiten(e.details).join(' · '))), React.createElement("div", {
-    style: {
-      fontFamily: "'Roboto Condensed',sans-serif",
-      fontSize: 9,
-      color: 'var(--text-muted)',
-      whiteSpace: 'nowrap',
-      flexShrink: 0,
-      textAlign: 'right'
-    }
-  }, React.createElement("div", null, fmt(e.created_at)), e.user_name && React.createElement("div", {
-    style: {
-      color: 'var(--gold-dim)',
-      marginTop: 2
-    }
-  }, e.user_name))))));
+  }, filtered.map((e, i) => React.createElement(LogZeile, {
+    key: e.id || i,
+    e: e
+  }))));
 };
 
 // ==== js/src/2b-gegner.jsx ====
@@ -7709,6 +7714,33 @@ const K_VORLAGEN = [{
   h: 24
 }];
 const K_PLATZHALTER = '    A  B  C  D\n 1  .  .  #  .\n 2  .  #  #  .';
+const KartenRaster = ({
+  karte,
+  feld,
+  mitBild,
+  zelle
+}) => React.createElement("div", {
+  className: 'kk-raster' + (mitBild ? ' mit-bild' : ''),
+  style: {
+    '--kk-feld': feld + 'px',
+    gridTemplateColumns: 'auto repeat(' + karte.breite + ', var(--kk-feld))'
+  }
+}, React.createElement("span", {
+  className: "kk-ecke"
+}), Array.from({
+  length: karte.breite
+}, (_, x) => React.createElement("span", {
+  className: "kk-spalte",
+  key: 's' + x
+}, kSpalte(x))), Array.from({
+  length: karte.hoehe
+}, (_, y) => React.createElement(React.Fragment, {
+  key: 'z' + y
+}, React.createElement("span", {
+  className: "kk-zeile"
+}, y + 1), Array.from({
+  length: karte.breite
+}, (_, x) => zelle(x, y)))));
 const KarteZelle = ({
   x,
   y,
@@ -8014,43 +8046,27 @@ const KarteFeld = ({
       top: (karte.bildY || 0) + '%',
       width: (karte.bildZoom || 100) + '%'
     }
-  }), React.createElement("div", {
-    className: 'kk-raster' + (karte.bild ? ' mit-bild' : ''),
-    style: {
-      '--kk-feld': zoom.feld + 'px',
-      gridTemplateColumns: 'auto repeat(' + karte.breite + ', var(--kk-feld))'
+  }), React.createElement(KartenRaster, {
+    karte: karte,
+    feld: zoom.feld,
+    mitBild: !!karte.bild,
+    zelle: (x, y) => {
+      const f = belegt.get(y * karte.breite + x);
+      return React.createElement(KarteZelle, {
+        key: x + ':' + y,
+        x: x,
+        y: y,
+        zeichen: karteFeld(karte, x, y),
+        figur: f,
+        dran: !!(f && amZug && f.id === amZug.id),
+        gewaehlt: !!(werkzeug && werkzeug.art === 'figur' && f && f.id === werkzeug.id),
+        versteckt: !!(f && karte.zeigen && karteIstVerborgen(karte, f.id)),
+        mass: vonFeld ? messen(x, y) : null,
+        onKlick: klick,
+        onZeigen: vonFeld ? zeigen : null
+      });
     }
-  }, React.createElement("span", {
-    className: "kk-ecke"
-  }), Array.from({
-    length: karte.breite
-  }, (_, x) => React.createElement("span", {
-    className: "kk-spalte",
-    key: 's' + x
-  }, kSpalte(x))), Array.from({
-    length: karte.hoehe
-  }, (_, y) => React.createElement(React.Fragment, {
-    key: 'z' + y
-  }, React.createElement("span", {
-    className: "kk-zeile"
-  }, y + 1), Array.from({
-    length: karte.breite
-  }, (_, x) => {
-    const f = belegt.get(y * karte.breite + x);
-    return React.createElement(KarteZelle, {
-      key: x + ':' + y,
-      x: x,
-      y: y,
-      zeichen: karteFeld(karte, x, y),
-      figur: f,
-      dran: !!(f && amZug && f.id === amZug.id),
-      gewaehlt: !!(werkzeug && werkzeug.art === 'figur' && f && f.id === werkzeug.id),
-      versteckt: !!(f && karte.zeigen && karteIstVerborgen(karte, f.id)),
-      mass: vonFeld ? messen(x, y) : null,
-      onKlick: klick,
-      onZeigen: vonFeld ? zeigen : null
-    });
-  })))))), React.createElement("div", {
+  }))), React.createElement("div", {
     className: "kk-ablage"
   }, React.createElement("div", {
     className: "kk-label"
@@ -8243,36 +8259,19 @@ const KarteSchau = ({
     className: "kk-raster-kasten",
     ref: zoom.kasten,
     onWheel: zoom.rad
-  }, React.createElement("div", {
-    className: "kk-raster",
-    style: {
-      '--kk-feld': zoom.feld + 'px',
-      gridTemplateColumns: 'auto repeat(' + karte.breite + ', var(--kk-feld))'
+  }, React.createElement(KartenRaster, {
+    karte: karte,
+    feld: zoom.feld,
+    zelle: (x, y) => {
+      const f = belegt.get(y * karte.breite + x);
+      const z = karteFeld(karte, x, y);
+      return React.createElement("span", {
+        key: x + ':' + y,
+        className: 'kk-feld' + (f ? ' figur ' + (f.art === 'held' ? 'held' : 'gegner') + (karteSchwebt(f) ? ' hoch' : '') : ' g' + K_ZEICHEN.indexOf(z)),
+        title: karteName(x, y) + ' · ' + (f ? f.name : kArt(z).name) + (karteSchwebt(f) ? ' · Höhe ' + karteHoeheText(f.h) : '')
+      }, f ? f.k : z === K_BODEN ? '' : z);
     }
-  }, React.createElement("span", {
-    className: "kk-ecke"
-  }), Array.from({
-    length: karte.breite
-  }, (_, x) => React.createElement("span", {
-    className: "kk-spalte",
-    key: 's' + x
-  }, kSpalte(x))), Array.from({
-    length: karte.hoehe
-  }, (_, y) => React.createElement(React.Fragment, {
-    key: 'z' + y
-  }, React.createElement("span", {
-    className: "kk-zeile"
-  }, y + 1), Array.from({
-    length: karte.breite
-  }, (_, x) => {
-    const f = belegt.get(y * karte.breite + x);
-    const z = karteFeld(karte, x, y);
-    return React.createElement("span", {
-      key: x + ':' + y,
-      className: 'kk-feld' + (f ? ' figur ' + (f.art === 'held' ? 'held' : 'gegner') + (karteSchwebt(f) ? ' hoch' : '') : ' g' + K_ZEICHEN.indexOf(z)),
-      title: karteName(x, y) + ' · ' + (f ? f.name : kArt(z).name) + (karteSchwebt(f) ? ' · Höhe ' + karteHoeheText(f.h) : '')
-    }, f ? f.k : z === K_BODEN ? '' : z);
-  }))))), React.createElement("div", {
+  })), React.createElement("div", {
     className: "kk-schau-fuss"
   }, "1 Feld = ", String(karte.feldMeter || K_METER).replace('.', ','), " m \xB7 diagonal z\xE4hlt eins.", Object.keys(karte.figuren || {}).some(id => karteSchwebt(karte.figuren[id])) ? ' Ein Häkchen an der Ecke heißt: die Figur ist über dem Boden — wie hoch, sagt der Zeiger.' : '', ' ', "Was die Spielleitung nicht zeigt, steht hier nicht."));
 };
@@ -9971,15 +9970,6 @@ const WirtSagt = ({
 }) => React.createElement("div", {
   className: "tisch-wirt"
 }, spruch ? React.createElement("span", null, "\uD83E\uDDD4 ", spruch) : null);
-const WAEHRUNG_GOLD = (lesen, schreiben) => ({
-  name: 'Goldmünzen',
-  kurz: '◉',
-  gold: true,
-  leiter: [1, 2, 5, 10],
-  lesen,
-  schreiben,
-  zuletzt: () => null
-});
 const geraetLesen = heldId => {
   const d = beutelLesen();
   const b = d.beutel || {};
@@ -10034,7 +10024,13 @@ const radZiel = (k, aktuell) => {
 const RISIKO_STUFEN = 5;
 const LEITER_TAKT = 170;
 const LEITER_HALT = 750;
-const LEITER_FELDER = 8;
+const neuesRisiko = (art, betrag) => ({
+  art,
+  betrag,
+  stufe: 0,
+  aus: false,
+  letztes: null
+});
 const RisikoFenster = ({
   risiko,
   setRisiko,
@@ -10098,7 +10094,6 @@ const RisikoFenster = ({
     const gut = gezogen === farbe;
     setRisiko(r => ({
       ...r,
-      gezogen,
       verlauf: [gezogen, ...(r.verlauf || [])].slice(0, 5),
       letztes: gut ? 'gut' : 'schlecht',
       betrag: gut ? r.betrag * 2 : 0,
@@ -10415,17 +10410,7 @@ const AutomatTisch = ({
     if (einsatzRisiko <= 0) return;
     setMarken(marken - einsatzRisiko);
     setRiskierbar(0);
-    setRisiko({
-      art,
-      betrag: einsatzRisiko,
-      stufe: 0,
-      aus: false,
-      letztes: null,
-      laeuft: art === 'leiter',
-      pos: 0,
-      ziel: Math.floor(Math.random() * LEITER_FELDER),
-      gezogen: null
-    });
+    setRisiko(neuesRisiko(art, einsatzRisiko));
   };
   React.useEffect(() => {
     if (!ergebnis || ergebnis.gewinn <= 0) {
@@ -11296,10 +11281,6 @@ const BlackjackTisch = ({
     }
     setMeldung(ja ? 'Versichert. Der Wirt hat keinen Blackjack.' : '');
   };
-  const setzeHand = (i, p) => setHaende(hs => hs.map((h, j) => j === i ? {
-    ...h,
-    ...p
-  } : h));
   const weiter = (hs, i) => {
     let n = i;
     while (n < hs.length && hs[n].fertig) n++;
@@ -13532,7 +13513,6 @@ const pkRat1 = (hand, tisch) => {
   }
   return summe / faelle > -2;
 };
-const pkPasstNicht = blatt => blatt[0] < 4;
 const PokerTisch = ({
   cfg,
   marken,
@@ -14507,6 +14487,222 @@ const WalzenTafel = ({
     className: "automat-fussnote"
   }, "Zehn Linien, immer alle. Gewertet wird von links ab der ersten Walze, ohne L\xFCcke; je Linie z\xE4hlt nur der beste Gewinn. Der Einsatz auf der Leiste ist der Gesamteinsatz \u2014 eine Linie bekommt ein Zehntel davon, und die Vielfachen oben beziehen sich darauf. Verstreute Zeichen z\xE4hlen irgendwo auf dem Feld und rechnen \xFCber den ganzen Einsatz."), kinder));
 };
+const useWalzenTisch = ({
+  symbole,
+  walzen,
+  haeufigkeit,
+  vorlauf,
+  cfg,
+  marken,
+  zahlen,
+  onLaeuft,
+  rechne,
+  danach,
+  dauer,
+  zuerst,
+  belegt,
+  autoWartet
+}) => {
+  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
+  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
+  const bauen = feld => [0, 1, 2, 3, 4].map(w => wBandBauen(feld, w, vorlauf ? vorlauf[w] : symbole, Math.random));
+  const [baender, setBaender] = React.useState(() => bauen(wZiehen(walzen, Math.random)));
+  const [dreh, setDreh] = React.useState(0);
+  const [ergebnis, setErgebnis] = React.useState(null);
+  const [frei, setFrei] = React.useState(null);
+  const [riskierbar, setRiskierbar] = React.useState(0);
+  const [risiko, setRisiko] = React.useState(null);
+  const {
+    laeuft,
+    starten,
+    reduziert
+  } = useWalzenLauf();
+  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
+  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
+  React.useEffect(() => {
+    if (onLaeuft) onLaeuft(laeuft || !!belegt);
+  }, [laeuft, belegt]);
+  React.useEffect(() => {
+    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
+  }, [einsaetze]);
+  const quote = React.useMemo(() => wQuote(haeufigkeit, symbole), [symbole]);
+  const imFrei = !!(frei && frei.uebrig > 0);
+  const kannDrehen = !laeuft && !belegt && !risiko && (imFrei || marken >= einsatz);
+  const drehen = () => {
+    if (!kannDrehen) return;
+    const gezogen = wZiehen(walzen, Math.random);
+    const e = rechne(gezogen, einsatz, imFrei ? frei : null);
+    const gewinn = Math.round(e.gewinn);
+    if (!imFrei) zahlen(-einsatz);
+    setBaender(bauen(e.feld));
+    setErgebnis(null);
+    setRiskierbar(0);
+    setRisiko(null);
+    setDreh(d => d + 1);
+    starten(() => {
+      zahlen(gewinn);
+      setErgebnis({
+        ...e,
+        gewinn
+      });
+      setRiskierbar(imFrei ? 0 : gewinn);
+      if (danach) danach(e, gewinn, gezogen, imFrei);
+    }, dauer ? dauer(e) : undefined);
+  };
+  const weiter = darfZahlen => {
+    const vorab = zuerst && zuerst();
+    if (vorab !== undefined && vorab !== false && vorab !== null) return vorab === 'warten' ? null : vorab;
+    if (frei && frei.uebrig <= 0) {
+      setFrei(null);
+      return 'frei';
+    }
+    if (imFrei) {
+      drehen();
+      return 'frei';
+    }
+    if (!darfZahlen || !kannDrehen) return null;
+    drehen();
+    return 'bezahlt';
+  };
+  const lauf = useAutolauf(!laeuft && !risiko && !autoWartet, weiter, ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
+  const risikoStarten = art => {
+    if (riskierbar <= 0 || risiko) return;
+    zahlen(-riskierbar);
+    setRiskierbar(0);
+    setRisiko(neuesRisiko(art, riskierbar));
+  };
+  return {
+    symbole,
+    einsaetze,
+    einsatz,
+    setEinsatz,
+    baender,
+    dreh,
+    ergebnis,
+    frei,
+    setFrei,
+    riskierbar,
+    risiko,
+    setRisiko,
+    risikoStarten,
+    laeuft,
+    reduziert,
+    zeigeLinie,
+    zaehler,
+    quote,
+    imFrei,
+    kannDrehen,
+    drehen,
+    lauf,
+    zahlen,
+    leuchtet: laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie)
+  };
+};
+const WalzenFreiLeiste = ({
+  frei,
+  zeichen,
+  titel,
+  unter
+}) => React.createElement("div", {
+  className: "frei-leiste"
+}, React.createElement("span", {
+  className: "frei-zeichen"
+}, zeichen ? wZeichen(zeichen) : ''), React.createElement("span", {
+  className: "frei-text"
+}, React.createElement("b", null, titel), React.createElement("i", null, unter)), React.createElement("span", {
+  className: "frei-zahl"
+}, frei.uebrig > 0 ? frei.uebrig : 0, React.createElement("i", null, frei.uebrig === 1 ? 'Freispiel' : 'Freispiele')));
+const WalzenTisch = ({
+  t,
+  kopf,
+  schirm,
+  kasten,
+  laufText,
+  gewinnText,
+  nichtsText,
+  dazu,
+  schluss,
+  freiZeichen,
+  kinder
+}) => {
+  const {
+    ergebnis: e,
+    laeuft,
+    frei,
+    imFrei,
+    lauf,
+    zeigeLinie
+  } = t;
+  const linie = e && e.treffer.length > 1 && zeigeLinie >= 0 ? e.treffer[zeigeLinie] : null;
+  return React.createElement(React.Fragment, null, t.risiko && React.createElement(RisikoFenster, {
+    risiko: t.risiko,
+    setRisiko: t.setRisiko,
+    onNehmen: b => {
+      t.zahlen(b);
+      t.setRisiko(null);
+    },
+    onTeilen: b => t.zahlen(b),
+    onSchliessen: () => t.setRisiko(null)
+  }), React.createElement("div", {
+    className: "automat-mitte aut-mitte"
+  }, React.createElement("div", {
+    className: 'automat-kasten walzen-kasten' + (kasten ? ' ' + kasten : '')
+  }, kopf, React.createElement(WalzenSchirm, _extends({
+    baender: t.baender,
+    symbole: t.symbole,
+    dreh: t.dreh,
+    laeuft: laeuft,
+    leuchtet: t.leuchtet
+  }, schirm)), React.createElement("div", {
+    className: "automat-meldung",
+    "aria-live": "polite"
+  }, laeuft ? laufText || React.createElement("span", {
+    className: "leise"
+  }, "\u2026") : !e ? React.createElement("span", {
+    className: "leise"
+  }, "Einsatz w\xE4hlen und drehen.") : e.gewinn > 0 ? React.createElement(React.Fragment, null, React.createElement("b", {
+    className: "gewinn"
+  }, "+", t.zaehler), React.createElement("span", {
+    className: "leise"
+  }, gewinnText || (linie ? linie.name + ' · ' + linie.sym.name + ' ×' + linie.laenge + '  (' + (zeigeLinie + 1) + ' von ' + e.treffer.length + ')' : e.treffer.map(x => x.name + ' · ' + x.sym.name).join('   ')))) : React.createElement("span", {
+    className: "leise"
+  }, nichtsText || 'Nichts. Nochmal.'), !laeuft && dazu), frei && frei.uebrig <= 0 && React.createElement("div", {
+    className: "frei-schluss"
+  }, React.createElement("span", null, schluss, " Zusammen ", React.createElement("b", null, frei.gesamt), "."), React.createElement("button", {
+    className: "risiko-knopf",
+    onClick: () => t.setFrei(null)
+  }, "Verstanden")), React.createElement("div", {
+    className: "automat-einsatz"
+  }, React.createElement("span", {
+    className: "automat-label"
+  }, "Einsatz"), t.einsaetze.map(n => React.createElement("button", {
+    key: n,
+    className: 'automat-chip' + (t.einsatz === n ? ' aktiv' : ''),
+    disabled: imFrei || !!lauf.auto,
+    onClick: () => t.setEinsatz(n)
+  }, n))), React.createElement("button", {
+    className: 'automat-hebel' + (imFrei ? ' frei' : ''),
+    disabled: !t.kannDrehen || !!lauf.auto,
+    onClick: t.drehen
+  }, laeuft ? 'Läuft…' : imFrei ? freiZeichen + ' Freidreh · noch ' + frei.uebrig : t.kannDrehen ? 'Drehen · ' + t.einsatz : 'Zu wenig im Beutel'), React.createElement(AutolaufLeiste, {
+    lauf: lauf,
+    gesperrt: !t.kannDrehen
+  }), t.riskierbar > 0 && !laeuft && !t.risiko && !lauf.auto && !imFrei && React.createElement("div", {
+    className: "risiko-angebot"
+  }, React.createElement("span", {
+    className: "risiko-angebot-text"
+  }, t.riskierbar, " setzen?"), React.createElement("button", {
+    className: "risiko-knopf",
+    onClick: () => t.risikoStarten('leiter')
+  }, "\uD83E\uDE9C Leiter"), React.createElement("button", {
+    className: "risiko-knopf",
+    onClick: () => t.risikoStarten('karte')
+  }, "\uD83C\uDCA0 Rabe oder Rose"))), React.createElement(WalzenTafel, {
+    symbole: t.symbole,
+    quote: t.quote,
+    kinder: kinder
+  })));
+};
 
 // ==== js/src/2f8-buch.jsx ====
 const BUCH_FREISPIELE = 10;
@@ -14783,75 +14979,54 @@ const BuchTisch = ({
   onLaeuft
 }) => {
   const symbole = React.useMemo(() => wSymboleAus(BUCH_SYMBOLE, cfg && cfg.buchSymbole), [cfg]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [feld, setFeld] = React.useState(() => wZiehen(BUCH_BAENDER, Math.random));
-  const [baender, setBaender] = React.useState(() => [0, 1, 2, 3, 4].map(w => wBandBauen(feld, w, symbole, Math.random)));
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
-  const [frei, setFrei] = React.useState(null);
   const [blaettert, setBlaettert] = React.useState(null);
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-  const {
-    laeuft,
-    starten,
-    reduziert
-  } = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-  React.useEffect(() => {
-    if (onLaeuft) onLaeuft(laeuft || !!blaettert);
-  }, [laeuft, blaettert]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-  const quote = React.useMemo(() => wQuote(BUCH_HAEUFIGKEIT, symbole), [symbole]);
-  const imFrei = !!(frei && frei.uebrig > 0);
-  const kannDrehen = !laeuft && !blaettert && !risiko && (imFrei || marken >= einsatz);
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const neuesFeld = wZiehen(BUCH_BAENDER, Math.random);
-    const sonderK = imFrei ? frei.sonderK : null;
-    const e = buchDreh(neuesFeld, symbole, einsatz, sonderK);
-    const buecher = buchZahl(neuesFeld, symbole);
-    const gewinn = Math.round(e.gewinn);
-    if (!imFrei) zahlen(-einsatz);
-    setFeld(e.feld);
-    setBaender([0, 1, 2, 3, 4].map(w => wBandBauen(e.feld, w, symbole, Math.random)));
-    setErgebnis(null);
-    setRiskierbar(0);
-    setRisiko(null);
-    setDreh(d => d + 1);
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({
-        ...e,
-        gewinn
-      });
-      setRiskierbar(imFrei ? 0 : gewinn);
+  const t = useWalzenTisch({
+    symbole,
+    walzen: BUCH_BAENDER,
+    haeufigkeit: BUCH_HAEUFIGKEIT,
+    cfg,
+    marken,
+    zahlen,
+    onLaeuft,
+    belegt: !!blaettert,
+    autoWartet: !!blaettert && !blaettert.steht,
+    zuerst: () => {
+      if (!blaettert) return null;
+      if (!blaettert.steht) return 'warten';
+      rundeStarten();
+      return 'frei';
+    },
+    rechne: (gezogen, einsatz, frei) => buchDreh(gezogen, symbole, einsatz, frei ? frei.sonderK : null),
+    danach: (e, gewinn, gezogen, imFrei) => {
+      const ausgeloest = buchZahl(gezogen, symbole) >= BUCH_AUSLOESER;
       if (imFrei) {
-        const dazu = buecher >= BUCH_AUSLOESER ? BUCH_FREISPIELE : 0;
-        setFrei(f => f && {
+        const dazu = ausgeloest ? BUCH_FREISPIELE : 0;
+        t.setFrei(f => f && {
           ...f,
           uebrig: f.uebrig - 1 + dazu,
           gesamt: f.gesamt + gewinn,
           neu: dazu
         });
-      } else if (buecher >= BUCH_AUSLOESER) {
+      } else if (ausgeloest) {
         blaettern();
       }
-    });
-  };
+    }
+  });
+  const {
+    frei,
+    ergebnis,
+    laeuft
+  } = t;
+  const runde = sonderK => t.setFrei({
+    uebrig: BUCH_FREISPIELE,
+    sonderK,
+    gesamt: 0,
+    neu: 0
+  });
   const blaettern = () => {
     const sonderK = symbole[Math.floor(Math.random() * symbole.length)].k;
-    if (reduziert) {
-      setFrei({
-        uebrig: BUCH_FREISPIELE,
-        sonderK,
-        gesamt: 0,
-        neu: 0
-      });
+    if (t.reduziert) {
+      runde(sonderK);
       return;
     }
     let i = 0;
@@ -14879,66 +15054,15 @@ const BuchTisch = ({
     }, BUCH_BLAETTER_TAKT);
   };
   const rundeStarten = () => {
-    const sonderK = blaettert.sonderK;
+    const {
+      sonderK
+    } = blaettert;
     setBlaettert(null);
-    setFrei({
-      uebrig: BUCH_FREISPIELE,
-      sonderK,
-      gesamt: 0,
-      neu: 0
-    });
+    runde(sonderK);
   };
-  const weiter = darfZahlen => {
-    if (blaettert) {
-      if (!blaettert.steht) return null;
-      rundeStarten();
-      return 'frei';
-    }
-    if (frei && frei.uebrig <= 0) {
-      setFrei(null);
-      return 'frei';
-    }
-    if (imFrei) {
-      drehen();
-      return 'frei';
-    }
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko && !(blaettert && !blaettert.steht), weiter, ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-  const risikoStarten = (art, halb) => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    const setzen = halb ? Math.floor(gesamt / 2) : gesamt;
-    if (setzen <= 0) return;
-    zahlen(-setzen);
-    setRiskierbar(0);
-    setRisiko({
-      art,
-      betrag: setzen,
-      stufe: 0,
-      aus: false,
-      letztes: null,
-      laeuft: art === 'leiter',
-      pos: 0,
-      ziel: Math.floor(Math.random() * LEITER_FELDER),
-      gezogen: null
-    });
-  };
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
   const gefuellt = !laeuft && ergebnis && ergebnis.walzen || [];
   const sonder = frei ? wSymbol(frei.sonderK, symbole) : null;
-  return React.createElement(React.Fragment, null, risiko && React.createElement(RisikoFenster, {
-    risiko: risiko,
-    setRisiko: setRisiko,
-    onNehmen: b => {
-      zahlen(b);
-      setRisiko(null);
-    },
-    onTeilen: b => zahlen(b),
-    onSchliessen: () => setRisiko(null)
-  }), blaettert && React.createElement("div", {
+  return React.createElement(React.Fragment, null, blaettert && React.createElement("div", {
     className: "rad-huelle"
   }, React.createElement("div", {
     className: "rad-fenster"
@@ -14960,80 +15084,29 @@ const BuchTisch = ({
     className: "automat-hebel",
     disabled: !blaettert.steht,
     onClick: rundeStarten
-  }, blaettert.steht ? BUCH_FREISPIELE + ' Freispiele' : 'Das Buch blättert…')))), React.createElement("div", {
-    className: "automat-mitte aut-mitte"
-  }, React.createElement("div", {
-    className: "automat-kasten walzen-kasten"
-  }, frei && React.createElement("div", {
-    className: "frei-leiste"
-  }, React.createElement("span", {
-    className: "frei-zeichen"
-  }, sonder ? wZeichen(sonder) : ''), React.createElement("span", {
-    className: "frei-text"
-  }, React.createElement("b", null, sonder ? sonder.name : ''), React.createElement("i", null, "Sonderzeichen dieser Runde")), React.createElement("span", {
-    className: "frei-zahl"
-  }, frei.uebrig > 0 ? frei.uebrig : 0, React.createElement("i", null, frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'))), React.createElement(WalzenSchirm, {
-    baender: baender,
-    symbole: symbole,
-    dreh: dreh,
-    laeuft: laeuft,
-    leuchtet: leuchtet,
-    gefuellt: gefuellt
-  }), React.createElement("div", {
-    className: "automat-meldung",
-    "aria-live": "polite"
-  }, laeuft ? React.createElement("span", {
-    className: "leise"
-  }, "\u2026") : !ergebnis ? React.createElement("span", {
-    className: "leise"
-  }, "Einsatz w\xE4hlen und drehen.") : ergebnis.gewinn > 0 ? React.createElement(React.Fragment, null, React.createElement("b", {
-    className: "gewinn"
-  }, "+", zaehler), React.createElement("span", {
-    className: "leise"
-  }, ergebnis.ausdehnung ? ergebnis.ausdehnung.sym.name + ' auf ' + ergebnis.ausdehnung.walzen.length + ' Walzen · alle zehn Linien' : ergebnis.treffer.length > 1 && zeigeLinie >= 0 ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name + ' ×' + ergebnis.treffer[zeigeLinie].laenge + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')' : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   '))) : React.createElement("span", {
-    className: "leise"
-  }, "Nichts. Nochmal."), ergebnis && ergebnis.streu.length > 0 && !laeuft && React.createElement("span", {
-    className: "vollbild"
-  }, "\uD83D\uDCDC ", ergebnis.streu[0].anzahl === 2 ? 'Zwei Bücher' : ergebnis.streu[0].anzahl + ' Bücher!'), frei && frei.neu > 0 && !laeuft && React.createElement("span", {
-    className: "freidreh"
-  }, "+", frei.neu, " nachgelegt")), frei && frei.uebrig <= 0 && React.createElement("div", {
-    className: "frei-schluss"
-  }, React.createElement("span", null, "Die Runde ist zu Ende. Zusammen ", React.createElement("b", null, frei.gesamt), "."), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => setFrei(null)
-  }, "Verstanden")), React.createElement("div", {
-    className: "automat-einsatz"
-  }, React.createElement("span", {
-    className: "automat-label"
-  }, "Einsatz"), einsaetze.map(n => React.createElement("button", {
-    key: n,
-    className: 'automat-chip' + (einsatz === n ? ' aktiv' : ''),
-    disabled: imFrei || !!lauf.auto,
-    onClick: () => setEinsatz(n)
-  }, n))), React.createElement("button", {
-    className: 'automat-hebel' + (imFrei ? ' frei' : ''),
-    disabled: !kannDrehen || !!lauf.auto,
-    onClick: drehen
-  }, laeuft ? 'Läuft…' : imFrei ? '📜 Freidreh · noch ' + frei.uebrig : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig ' + (marken >= 0 ? 'im Beutel' : '')), React.createElement(AutolaufLeiste, {
-    lauf: lauf,
-    gesperrt: !kannDrehen
-  }), riskierbar > 0 && !laeuft && !risiko && !lauf.auto && !imFrei && React.createElement("div", {
-    className: "risiko-angebot"
-  }, React.createElement("span", {
-    className: "risiko-angebot-text"
-  }, riskierbar, " setzen?"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('leiter', false)
-  }, "\uD83E\uDE9C Leiter"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('karte', false)
-  }, "\uD83C\uDCA0 Rabe oder Rose"))), React.createElement(WalzenTafel, {
-    symbole: symbole,
-    quote: quote,
+  }, blaettert.steht ? BUCH_FREISPIELE + ' Freispiele' : 'Das Buch blättert…')))), React.createElement(WalzenTisch, {
+    t: t,
+    schirm: {
+      gefuellt
+    },
+    freiZeichen: "\uD83D\uDCDC",
+    schluss: "Die Runde ist zu Ende.",
+    kopf: frei && React.createElement(WalzenFreiLeiste, {
+      frei: frei,
+      zeichen: sonder,
+      titel: sonder ? sonder.name : '',
+      unter: "Sonderzeichen dieser Runde"
+    }),
+    gewinnText: ergebnis && ergebnis.ausdehnung ? ergebnis.ausdehnung.sym.name + ' auf ' + ergebnis.ausdehnung.walzen.length + ' Walzen · alle zehn Linien' : '',
+    dazu: React.createElement(React.Fragment, null, ergebnis && ergebnis.streu.length > 0 && React.createElement("span", {
+      className: "vollbild"
+    }, "\uD83D\uDCDC ", ergebnis.streu[0].anzahl === 2 ? 'Zwei Bücher' : ergebnis.streu[0].anzahl + ' Bücher!'), frei && frei.neu > 0 && React.createElement("span", {
+      className: "freidreh"
+    }, "+", frei.neu, " nachgelegt")),
     kinder: React.createElement("p", {
       className: "automat-fussnote"
     }, React.createElement("b", null, "Das Kapitel"), " \u2014 ", BUCH_AUSLOESER, " B\xFCcher irgendwo auf dem Feld \xF6ffnen", ' ', BUCH_FREISPIELE, " Freispiele. Vorher bl\xE4ttert das Buch und bleibt bei einem Zeichen stehen. Liegt dieses Zeichen im Freispiel auf ", BUCH_MINDEST, ' ', "Walzen oder mehr, f\xFCllt es sie ganz aus und zahlt \xFCber alle zehn Linien \u2014 auch dann, wenn die Walzen nicht nebeneinander liegen. Drei B\xFCcher im Freispiel legen ", BUCH_FREISPIELE, " nach.")
-  })));
+  }));
 };
 
 // ==== js/src/2f9-arena.jsx ====
@@ -15305,180 +15378,59 @@ const ArenaTisch = ({
   onLaeuft
 }) => {
   const symbole = React.useMemo(() => wSymboleAus(ARENA_SYMBOLE, cfg && cfg.arenaSymbole), [cfg]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [feld, setFeld] = React.useState(() => wZiehen(ARENA_BAENDER, Math.random));
-  const [baender, setBaender] = React.useState(() => [0, 1, 2, 3, 4].map(w => wBandBauen(feld, w, symbole, Math.random)));
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
-  const [frei, setFrei] = React.useState(null);
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-  const {
-    laeuft,
-    starten
-  } = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-  React.useEffect(() => {
-    if (onLaeuft) onLaeuft(laeuft);
-  }, [laeuft]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-  const quote = React.useMemo(() => wQuote(ARENA_HAEUFIGKEIT, symbole), [symbole]);
-  const imFrei = !!(frei && frei.uebrig > 0);
-  const kannDrehen = !laeuft && !risiko && (imFrei || marken >= einsatz);
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const gezogen = wZiehen(ARENA_BAENDER, Math.random);
-    const e = arenaDreh(gezogen, symbole, einsatz, imFrei ? frei.klebt : null);
-    const hoerner = arenaZahl(gezogen, symbole);
-    const gewinn = Math.round(e.gewinn);
-    if (!imFrei) zahlen(-einsatz);
-    setFeld(e.feld);
-    setBaender([0, 1, 2, 3, 4].map(w => wBandBauen(e.feld, w, symbole, Math.random)));
-    setErgebnis(null);
-    setRiskierbar(0);
-    setRisiko(null);
-    setDreh(d => d + 1);
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({
-        ...e,
-        gewinn
-      });
-      setRiskierbar(imFrei ? 0 : gewinn);
+  const t = useWalzenTisch({
+    symbole,
+    walzen: ARENA_BAENDER,
+    haeufigkeit: ARENA_HAEUFIGKEIT,
+    cfg,
+    marken,
+    zahlen,
+    onLaeuft,
+    rechne: (gezogen, einsatz, frei) => arenaDreh(gezogen, symbole, einsatz, frei ? frei.klebt : null),
+    danach: (e, gewinn, gezogen, imFrei) => {
       if (imFrei) {
-        setFrei(f => f && {
+        t.setFrei(f => f && {
           ...f,
           uebrig: f.uebrig - 1,
           gesamt: f.gesamt + gewinn,
           klebt: e.klebt
         });
-      } else if (hoerner >= ARENA_AUSLOESER) {
-        setFrei({
+      } else if (arenaZahl(gezogen, symbole) >= ARENA_AUSLOESER) {
+        t.setFrei({
           uebrig: ARENA_FREISPIELE,
           gesamt: 0,
           klebt: []
         });
       }
-    });
-  };
-  const weiter = darfZahlen => {
-    if (frei && frei.uebrig <= 0) {
-      setFrei(null);
-      return 'frei';
     }
-    if (imFrei) {
-      drehen();
-      return 'frei';
-    }
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko, weiter, ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-  const risikoStarten = art => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    zahlen(-gesamt);
-    setRiskierbar(0);
-    setRisiko({
-      art,
-      betrag: gesamt,
-      stufe: 0,
-      aus: false,
-      letztes: null,
-      laeuft: art === 'leiter',
-      pos: 0,
-      ziel: Math.floor(Math.random() * LEITER_FELDER),
-      gezogen: null
-    });
-  };
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
+  });
+  const {
+    frei,
+    imFrei,
+    ergebnis,
+    laeuft
+  } = t;
   const klebt = React.useMemo(() => new Set(!laeuft && imFrei && ergebnis ? ergebnis.klebt : []), [laeuft, imFrei, ergebnis]);
-  return React.createElement(React.Fragment, null, risiko && React.createElement(RisikoFenster, {
-    risiko: risiko,
-    setRisiko: setRisiko,
-    onNehmen: b => {
-      zahlen(b);
-      setRisiko(null);
+  return React.createElement(WalzenTisch, {
+    t: t,
+    schirm: {
+      klebt
     },
-    onTeilen: b => zahlen(b),
-    onSchliessen: () => setRisiko(null)
-  }), React.createElement("div", {
-    className: "automat-mitte aut-mitte"
-  }, React.createElement("div", {
-    className: "automat-kasten walzen-kasten"
-  }, frei && React.createElement("div", {
-    className: "frei-leiste"
-  }, React.createElement("span", {
-    className: "frei-zeichen"
-  }, wZeichen(wSymbol('klinge', symbole))), React.createElement("span", {
-    className: "frei-text"
-  }, React.createElement("b", null, frei.klebt.length, " ", frei.klebt.length === 1 ? 'Torero steht' : 'Toreros stehen'), React.createElement("i", null, "sie bleiben bis zum letzten Dreh")), React.createElement("span", {
-    className: "frei-zahl"
-  }, frei.uebrig > 0 ? frei.uebrig : 0, React.createElement("i", null, frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'))), React.createElement(WalzenSchirm, {
-    baender: baender,
-    symbole: symbole,
-    dreh: dreh,
-    laeuft: laeuft,
-    leuchtet: leuchtet,
-    klebt: klebt
-  }), React.createElement("div", {
-    className: "automat-meldung",
-    "aria-live": "polite"
-  }, laeuft ? React.createElement("span", {
-    className: "leise"
-  }, "\u2026") : !ergebnis ? React.createElement("span", {
-    className: "leise"
-  }, "Einsatz w\xE4hlen und drehen.") : ergebnis.gewinn > 0 ? React.createElement(React.Fragment, null, React.createElement("b", {
-    className: "gewinn"
-  }, "+", zaehler), React.createElement("span", {
-    className: "leise"
-  }, ergebnis.treffer.length > 1 && zeigeLinie >= 0 ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name + ' ×' + ergebnis.treffer[zeigeLinie].laenge + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')' : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   '))) : React.createElement("span", {
-    className: "leise"
-  }, "Nichts. Nochmal."), ergebnis && !laeuft && ergebnis.streu.length > 0 && React.createElement("span", {
-    className: "vollbild"
-  }, "\uD83D\uDC02 Der Stier!")), frei && frei.uebrig <= 0 && React.createElement("div", {
-    className: "frei-schluss"
-  }, React.createElement("span", null, "Der Sand wird geharkt. Zusammen ", React.createElement("b", null, frei.gesamt), "."), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => setFrei(null)
-  }, "Verstanden")), React.createElement("div", {
-    className: "automat-einsatz"
-  }, React.createElement("span", {
-    className: "automat-label"
-  }, "Einsatz"), einsaetze.map(n => React.createElement("button", {
-    key: n,
-    className: 'automat-chip' + (einsatz === n ? ' aktiv' : ''),
-    disabled: imFrei || !!lauf.auto,
-    onClick: () => setEinsatz(n)
-  }, n))), React.createElement("button", {
-    className: 'automat-hebel' + (imFrei ? ' frei' : ''),
-    disabled: !kannDrehen || !!lauf.auto,
-    onClick: drehen
-  }, laeuft ? 'Läuft…' : imFrei ? '🐂 Freidreh · noch ' + frei.uebrig : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig im Beutel'), React.createElement(AutolaufLeiste, {
-    lauf: lauf,
-    gesperrt: !kannDrehen
-  }), riskierbar > 0 && !laeuft && !risiko && !lauf.auto && !imFrei && React.createElement("div", {
-    className: "risiko-angebot"
-  }, React.createElement("span", {
-    className: "risiko-angebot-text"
-  }, riskierbar, " setzen?"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('leiter')
-  }, "\uD83E\uDE9C Leiter"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('karte')
-  }, "\uD83C\uDCA0 Rabe oder Rose"))), React.createElement(WalzenTafel, {
-    symbole: symbole,
-    quote: quote,
+    freiZeichen: "\uD83D\uDC02",
+    schluss: "Der Sand wird geharkt.",
+    kopf: frei && React.createElement(WalzenFreiLeiste, {
+      frei: frei,
+      zeichen: wSymbol('klinge', symbole),
+      titel: frei.klebt.length + (frei.klebt.length === 1 ? ' Torero steht' : ' Toreros stehen'),
+      unter: "sie bleiben bis zum letzten Dreh"
+    }),
+    dazu: ergebnis && ergebnis.streu.length > 0 && React.createElement("span", {
+      className: "vollbild"
+    }, "\uD83D\uDC02 Der Stier!"),
     kinder: React.createElement("p", {
       className: "automat-fussnote"
     }, React.createElement("b", null, "Der Stier"), " \u2014 ", ARENA_AUSLOESER, " Stiere auf Walze 1, 3 und 5 \xF6ffnen", ' ', ARENA_FREISPIELE, " Freispiele. Anderswo liegt der Stier nicht, und je Walze z\xE4hlt einer. In den Freispielen bleibt jeder Torero, der f\xE4llt, bis zum letzten Dreh stehen und sammelt sich mit den anderen. Nachgelegt wird nicht: nach ", ARENA_FREISPIELE, " Drehungen ist die Runde zu Ende, gleich was f\xE4llt.")
-  })));
+  });
 };
 
 // ==== js/src/2fa-auge.jsx ====
@@ -15770,54 +15722,19 @@ const AugeTisch = ({
   onLaeuft
 }) => {
   const symbole = React.useMemo(() => wSymboleAus(AUGE_SYMBOLE, cfg && cfg.augeSymbole), [cfg]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [feld, setFeld] = React.useState(() => wZiehen(AUGE_BAENDER, Math.random));
-  const [baender, setBaender] = React.useState(() => [0, 1, 2, 3, 4].map(w => wBandBauen(feld, w, symbole, Math.random)));
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
-  const [frei, setFrei] = React.useState(null);
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-  const {
-    laeuft,
-    starten
-  } = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-  React.useEffect(() => {
-    if (onLaeuft) onLaeuft(laeuft);
-  }, [laeuft]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-  const quote = React.useMemo(() => wQuote(AUGE_HAEUFIGKEIT, symbole), [symbole]);
-  const imFrei = !!(frei && frei.uebrig > 0);
-  const kannDrehen = !laeuft && !risiko && (imFrei || marken >= einsatz);
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const gezogen = wZiehen(AUGE_BAENDER, Math.random);
-    const stufe = imFrei ? frei.stufe : 0;
-    const e = augeDreh(gezogen, symbole, einsatz, stufe);
-    const tore = augeZahl(e.roh, symbole);
-    const gewinn = Math.round(e.gewinn);
-    if (!imFrei) zahlen(-einsatz);
-    setFeld(e.feld);
-    setBaender([0, 1, 2, 3, 4].map(w => wBandBauen(e.feld, w, symbole, Math.random)));
-    setErgebnis(null);
-    setRiskierbar(0);
-    setRisiko(null);
-    setDreh(d => d + 1);
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({
-        ...e,
-        gewinn
-      });
-      setRiskierbar(imFrei ? 0 : gewinn);
+  const t = useWalzenTisch({
+    symbole,
+    walzen: AUGE_BAENDER,
+    haeufigkeit: AUGE_HAEUFIGKEIT,
+    cfg,
+    marken,
+    zahlen,
+    onLaeuft,
+    rechne: (gezogen, einsatz, frei) => augeDreh(gezogen, symbole, einsatz, frei ? frei.stufe : 0),
+    danach: (e, gewinn, gezogen, imFrei) => {
       if (imFrei) {
         const dazu = augeDazu(e.wilds);
-        setFrei(f => {
+        t.setFrei(f => {
           if (!f) return f;
           const gespielt = f.gespielt + 1;
           const uebrig = Math.max(0, Math.min(f.uebrig - 1 + dazu, AUGE_HOECHSTSPIELE - gespielt));
@@ -15831,8 +15748,8 @@ const AugeTisch = ({
             gerueckt: e.wilds
           };
         });
-      } else if (tore >= AUGE_AUSLOESER) {
-        setFrei({
+      } else if (augeZahl(e.roh, symbole) >= AUGE_AUSLOESER) {
+        t.setFrei({
           uebrig: AUGE_FREISPIELE,
           gespielt: 0,
           gesamt: 0,
@@ -15841,136 +15758,48 @@ const AugeTisch = ({
           gerueckt: 0
         });
       }
-    });
-  };
-  const weiter = darfZahlen => {
-    if (frei && frei.uebrig <= 0) {
-      setFrei(null);
-      return 'frei';
     }
-    if (imFrei) {
-      drehen();
-      return 'frei';
-    }
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko, weiter, ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-  const risikoStarten = art => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    zahlen(-gesamt);
-    setRiskierbar(0);
-    setRisiko({
-      art,
-      betrag: gesamt,
-      stufe: 0,
-      aus: false,
-      letztes: null,
-      laeuft: art === 'leiter',
-      pos: 0,
-      ziel: Math.floor(Math.random() * LEITER_FELDER),
-      gezogen: null
-    });
-  };
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
+  });
+  const {
+    frei,
+    ergebnis,
+    laeuft
+  } = t;
   const gefuellt = !laeuft && ergebnis && ergebnis.walzen || [];
   const unten = frei ? wSymbol(augeUnterstes(frei.stufe), symbole) : null;
-  return React.createElement(React.Fragment, null, risiko && React.createElement(RisikoFenster, {
-    risiko: risiko,
-    setRisiko: setRisiko,
-    onNehmen: b => {
-      zahlen(b);
-      setRisiko(null);
+  return React.createElement(WalzenTisch, {
+    t: t,
+    schirm: {
+      gefuellt
     },
-    onTeilen: b => zahlen(b),
-    onSchliessen: () => setRisiko(null)
-  }), React.createElement("div", {
-    className: "automat-mitte aut-mitte"
-  }, React.createElement("div", {
-    className: "automat-kasten walzen-kasten"
-  }, frei && React.createElement(React.Fragment, null, React.createElement("div", {
-    className: "frei-leiste"
-  }, React.createElement("span", {
-    className: "frei-zeichen"
-  }, wZeichen(wSymbol('waechter', symbole))), React.createElement("span", {
-    className: "frei-text"
-  }, React.createElement("b", null, frei.stufe === 0 ? 'Noch nichts veredelt' : (frei.stufe >= AUGE_HOECHSTE ? 'Die Leiter ist oben: ' : 'Unterstes Zeichen: ') + (unten ? unten.name : '')), React.createElement("i", null, "jeder Horus nimmt die unterste Sprosse")), React.createElement("span", {
-    className: "frei-zahl"
-  }, frei.uebrig > 0 ? frei.uebrig : 0, React.createElement("i", null, frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'))), React.createElement("div", {
-    className: "auge-leiter",
-    "aria-label": "Die Leiter"
-  }, AUGE_LEITER.map((k, i) => {
-    const s = wSymbol(k, symbole);
-    return React.createElement("span", {
-      key: k,
-      className: 'auge-sprosse' + (i < frei.stufe ? ' weg' : '') + (i === frei.stufe ? ' unten' : '')
-    }, s ? wZeichen(s) : '');
-  }))), React.createElement(WalzenSchirm, {
-    baender: baender,
-    symbole: symbole,
-    dreh: dreh,
-    laeuft: laeuft,
-    leuchtet: leuchtet,
-    gefuellt: gefuellt
-  }), React.createElement("div", {
-    className: "automat-meldung",
-    "aria-live": "polite"
-  }, laeuft ? React.createElement("span", {
-    className: "leise"
-  }, "\u2026") : !ergebnis ? React.createElement("span", {
-    className: "leise"
-  }, "Einsatz w\xE4hlen und drehen.") : ergebnis.gewinn > 0 ? React.createElement(React.Fragment, null, React.createElement("b", {
-    className: "gewinn"
-  }, "+", zaehler), React.createElement("span", {
-    className: "leise"
-  }, ergebnis.treffer.length > 1 && zeigeLinie >= 0 ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name + ' ×' + ergebnis.treffer[zeigeLinie].laenge + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')' : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   '))) : React.createElement("span", {
-    className: "leise"
-  }, "Nichts. Nochmal."), ergebnis && !laeuft && ergebnis.streu.length > 0 && React.createElement("span", {
-    className: "vollbild"
-  }, "\uD83D\uDD3A Die Pyramiden!"), ergebnis && !laeuft && !imFrei && ergebnis.wilds > 0 && !frei && React.createElement("span", {
-    className: "freidreh"
-  }, ergebnis.wilds === 1 ? 'Horus' : ergebnis.wilds + '× Horus'), frei && frei.neu > 0 && !laeuft && React.createElement("span", {
-    className: "freidreh"
-  }, "+", frei.neu, " Freidreh", frei.neu > 1 ? 'e' : '', frei.gerueckt > 0 && ' · ' + frei.gerueckt + ' Stufe' + (frei.gerueckt > 1 ? 'n' : '') + ' hoch')), frei && frei.uebrig <= 0 && React.createElement("div", {
-    className: "frei-schluss"
-  }, React.createElement("span", null, "Horus schlie\xDFt die Augen", frei.gespielt >= AUGE_HOECHSTSPIELE ? ' nach ' + AUGE_HOECHSTSPIELE + ' Drehungen' : '', ". Zusammen ", React.createElement("b", null, frei.gesamt), "."), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => setFrei(null)
-  }, "Verstanden")), React.createElement("div", {
-    className: "automat-einsatz"
-  }, React.createElement("span", {
-    className: "automat-label"
-  }, "Einsatz"), einsaetze.map(n => React.createElement("button", {
-    key: n,
-    className: 'automat-chip' + (einsatz === n ? ' aktiv' : ''),
-    disabled: imFrei || !!lauf.auto,
-    onClick: () => setEinsatz(n)
-  }, n))), React.createElement("button", {
-    className: 'automat-hebel' + (imFrei ? ' frei' : ''),
-    disabled: !kannDrehen || !!lauf.auto,
-    onClick: drehen
-  }, laeuft ? 'Läuft…' : imFrei ? '🔺 Freidreh · noch ' + frei.uebrig : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig im Beutel'), React.createElement(AutolaufLeiste, {
-    lauf: lauf,
-    gesperrt: !kannDrehen
-  }), riskierbar > 0 && !laeuft && !risiko && !lauf.auto && !imFrei && React.createElement("div", {
-    className: "risiko-angebot"
-  }, React.createElement("span", {
-    className: "risiko-angebot-text"
-  }, riskierbar, " setzen?"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('leiter')
-  }, "\uD83E\uDE9C Leiter"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('karte')
-  }, "\uD83C\uDCA0 Rabe oder Rose"))), React.createElement(WalzenTafel, {
-    symbole: symbole,
-    quote: quote,
+    freiZeichen: "\uD83D\uDD3A",
+    schluss: 'Horus schließt die Augen' + (frei && frei.gespielt >= AUGE_HOECHSTSPIELE ? ' nach ' + AUGE_HOECHSTSPIELE + ' Drehungen' : '') + '.',
+    kopf: frei && React.createElement(React.Fragment, null, React.createElement(WalzenFreiLeiste, {
+      frei: frei,
+      zeichen: wSymbol('waechter', symbole),
+      titel: frei.stufe === 0 ? 'Noch nichts veredelt' : (frei.stufe >= AUGE_HOECHSTE ? 'Die Leiter ist oben: ' : 'Unterstes Zeichen: ') + (unten ? unten.name : ''),
+      unter: "jeder Horus nimmt die unterste Sprosse"
+    }), React.createElement("div", {
+      className: "auge-leiter",
+      "aria-label": "Die Leiter"
+    }, AUGE_LEITER.map((k, i) => {
+      const s = wSymbol(k, symbole);
+      return React.createElement("span", {
+        key: k,
+        className: 'auge-sprosse' + (i < frei.stufe ? ' weg' : '') + (i === frei.stufe ? ' unten' : '')
+      }, s ? wZeichen(s) : '');
+    }))),
+    dazu: React.createElement(React.Fragment, null, ergebnis && ergebnis.streu.length > 0 && React.createElement("span", {
+      className: "vollbild"
+    }, "\uD83D\uDD3A Die Pyramiden!"), ergebnis && !frei && ergebnis.wilds > 0 && React.createElement("span", {
+      className: "freidreh"
+    }, ergebnis.wilds === 1 ? 'Horus' : ergebnis.wilds + '× Horus'), frei && frei.neu > 0 && React.createElement("span", {
+      className: "freidreh"
+    }, "+", frei.neu, " Freidreh", frei.neu > 1 ? 'e' : '', frei.gerueckt > 0 && ' · ' + frei.gerueckt + ' Stufe' + (frei.gerueckt > 1 ? 'n' : '') + ' hoch')),
     kinder: React.createElement("p", {
       className: "automat-fussnote"
     }, React.createElement("b", null, "Horus"), " \u2014 er liegt nur auf Walze 2, 3 und 4 und f\xFCllt die ganze Walze, auf der er f\xE4llt. Er zahlt selbst nichts, ersetzt aber jedes Zeichen au\xDFer der Pyramide. ", AUGE_AUSLOESER, " Pyramiden \xF6ffnen", ' ', AUGE_FREISPIELE, " Freispiele, und darin nimmt jeder Horus den untersten Buchstaben von den Walzen \u2014 J, dann Q, dann K \u2014, und alles r\xFCckt eine Stufe hoch, f\xFCr den Rest der Runde. Dazu ein Freidreh je Horus, zwei bei zweien, drei bei dreien, h\xF6chstens ", AUGE_HOECHSTSPIELE, " Drehungen.")
-  })));
+  });
 };
 
 // ==== js/src/2fb-hut.jsx ====
@@ -16270,74 +16099,27 @@ const HutTisch = ({
 }) => {
   const symbole = React.useMemo(() => wSymboleAus(HUT_SYMBOLE, cfg && cfg.hutSymbole), [cfg]);
   const vorlauf = React.useMemo(() => [0, 1, 2, 3, 4].map(w => symbole.filter(s => s.nurWalze === undefined || s.nurWalze === w)), [symbole]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [baender, setBaender] = React.useState(() => {
-    const feld = wZiehen(HUT_BAENDER, Math.random);
-    return [0, 1, 2, 3, 4].map(w => wBandBauen(feld, w, vorlauf[w], Math.random));
-  });
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
   const [unterwegs, setUnterwegs] = React.useState(null);
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
+  const t = useWalzenTisch({
+    symbole,
+    walzen: HUT_BAENDER,
+    haeufigkeit: HUT_HAEUFIGKEIT,
+    vorlauf,
+    cfg,
+    marken,
+    zahlen,
+    onLaeuft,
+    rechne: (gezogen, einsatz) => {
+      const e = hutDreh(gezogen, symbole, einsatz, Math.random);
+      setUnterwegs(e);
+      return e;
+    },
+    dauer: e => e.hut >= 0 ? hutZeitplan(e.gezogen).ende : undefined
+  });
   const {
-    laeuft,
-    starten
-  } = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-  React.useEffect(() => {
-    if (onLaeuft) onLaeuft(laeuft);
-  }, [laeuft]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-  const quote = React.useMemo(() => wQuote(HUT_HAEUFIGKEIT, symbole), [symbole]);
-  const kannDrehen = !laeuft && !risiko && marken >= einsatz;
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const e = hutDreh(wZiehen(HUT_BAENDER, Math.random), symbole, einsatz, Math.random);
-    const gewinn = Math.round(e.gewinn);
-    zahlen(-einsatz);
-    setBaender([0, 1, 2, 3, 4].map(w => wBandBauen(e.feld, w, vorlauf[w], Math.random)));
-    setErgebnis(null);
-    setRiskierbar(0);
-    setRisiko(null);
-    setUnterwegs(e);
-    setDreh(d => d + 1);
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({
-        ...e,
-        gewinn
-      });
-      setRiskierbar(gewinn);
-    }, e.hut >= 0 ? hutZeitplan(e.gezogen).ende : undefined);
-  };
-  const weiter = darfZahlen => {
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko, weiter, ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-  const risikoStarten = art => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    zahlen(-gesamt);
-    setRiskierbar(0);
-    setRisiko({
-      art,
-      betrag: gesamt,
-      stufe: 0,
-      aus: false,
-      letztes: null,
-      laeuft: art === 'leiter',
-      pos: 0,
-      ziel: Math.floor(Math.random() * LEITER_FELDER),
-      gezogen: null
-    });
-  };
+    ergebnis,
+    laeuft
+  } = t;
   const zauber = laeuft ? unterwegs : ergebnis;
   const wandel = React.useMemo(() => {
     if (!zauber || zauber.hut < 0) return null;
@@ -16352,90 +16134,36 @@ const HutTisch = ({
       zeit: hutZeitplan(zauber.gezogen)
     };
   }, [zauber]);
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
   const bildName = k => {
     const s = wSymbol(k, symbole);
     return s ? s.name : k;
   };
   const gezogenText = e => e.gezogen.map(bildName).join(' und ');
-  return React.createElement(React.Fragment, null, risiko && React.createElement(RisikoFenster, {
-    risiko: risiko,
-    setRisiko: setRisiko,
-    onNehmen: b => {
-      zahlen(b);
-      setRisiko(null);
+  return React.createElement(WalzenTisch, {
+    t: t,
+    kasten: "hut-kasten",
+    schirm: {
+      wandel,
+      art: laeuft && wandel ? 'zaubert' : ''
     },
-    onTeilen: b => zahlen(b),
-    onSchliessen: () => setRisiko(null)
-  }), React.createElement("div", {
-    className: "automat-mitte aut-mitte"
-  }, React.createElement("div", {
-    className: "automat-kasten walzen-kasten hut-kasten"
-  }, React.createElement(WalzenSchirm, {
-    baender: baender,
-    symbole: symbole,
-    dreh: dreh,
-    laeuft: laeuft,
-    leuchtet: leuchtet,
-    wandel: wandel,
-    art: laeuft && wandel ? 'zaubert' : ''
-  }), React.createElement("div", {
-    className: "automat-meldung",
-    "aria-live": "polite"
-  }, laeuft ? wandel ? React.createElement("span", {
-    className: "hut-ansage",
-    style: {
-      animationDelay: wandel.zeit.wackeln + 'ms'
-    }
-  }, "\uD83C\uDFA9 Der Hut wackelt \u2026", React.createElement("b", {
-    style: {
-      animationDelay: wandel.zeit.bild + 'ms'
-    }
-  }, " ", gezogenText(unterwegs), "!")) : React.createElement("span", {
-    className: "leise"
-  }, "\u2026") : !ergebnis ? React.createElement("span", {
-    className: "leise"
-  }, "Einsatz w\xE4hlen und drehen.") : ergebnis.gewinn > 0 ? React.createElement(React.Fragment, null, React.createElement("b", {
-    className: "gewinn"
-  }, "+", zaehler), React.createElement("span", {
-    className: "leise"
-  }, ergebnis.treffer.length > 1 && zeigeLinie >= 0 ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name + ' ×' + ergebnis.treffer[zeigeLinie].laenge + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')' : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   '))) : React.createElement("span", {
-    className: "leise"
-  }, ergebnis.hut >= 0 ? 'Der Zauber verpufft.' : 'Nichts. Nochmal.'), ergebnis && !laeuft && ergebnis.hut >= 0 && React.createElement("span", {
-    className: "freidreh"
-  }, "\uD83C\uDFA9 ", gezogenText(ergebnis), " \u2192 Gaukler", ' ', "(", ergebnis.verwandelt.length, " ", ergebnis.verwandelt.length === 1 ? 'Feld' : 'Felder', ")")), React.createElement("div", {
-    className: "automat-einsatz"
-  }, React.createElement("span", {
-    className: "automat-label"
-  }, "Einsatz"), einsaetze.map(n => React.createElement("button", {
-    key: n,
-    className: 'automat-chip' + (einsatz === n ? ' aktiv' : ''),
-    disabled: !!lauf.auto,
-    onClick: () => setEinsatz(n)
-  }, n))), React.createElement("button", {
-    className: "automat-hebel",
-    disabled: !kannDrehen || !!lauf.auto,
-    onClick: drehen
-  }, laeuft ? 'Läuft…' : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig im Beutel'), React.createElement(AutolaufLeiste, {
-    lauf: lauf,
-    gesperrt: !kannDrehen
-  }), riskierbar > 0 && !laeuft && !risiko && !lauf.auto && React.createElement("div", {
-    className: "risiko-angebot"
-  }, React.createElement("span", {
-    className: "risiko-angebot-text"
-  }, riskierbar, " setzen?"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('leiter')
-  }, "\uD83E\uDE9C Leiter"), React.createElement("button", {
-    className: "risiko-knopf",
-    onClick: () => risikoStarten('karte')
-  }, "\uD83C\uDCA0 Rabe oder Rose"))), React.createElement(WalzenTafel, {
-    symbole: symbole,
-    quote: quote,
+    laufText: wandel && React.createElement("span", {
+      className: "hut-ansage",
+      style: {
+        animationDelay: wandel.zeit.wackeln + 'ms'
+      }
+    }, "\uD83C\uDFA9 Der Hut wackelt \u2026", React.createElement("b", {
+      style: {
+        animationDelay: wandel.zeit.bild + 'ms'
+      }
+    }, " ", gezogenText(zauber), "!")),
+    nichtsText: ergebnis && ergebnis.hut >= 0 ? 'Der Zauber verpufft.' : '',
+    dazu: ergebnis && ergebnis.hut >= 0 && React.createElement("span", {
+      className: "freidreh"
+    }, "\uD83C\uDFA9 ", gezogenText(ergebnis), " \u2192 Gaukler", ' ', "(", ergebnis.verwandelt.length, " ", ergebnis.verwandelt.length === 1 ? 'Feld' : 'Felder', ")"),
     kinder: React.createElement("p", {
       className: "automat-fussnote"
     }, React.createElement("b", null, "Der Hut"), " \u2014 er liegt nur auf der mittleren Walze und ersetzt dort jedes Zeichen. F\xE4llt er, zieht der Gaukler ein Bild aus ihm heraus, manchmal zwei \u2014 eines, das gerade auf dem Feld liegt. Jedes Zeichen dieses Bildes wird zum Gaukler, auf allen Walzen, und der Gaukler ersetzt nicht nur, er zahlt auch selbst am meisten. Freispiele gibt es keine: der Zauber f\xE4llt im gew\xF6hnlichen Dreh, etwa jedes siebte Mal.")
-  })));
+  });
 };
 const WALZEN_AUTOMATEN = [{
   k: 'buch',
@@ -21291,6 +21019,40 @@ const tbNachFehler = (fehler, nr, versuche) => {
     tun: 'aufgeben'
   };
 };
+const tbHochladen = async (quelle, senden, onProzent) => {
+  const teile = tbTeile(quelle.groesse);
+  const upload = tbKennung();
+  let nr = 0,
+    versuche = 0,
+    schritte = 0,
+    antwort = null;
+  while (nr < teile.length) {
+    if (++schritte > teile.length * 4 + 8) throw new Error('Das Hochladen kommt nicht voran.');
+    const t = teile[nr];
+    if (onProzent) onProzent(tbProzent(t.von, quelle.groesse));
+    try {
+      const bytes = await tbStueckLesen(quelle, t.von, t.bis);
+      antwort = await senden({
+        upload,
+        nr,
+        gesamt: teile.length,
+        groesse: quelle.groesse,
+        daten: tbBase64(bytes)
+      });
+      nr++;
+      versuche = 0;
+    } catch (e) {
+      const weiter = tbNachFehler(e, nr, versuche);
+      if (weiter.tun === 'aufgeben') throw e;
+      if (weiter.tun === 'nochmal') {
+        versuche++;
+        await new Promise(r => setTimeout(r, weiter.warten));
+      }
+      nr = weiter.nr;
+    }
+  }
+  return antwort;
+};
 const tbVerkleinern = async datei => {
   const endung = tbEndung(datei);
   const tadel = tbTadel(datei);
@@ -21417,39 +21179,12 @@ const TagebuchFenster = ({
       try {
         setArbeitet(wer + ' wird vorbereitet …');
         const quelle = await tbVerkleinern(d);
-        const teile = tbTeile(quelle.groesse);
-        const upload = tbKennung();
         const titel = d.name.replace(/\.[^.]+$/, '').slice(0, 160);
-        let nr = 0,
-          versuche = 0,
-          schritte = 0;
-        while (nr < teile.length) {
-          if (++schritte > teile.length * 4 + 8) throw new Error('Das Hochladen kommt nicht voran.');
-          const t = teile[nr];
-          setArbeitet(wer + ' — ' + tbProzent(t.von, quelle.groesse) + ' %');
-          try {
-            const bytes = await tbStueckLesen(quelle, t.von, t.bis);
-            await onStueck(sitzung.id, {
-              upload,
-              nr,
-              gesamt: teile.length,
-              groesse: quelle.groesse,
-              endung: quelle.endung,
-              titel,
-              daten: tbBase64(bytes)
-            });
-            nr++;
-            versuche = 0;
-          } catch (e) {
-            const weiter = tbNachFehler(e, nr, versuche);
-            if (weiter.tun === 'aufgeben') throw e;
-            if (weiter.tun === 'nochmal') {
-              versuche++;
-              await new Promise(r => setTimeout(r, weiter.warten));
-            }
-            nr = weiter.nr;
-          }
-        }
+        await tbHochladen(quelle, stueck => onStueck(sitzung.id, {
+          ...stueck,
+          endung: quelle.endung,
+          titel
+        }), prozent => setArbeitet(wer + ' — ' + prozent + ' %'));
       } catch (e) {
         fehlschlaege.push('„' + d.name + '": ' + (e.message || 'ging nicht.'));
       }
@@ -21739,38 +21474,10 @@ const anhangHochladen = async (datei, onStand) => {
     datei,
     groesse: datei.size
   };
-  const teile = tbTeile(datei.size);
-  const upload = tbKennung();
-  let nr = 0,
-    versuche = 0,
-    schritte = 0,
-    antwort = null;
-  while (nr < teile.length) {
-    if (++schritte > teile.length * 4 + 8) throw new Error('Das Hochladen kommt nicht voran.');
-    const t = teile[nr];
-    if (onStand) onStand(tbProzent(t.von, datei.size));
-    try {
-      const bytes = await tbStueckLesen(quelle, t.von, t.bis);
-      antwort = await apiAnhangStueck(creds.url, creds.code, {
-        upload,
-        nr,
-        gesamt: teile.length,
-        groesse: datei.size,
-        name,
-        daten: tbBase64(bytes)
-      });
-      nr++;
-      versuche = 0;
-    } catch (e) {
-      const weiter = tbNachFehler(e, nr, versuche);
-      if (weiter.tun === 'aufgeben') throw e;
-      if (weiter.tun === 'nochmal') {
-        versuche++;
-        await new Promise(r => setTimeout(r, weiter.warten));
-      }
-      nr = weiter.nr;
-    }
-  }
+  const antwort = await tbHochladen(quelle, stueck => apiAnhangStueck(creds.url, creds.code, {
+    ...stueck,
+    name
+  }), onStand);
   if (onStand) onStand(100);
   if (!antwort || !antwort.anhang) throw new Error('Der Server hat den Anhang nicht bestätigt.');
   return antwort.anhang;
@@ -22746,7 +22453,6 @@ const Sheet = ({
     addResource,
     addToolProf,
     addWeaponProf,
-    appAlert,
     appConfirm,
     archiveChar,
     armorProfs,
@@ -22774,7 +22480,6 @@ const Sheet = ({
     displayAC,
     effCur,
     exFeature,
-    exItem,
     exNote,
     exSpell,
     fx,
@@ -22799,7 +22504,6 @@ const Sheet = ({
     openUnprepared,
     patchChar,
     patchCurrent,
-    resEdit,
     resetAll,
     resources,
     save,
@@ -22828,7 +22532,6 @@ const Sheet = ({
     setNfEditId,
     setNoteTagFilter,
     setOpenUnprepared,
-    setResEdit,
     setSf,
     setSfEditId,
     setShowFF,
@@ -22837,10 +22540,7 @@ const Sheet = ({
     setShowSF,
     setShowTransfer,
     setShowWF,
-    setSlotsEdit,
-    setSpEdit,
     setSpellTagFilter,
-    setStatsEdit,
     setTab,
     setTransferMode,
     setTransferSel,
@@ -22849,12 +22549,9 @@ const Sheet = ({
     setWfEditId,
     setWsExpand,
     slots,
-    slotsEdit,
     sp,
     spChgMax,
-    spEdit,
     spellTagFilter,
-    statsEdit,
     switchList,
     tab: bogenReiter,
     tpOffen,
@@ -23645,7 +23342,7 @@ const Sheet = ({
       marginLeft: 6,
       fontSize: 11
     }
-  }, "\uD83D\uDD12")) : statsEdit ? React.createElement("div", {
+  }, "\uD83D\uDD12")) : bogenModus ? React.createElement("div", {
     style: {
       display: "flex",
       gap: 6,
@@ -23848,7 +23545,7 @@ const Sheet = ({
     className: "sticky-header"
   }, React.createElement("div", {
     className: "combat-row"
-  }, statsEdit ? (stickyGewaehlt.map(b => React.createElement("div", {
+  }, bogenModus ? (stickyGewaehlt.map(b => React.createElement("div", {
     className: "combat-box",
     key: b.k
   }, React.createElement("div", {
@@ -24128,7 +23825,7 @@ const Sheet = ({
         lineHeight: 1.5
       }
     }, "Betroffene Werte sind mit \u2726 markiert. Zum Abschalten die Waffe ablegen, die R\xFCstung ausziehen oder den Gegenstand im Inventar ausschalten."));
-  })(), buchAn && !statsEdit && React.createElement(React.Fragment, null, React.createElement("div", {
+  })(), buchAn && !bogenModus && React.createElement(React.Fragment, null, React.createElement("div", {
     className: "buch-rubrik"
   }, "Passive Sinne"), React.createElement("div", {
     className: "buch-sinne"
@@ -24144,13 +23841,13 @@ const Sheet = ({
     className: "buch-uebungen"
   }, [["Sprachen", languages], ["Rüstungen", armorProfs], ["Waffen", weaponProfs], ["Werkzeuge", toolProfs]].map(([l, was]) => React.createElement(React.Fragment, {
     key: l
-  }, React.createElement("dt", null, l), React.createElement("dd", null, (was || []).length ? was.join(", ") : "—"))))), (!buchAn || statsEdit) && React.createElement("div", {
+  }, React.createElement("dt", null, l), React.createElement("dd", null, (was || []).length ? was.join(", ") : "—"))))), (!buchAn || bogenModus) && React.createElement("div", {
     className: "stats-section"
   }, React.createElement("div", {
     className: "section-head"
   }, React.createElement("div", {
     className: "section-title"
-  }, "\uD83C\uDFAF Attribute & Fertigkeiten"), statsEdit && React.createElement("span", {
+  }, "\uD83C\uDFAF Attribute & Fertigkeiten"), bogenModus && React.createElement("span", {
     className: "stats-edit-marke"
   }, "Bearbeiten")), React.createElement("div", {
     className: "sheet-columns"
@@ -24166,7 +23863,7 @@ const Sheet = ({
     className: "attr-label"
   }, l), React.createElement("div", {
     className: "attr-mod" + (fxOn(k) ? " fx-touched" : "")
-  }, fmod(effCur[k])), statsEdit ? React.createElement(ZahlFeld, {
+  }, fmod(effCur[k])), bogenModus ? React.createElement(ZahlFeld, {
     className: "attr-input",
     min: 1,
     max: 30,
@@ -24179,7 +23876,7 @@ const Sheet = ({
     className: "attr-score" + (fxOn(k) ? " fx-touched" : "")
   }, effCur[k], fxOn(k) && React.createElement("span", {
     className: "fx-mark"
-  }, "\u2726")), fxOn(k) && !statsEdit && cur[k] !== effCur[k] && React.createElement("div", {
+  }, "\u2726")), fxOn(k) && !bogenModus && cur[k] !== effCur[k] && React.createElement("div", {
     className: "attr-own"
   }, "eigen ", cur[k])))), React.createElement("div", {
     className: "save-block"
@@ -24195,9 +23892,9 @@ const Sheet = ({
     const tip = [fxTitle(attr), fxTitle('profBonus'), fxTitle('saveAll'), fxTitle('save_' + attr)].filter(Boolean).join('\n');
     return React.createElement("div", _extends({
       key: attr,
-      className: "save-box" + (isP ? " prof" : "") + (statsEdit ? " schaltbar" : ""),
+      className: "save-box" + (isP ? " prof" : "") + (bogenModus ? " schaltbar" : ""),
       title: tip || undefined
-    }, statsEdit ? clickable(() => toggleSave(attr), "Rettungswurf " + label + (isP ? " — Übung aktiv" : "")) : {}), React.createElement("div", {
+    }, bogenModus ? clickable(() => toggleSave(attr), "Rettungswurf " + label + (isP ? " — Übung aktiv" : "")) : {}), React.createElement("div", {
       className: "save-pip"
     }), React.createElement("div", {
       className: "save-label"
@@ -24209,7 +23906,7 @@ const Sheet = ({
     }, fnum(val)));
   })), React.createElement("div", {
     className: "block-hint"
-  }, statsEdit ? "Klick schaltet die Übung um" : "zum Ändern oben auf Bearbeiten")), (() => {
+  }, bogenModus ? "Klick schaltet die Übung um" : "zum Ändern oben auf Bearbeiten")), (() => {
     const sk = SKILLS.find(x => x.key === 'aufmerksamkeit');
     if (!sk) return null;
     const isP = (cur.skillProfs || []).includes(sk.key);
@@ -24235,10 +23932,10 @@ const Sheet = ({
     className: "block-title"
   }, "\u2726 Fertigkeiten"), React.createElement("button", {
     className: "joat-toggle",
-    disabled: !statsEdit,
-    title: statsEdit ? undefined : "Zum Ändern oben auf Bearbeiten",
+    disabled: !bogenModus,
+    title: bogenModus ? undefined : "Zum Ändern oben auf Bearbeiten",
     onClick: () => {
-      if (statsEdit) toggleJoAT();
+      if (bogenModus) toggleJoAT();
     },
     style: {
       borderRadius: 3,
@@ -24271,16 +23968,16 @@ const Sheet = ({
       title: skTip || undefined
     }, React.createElement("button", {
       className: "skill-prof-btn" + (isE ? " expertise" : ""),
-      disabled: !statsEdit,
+      disabled: !bogenModus,
       onClick: () => {
-        if (statsEdit) toggleSkill(sk.key);
+        if (bogenModus) toggleSkill(sk.key);
       },
       style: {
         background: isE ? "var(--arcane)" : isP ? "var(--gold-dim)" : "var(--bg-void)",
         borderColor: col,
         color: col
       },
-      title: !statsEdit ? "Zum Ändern oben auf Bearbeiten" : isE ? "Expertise (Klick: entfernen)" : isP ? "Übung (Klick: Expertise)" : "Kein Bonus (Klick: Übung hinzufügen)"
+      title: !bogenModus ? "Zum Ändern oben auf Bearbeiten" : isE ? "Expertise (Klick: entfernen)" : isP ? "Übung (Klick: Expertise)" : "Kein Bonus (Klick: Übung hinzufügen)"
     }, pip), React.createElement("div", {
       className: "skill-name"
     }, sk.label), React.createElement("div", {
@@ -24310,7 +24007,7 @@ const Sheet = ({
     }, "JoAT")));
   }), React.createElement("div", {
     className: "block-hint"
-  }, "\u2B24 \xDCbung \xB7 \u2B24\u2B24 Expertise", statsEdit ? " · Klick zum Wechseln" : " · zum Ändern oben auf Bearbeiten")))))), tab === "inventar" && React.createElement(AusruestungsPuppe, null), tab === "aktionen" && React.createElement(React.Fragment, null, React.createElement("div", {
+  }, "\u2B24 \xDCbung \xB7 \u2B24\u2B24 Expertise", bogenModus ? " · Klick zum Wechseln" : " · zum Ändern oben auf Bearbeiten")))))), tab === "inventar" && React.createElement(AusruestungsPuppe, null), tab === "aktionen" && React.createElement(React.Fragment, null, React.createElement("div", {
     className: "slots-panel",
     style: {
       marginBottom: 0
@@ -24320,7 +24017,7 @@ const Sheet = ({
   }, React.createElement("div", {
     className: "slots-title"
   }, "\u25C7 Ressourcen & Sonderpunkte")), React.createElement("div", {
-    className: "resource-list" + (resEdit ? " bearbeiten" : "")
+    className: "resource-list" + (bogenModus ? " bearbeiten" : "")
   }, React.createElement("div", {
     className: "resource-item insp-item"
   }, React.createElement("div", {
@@ -24342,10 +24039,10 @@ const Sheet = ({
       opacity: i < insp ? 1 : 0.25,
       boxShadow: i < insp ? "0 0 6px rgba(232,184,75,0.45)" : "none"
     }
-  }, clickable(() => setInsp(i < insp ? i : i + 1), "Inspiration " + (i + 1) + " von " + inspMax + (i < insp ? " — einsetzen" : " — erhalten"))))), resEdit && inspMax < 10 && React.createElement("button", {
+  }, clickable(() => setInsp(i < insp ? i : i + 1), "Inspiration " + (i + 1) + " von " + inspMax + (i < insp ? " — einsetzen" : " — erhalten"))))), bogenModus && inspMax < 10 && React.createElement("button", {
     className: "slot-max-btn",
     onClick: () => setInspMax(inspMax + 1)
-  }, "+"), resEdit && inspMax > 1 && React.createElement("button", {
+  }, "+"), bogenModus && inspMax > 1 && React.createElement("button", {
     className: "slot-max-btn",
     onClick: () => setInspMax(inspMax - 1)
   }, "\u2212"), React.createElement("span", {
@@ -24360,7 +24057,7 @@ const Sheet = ({
   }, "Vorteil auf einen Wurf"))), resources.map(res => React.createElement("div", {
     className: "resource-item",
     key: res.id
-  }, resEdit ? React.createElement("div", {
+  }, bogenModus ? React.createElement("div", {
     className: "resource-header"
   }, React.createElement("input", {
     className: "form-input",
@@ -24464,12 +24161,12 @@ const Sheet = ({
         boxShadow: i < avail ? `0 0 5px ${res.color || "#c9a84c"}60` : "none"
       }
     }, clickable(() => togResourcePip(res.id, i), (res.name || "Ressource") + " " + (i + 1) + " von " + res.max)));
-  }), resEdit && React.createElement("button", {
+  }), bogenModus && React.createElement("button", {
     className: "slot-max-btn",
     onClick: () => updResource(res.id, {
       max: Math.min(30, res.max + 1)
     })
-  }, "+"), resEdit && res.max > 0 && React.createElement("button", {
+  }, "+"), bogenModus && res.max > 0 && React.createElement("button", {
     className: "slot-max-btn",
     onClick: () => updResource(res.id, {
       max: Math.max(0, res.max - 1),
@@ -24484,7 +24181,7 @@ const Sheet = ({
     className: "resource-foot"
   }, React.createElement("span", {
     className: "resource-rest"
-  }, res.restType === "kurz" ? "Kurze Rast" : res.restType === "tag" ? "Täglich" : "Lange Rast"), !resEdit && darfBearbeiten && React.createElement("button", {
+  }, res.restType === "kurz" ? "Kurze Rast" : res.restType === "tag" ? "Täglich" : "Lange Rast"), !bogenModus && darfBearbeiten && React.createElement("button", {
     className: "resource-einsetzen",
     disabled: res.used >= res.max,
     title: res.used >= res.max ? 'Nichts mehr übrig' : 'Einsetzen — einen abziehen und ins Log schreiben',
@@ -24502,7 +24199,7 @@ const Sheet = ({
       fontStyle: "italic",
       margin: "10px 0 4px"
     }
-  }, "Sonst noch keine Ressourcen.", !resEdit && ' Zum Hinzufügen oben auf „Bearbeiten“.'), resEdit && React.createElement("button", {
+  }, "Sonst noch keine Ressourcen.", !bogenModus && ' Zum Hinzufügen oben auf „Bearbeiten“.'), bogenModus && React.createElement("button", {
     className: "btn-add",
     onClick: addResource
   }, "+ Ressource hinzuf\xFCgen")), React.createElement("div", {
@@ -24761,7 +24458,7 @@ const Sheet = ({
       alignSelf: 'center',
       whiteSpace: 'nowrap'
     }
-  }, "\u21B5 Enter"))))))), tab === "zauber" && React.createElement(React.Fragment, null, buchAn && !slotsEdit && React.createElement("div", {
+  }, "\u21B5 Enter"))))))), tab === "zauber" && React.createElement(React.Fragment, null, buchAn && !bogenModus && React.createElement("div", {
     className: "buch-zauberkopf"
   }, spSGL !== null && React.createElement("span", null, "Rettungswurf ", React.createElement("b", null, "SG ", spSGL)), spAtkL !== null && React.createElement("span", null, "Angriff ", React.createElement("b", null, fnum(spAtkL))), [1, 2, 3, 4, 5, 6, 7, 8, 9].some(l => slots[l] && slots[l].max > 0) && React.createElement("button", {
     className: "slot-restore-btn",
@@ -24784,7 +24481,7 @@ const Sheet = ({
       className: "slot-pip " + (i < frei ? "available" : "used"),
       onClick: () => togSlot(l, i)
     })), React.createElement("b", null, frei, "/", slots[l].max));
-  }))), (!buchAn || slotsEdit) && React.createElement("div", {
+  }))), (!buchAn || bogenModus) && React.createElement("div", {
     className: "slots-panel"
   }, React.createElement("div", {
     className: "slots-panel-header"
@@ -24797,14 +24494,14 @@ const Sheet = ({
       fontStyle: "italic",
       marginBottom: 8
     }
-  }, "Noch keine Slots.", !slotsEdit && ' Zum Hinzufügen oben auf „Bearbeiten“.'), React.createElement("div", {
+  }, "Noch keine Slots.", !bogenModus && ' Zum Hinzufügen oben auf „Bearbeiten“.'), React.createElement("div", {
     className: "slots-grid"
   }, [1, 2, 3, 4, 5, 6, 7, 8, 9].map(l => {
     const s = slots[l] || {
       max: 0,
       used: 0
     };
-    if (!slotsEdit && s.max === 0) return null;
+    if (!bogenModus && s.max === 0) return null;
     return React.createElement("div", {
       className: "slot-row",
       key: l
@@ -24818,13 +24515,13 @@ const Sheet = ({
       key: i,
       className: "slot-pip " + (i < s.max - s.used ? "available" : "used"),
       onClick: () => togSlot(l, i)
-    })), slotsEdit && React.createElement("button", {
+    })), bogenModus && React.createElement("button", {
       className: "slot-max-btn",
       onClick: () => chgMax(l, 1)
-    }, "+"), slotsEdit && s.max > 0 && React.createElement("button", {
+    }, "+"), bogenModus && s.max > 0 && React.createElement("button", {
       className: "slot-max-btn",
       onClick: () => chgMax(l, -1)
-    }, "\u2212"), !slotsEdit && s.max === 0 && React.createElement("span", {
+    }, "\u2212"), !bogenModus && s.max === 0 && React.createElement("span", {
       style: {
         color: "var(--text-muted)",
         fontSize: 11
@@ -24860,11 +24557,11 @@ const Sheet = ({
         onClick: () => togSP(i),
         title: i < avail ? "Punkt ausgeben" : "Punkt zurück"
       });
-    }), spEdit && React.createElement("button", {
+    }), bogenModus && React.createElement("button", {
       className: "slot-max-btn",
       onClick: () => spChgMax(1),
       title: "Max erh\xF6hen"
-    }, "+"), spEdit && sp.max > 0 && React.createElement("button", {
+    }, "+"), bogenModus && sp.max > 0 && React.createElement("button", {
       className: "slot-max-btn",
       onClick: () => spChgMax(-1),
       title: "Max verringern"
@@ -25636,10 +25333,9 @@ const Sheet = ({
       const r = RARITIES.find(x => x.key === item.rarity) || RARITIES[0];
       const checked = transferSel.has(item.id);
       const icon = item.icon || '🎒';
-      const isExp = exItem === item.id;
       return React.createElement("div", _extends({
         key: item.id,
-        className: "inv-card" + (isExp ? " expanded" : ""),
+        className: "inv-card",
         style: {
           borderColor: r.color,
           outline: transferMode && checked ? `2px solid ${r.color}` : 'none',
@@ -25699,140 +25395,7 @@ const Sheet = ({
         }
       }, "\u25B6", gegenstandNutzung(item) === 'ladung' ? React.createElement("span", {
         className: "inv-benutzen-zahl"
-      }, ladungenStand(item).frei, "/", ladungenStand(item).max) : null)), React.createElement("div", {
-        className: "inv-card-body-wrap"
-      }, React.createElement("div", null, React.createElement("div", {
-        style: {
-          padding: '7px 9px',
-          background: 'var(--bg-card)'
-        }
-      }, item.imageData && React.createElement("img", {
-        src: item.imageData,
-        alt: item.name,
-        style: {
-          width: '100%',
-          borderRadius: 4,
-          marginBottom: 6,
-          cursor: 'zoom-in',
-          display: 'block',
-          objectFit: 'contain',
-          maxHeight: 180
-        },
-        onClick: e => {
-          e.stopPropagation();
-          setImgViewer({
-            name: item.name,
-            imageData: item.imageData
-          });
-        }
-      }), item.description && React.createElement("div", {
-        style: {
-          fontFamily: "'Roboto',sans-serif",
-          fontSize: 12,
-          color: 'var(--text-secondary)',
-          lineHeight: 1.45,
-          marginBottom: 4
-        },
-        dangerouslySetInnerHTML: {
-          __html: sanitizeHtml(item.description)
-        }
-      }), (item.anhaenge || []).length > 0 && React.createElement("div", {
-        className: "inv-anhaenge"
-      }, item.anhaenge.map((a, ai) => React.createElement("button", {
-        key: a.id || ai,
-        type: "button",
-        className: "inv-anhang",
-        onClick: e => {
-          e.stopPropagation();
-          setPdfLeser(a);
-        }
-      }, "\uD83D\uDCD6 ", a.name))), item.source && React.createElement("div", {
-        style: {
-          fontFamily: "'Roboto Condensed',sans-serif",
-          fontSize: 9,
-          color: 'var(--text-muted)',
-          textTransform: 'uppercase',
-          letterSpacing: '0.06em',
-          marginBottom: 4
-        }
-      }, "\uD83D\uDCE6 ", item.source), (item.tags || []).length > 0 && React.createElement("div", {
-        style: {
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 3,
-          marginBottom: 4
-        }
-      }, (item.tags || []).map(t => React.createElement("span", {
-        key: t,
-        className: "inv-tag" + (invTagFilter.includes(t) ? " active" : ""),
-        onClick: e => {
-          e.stopPropagation();
-          if (!transferMode) setInvTagFilter(invTagFilter.includes(t) ? invTagFilter.filter(x => x !== t) : [...invTagFilter, t]);
-        }
-      }, t))), (item.weight || (+item.wert || 0) > 0) && React.createElement("div", {
-        style: {
-          fontFamily: "'Roboto Condensed',sans-serif",
-          fontSize: 9,
-          color: 'var(--text-muted)',
-          textTransform: 'uppercase'
-        }
-      }, [item.weight ? item.weight + ' kg' : '', (+item.wert || 0) > 0 ? 'Wert ' + preisText(item.wert) : ''].filter(Boolean).join(' · '))), React.createElement("div", {
-        className: "inv-card-footer"
-      }, transferMode ? React.createElement("input", {
-        type: "checkbox",
-        checked: checked,
-        onChange: e => {
-          const s = new Set(transferSel);
-          e.target.checked ? s.add(item.id) : s.delete(item.id);
-          setTransferSel(s);
-        },
-        style: {
-          cursor: 'pointer',
-          accentColor: 'var(--gold)',
-          width: 14,
-          height: 14
-        },
-        onClick: e => e.stopPropagation()
-      }) : React.createElement("div", {
-        className: "inv-card-actions",
-        onClick: e => e.stopPropagation(),
-        style: {
-          width: '100%',
-          justifyContent: 'flex-end'
-        }
-      }, React.createElement("button", {
-        onClick: e => {
-          e.stopPropagation();
-          setItf({
-            ...item
-          });
-          setItfEditId(item.id);
-          setShowIF(true);
-        },
-        style: {
-          background: 'rgba(232,213,163,0.10)',
-          border: 'none',
-          color: 'var(--text-secondary)',
-          cursor: 'pointer',
-          fontSize: 10,
-          padding: '3px 8px',
-          borderRadius: 3
-        }
-      }, "\u270E"), React.createElement("button", {
-        onClick: e => {
-          e.stopPropagation();
-          delItem(item.id);
-        },
-        style: {
-          background: 'rgba(232,213,163,0.10)',
-          border: 'none',
-          color: 'var(--f-d98a8a, #d98a8a)',
-          cursor: 'pointer',
-          fontSize: 10,
-          padding: '3px 8px',
-          borderRadius: 3
-        }
-      }, "\u2715"))))));
+      }, ladungenStand(item).frei, "/", ladungenStand(item).max) : null)));
     }))), React.createElement("div", {
       style: {
         marginTop: 10,
@@ -26165,7 +25728,6 @@ const AusruestungsPuppe = () => {
     fxOn,
     fxTitle,
     patchChar,
-    appAlert,
     appConfirm,
     setItemViewer,
     setWeaponViewer,
@@ -27369,10 +26931,6 @@ function App() {
     effectsActive: true
   });
   const [exFeature, setExFeature] = useState(null);
-  const [slotsEdit, setSlotsEdit] = useState(false);
-  const [spEdit, setSpEdit] = useState(false);
-  const [resEdit, setResEdit] = useState(false);
-  const [statsEdit, setStatsEdit] = useState(false);
   const [showSF, setShowSF] = useState(false);
   const [sfEditId, setSfEditId] = useState(null);
   const [invRarity, setInvRarity] = useState('all');
@@ -27380,13 +26938,7 @@ function App() {
   const [pdfLeser, setPdfLeser] = useState(null);
   const [itemViewer, setItemViewer] = useState(null);
   const [weaponViewer, setWeaponViewer] = useState(null);
-  const [showLog, setShowLog] = useState(false);
-  const [logEntries, setLogEntries] = useState([]);
-  const [logLoading, setLogLoading] = useState(false);
   const [showAdventLog, setShowAdventLog] = useState(false);
-  const [adventEntries, setAdventEntries] = useState([]);
-  const [adventSearch, setAdventSearch] = useState('');
-  const [adventTabFilter, setAdventTabFilter] = useState([]);
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [invTagFilter, setInvTagFilter] = useState([]);
   const [showNF, setShowNF] = useState(false);
@@ -27478,7 +27030,6 @@ function App() {
     dmg: []
   });
   const [openUnprepared, setOpenUnprepared] = useState(new Set());
-  const [exItem, setExItem] = useState(null);
   const [showTpl, setShowTpl] = useState(null);
   const [tplData, setTplData] = useState(null);
   const [userLibrary, setUserLibrary] = useState(() => {
@@ -27495,7 +27046,6 @@ function App() {
       return false;
     }
   });
-  const libTimer = useRef(null);
   const [tplSearch, setTplSearch] = useState('');
   const [tplFilter, setTplFilter] = useState('all');
   const [tplClassFilter, setTplClassFilter] = useState([]);
@@ -27546,7 +27096,7 @@ function App() {
   const [dbTab, setDbTab] = useState('spell');
   const [dbForm, setDbForm] = useState(null);
   const [dbFormId, setDbFormId] = useState(null);
-  const [dbListTick, setDbListTick] = useState(0);
+  const [, setDbListTick] = useState(0);
   const [dbExpandedEntry, setDbExpandedEntry] = useState(null);
   const [dbGradeFilter, setDbGradeFilter] = useState('');
   const [setupForm, setSetupForm] = useState({
@@ -27608,8 +27158,6 @@ function App() {
   const [enemyTag, setEnemyTag] = useState('');
   const [advMenuOffen, setAdvMenuOffen] = useState(false);
   const [gearPick, setGearPick] = useState(null);
-  const saveTimer = useRef(null);
-  const autoSyncTimer = useRef(null);
   const pollToken = useRef(null);
   const revRef = useRef(null);
   const ruheRef = useRef(0);
@@ -27752,7 +27300,6 @@ function App() {
     const g = (k.gruppen || []).find(x => x.session_code === code);
     return g && g.rolle || '';
   };
-  const kontoIstDm = (k, code) => ['dm', 'admin'].includes(rolleIn(k, code));
   const darfBogen = (c, k, karte, bes, code) => {
     if (!c) return false;
     if (!k) return true;
@@ -28278,25 +27825,6 @@ function App() {
         return raus;
       });
     });
-  };
-  const addToLibrary = (type, entry) => {
-    saveLibrary(alt => {
-      const lib = {
-        ...alt
-      };
-      lib[type] = [...(lib[type] || [])];
-      if (!lib[type].some(e => e.name === entry.name)) lib[type].push({
-        ...entry,
-        _custom: true
-      });
-      return lib;
-    });
-  };
-  const removeFromLibrary = (type, name) => {
-    saveLibrary(alt => ({
-      ...alt,
-      [type]: (alt[type] || []).filter(e => e.name !== name)
-    }));
   };
   const newDbEntry = type => {
     if (type === 'spell') return {
@@ -29555,6 +29083,31 @@ function App() {
     const f = jetztFragen.current[was];
     if (f) f();
   };
+  const schleife = (was, holen, takt) => {
+    let lebt = true,
+      uhr = null;
+    const frage = async () => {
+      clearTimeout(uhr);
+      if (!document.hidden) {
+        try {
+          await holen(() => lebt);
+        } catch {}
+      }
+      clearTimeout(uhr);
+      if (lebt) uhr = setTimeout(frage, document.hidden ? 15000 : nebenPuls(takt()));
+    };
+    const sofort = () => {
+      if (lebt && !document.hidden) frage();
+    };
+    jetztFragen.current[was] = sofort;
+    document.addEventListener('visibilitychange', sofort);
+    frage();
+    return () => {
+      lebt = false;
+      clearTimeout(uhr);
+      document.removeEventListener('visibilitychange', sofort);
+    };
+  };
   const [showKampfSicht, setShowKampfSicht] = useState(false);
   const kampfStandRef = useRef(-1);
   const kampfSichtRef = useRef(null);
@@ -29566,44 +29119,18 @@ function App() {
       setKampfSichtDaten(null);
       return;
     }
-    let lebt = true,
-      uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const seit = kampfSichtRef.current ? kampfStandRef.current : -1;
-          const d = await apiKampfStand(creds.url, creds.code, advId, seit);
-          if (!lebt) return;
-          kampfStandRef.current = +d.stand || 0;
-          if (Object.prototype.hasOwnProperty.call(d, 'kampf')) {
-            const neu = d.kampf || null;
-            if (neu && !kampfSichtRef.current) setShowKampfSicht(true);
-            if (!neu) setShowKampfSicht(false);
-            kampfSichtRef.current = neu;
-            setKampfSichtDaten(neu);
-          }
-        } catch {}
-      }
-      const takt = document.hidden ? 12000 : nebenPuls(kampfSichtRef.current ? TAKT_KAMPF : 12000);
-      uhr = setTimeout(frage, takt);
-    };
-    frage();
-    jetztFragen.current.kampf = () => {
-      if (!lebt || document.hidden) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    const wach = () => {
-      if (document.hidden || !lebt) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    document.addEventListener('visibilitychange', wach);
-    return () => {
-      lebt = false;
-      clearTimeout(uhr);
-      document.removeEventListener('visibilitychange', wach);
-    };
+    return schleife('kampf', async gilt => {
+      const seit = kampfSichtRef.current ? kampfStandRef.current : -1;
+      const d = await apiKampfStand(creds.url, creds.code, advId, seit);
+      if (!gilt()) return;
+      kampfStandRef.current = +d.stand || 0;
+      if (!Object.prototype.hasOwnProperty.call(d, 'kampf')) return;
+      const neu = d.kampf || null;
+      if (neu && !kampfSichtRef.current) setShowKampfSicht(true);
+      if (!neu) setShowKampfSicht(false);
+      kampfSichtRef.current = neu;
+      setKampfSichtDaten(neu);
+    }, () => kampfSichtRef.current ? TAKT_KAMPF : 12000);
   }, [isDmMode, advId, svCode, konto]);
   const flWartet = useRef(new Set(leiste.gemerkt.offen));
   const flStart = useRef(Date.now());
@@ -29633,33 +29160,15 @@ function App() {
     rastRef.current = null;
     rastStandRef.current = -1;
     if (!advId || !verbunden(creds)) return;
-    let lebt = true,
-      uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiRastStand(creds.url, creds.code, advId, rastStandRef.current);
-          if (!lebt) return;
-          if (Object.prototype.hasOwnProperty.call(d, 'rast')) {
-            rastRef.current = d.rast || null;
-            setRast(d.rast || null);
-          }
-          rastStandRef.current = +d.stand || 0;
-        } catch {}
+    return schleife('rast', async gilt => {
+      const d = await apiRastStand(creds.url, creds.code, advId, rastStandRef.current);
+      if (!gilt()) return;
+      if (Object.prototype.hasOwnProperty.call(d, 'rast')) {
+        rastRef.current = d.rast || null;
+        setRast(d.rast || null);
       }
-      if (lebt) uhr = setTimeout(frage, document.hidden ? 20000 : nebenPuls(rastRef.current ? 4000 : 12000));
-    };
-    frage();
-    jetztFragen.current.rast = () => {
-      if (lebt) {
-        clearTimeout(uhr);
-        frage();
-      }
-    };
-    return () => {
-      lebt = false;
-      clearTimeout(uhr);
-    };
+      rastStandRef.current = +d.stand || 0;
+    }, () => rastRef.current ? 4000 : 12000);
   }, [advId, svCode, konto]);
   const rastRegel = ((abenteuer || []).find(a => a.id === advId) || {}).rastRegel === 'grr' ? 'grr' : 'standard';
   const RAST_STUNDEN = {
@@ -29767,23 +29276,7 @@ function App() {
     setPost([]);
     postGrund.current = null;
     if (!advId || !konto) return;
-    let lebt = true,
-      uhr = null;
-    const takt = async () => {
-      if (!document.hidden) await postLaden();
-      if (lebt) uhr = setTimeout(takt, nebenPuls(20000));
-    };
-    takt();
-    jetztFragen.current.post = () => {
-      if (lebt && !document.hidden) {
-        clearTimeout(uhr);
-        takt();
-      }
-    };
-    return () => {
-      lebt = false;
-      clearTimeout(uhr);
-    };
+    return schleife('post', () => postLaden(), () => 20000);
   }, [isDmMode, advId, svCode, konto]);
   useEffect(() => {
     if (postOffen) postLaden();
@@ -29904,40 +29397,15 @@ function App() {
       setBeute(null);
       return;
     }
-    let lebt = true,
-      uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiBeuteStand(creds.url, creds.code, creds.pass, advId, beuteStandRef.current);
-          if (!lebt) return;
-          if (Object.prototype.hasOwnProperty.call(d, 'beute')) {
-            beuteRef.current = d.beute || null;
-            setBeute(d.beute || null);
-          }
-          beuteStandRef.current = +d.stand || 0;
-        } catch {}
+    return schleife('beute', async gilt => {
+      const d = await apiBeuteStand(creds.url, creds.code, creds.pass, advId, beuteStandRef.current);
+      if (!gilt()) return;
+      if (Object.prototype.hasOwnProperty.call(d, 'beute')) {
+        beuteRef.current = d.beute || null;
+        setBeute(d.beute || null);
       }
-      uhr = setTimeout(frage, document.hidden ? 20000 : nebenPuls(beuteRef.current ? TAKT_BEUTE : 12000));
-    };
-    frage();
-    jetztFragen.current.beute = () => {
-      if (!lebt || document.hidden) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    const wach = () => {
-      if (!document.hidden && lebt) {
-        clearTimeout(uhr);
-        frage();
-      }
-    };
-    document.addEventListener('visibilitychange', wach);
-    return () => {
-      lebt = false;
-      clearTimeout(uhr);
-      document.removeEventListener('visibilitychange', wach);
-    };
+      beuteStandRef.current = +d.stand || 0;
+    }, () => beuteRef.current ? TAKT_BEUTE : 12000);
   }, [advId, svCode, konto]);
   const beuteHinlegen = async b => {
     const {
@@ -30064,40 +29532,15 @@ function App() {
       setProbe(null);
       return;
     }
-    let lebt = true,
-      uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiProbeStand(creds.url, creds.code, creds.pass, advId, probeStandRef.current);
-          if (!lebt) return;
-          if (Object.prototype.hasOwnProperty.call(d, 'probe')) {
-            probeRef.current = d.probe || null;
-            setProbe(d.probe || null);
-          }
-          probeStandRef.current = +d.stand || 0;
-        } catch {}
+    return schleife('probe', async gilt => {
+      const d = await apiProbeStand(creds.url, creds.code, creds.pass, advId, probeStandRef.current);
+      if (!gilt()) return;
+      if (Object.prototype.hasOwnProperty.call(d, 'probe')) {
+        probeRef.current = d.probe || null;
+        setProbe(d.probe || null);
       }
-      uhr = setTimeout(frage, document.hidden ? 15000 : nebenPuls(probeRef.current ? TAKT_PROBE : 9000));
-    };
-    frage();
-    jetztFragen.current.probe = () => {
-      if (!lebt || document.hidden) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    const wach = () => {
-      if (!document.hidden && lebt) {
-        clearTimeout(uhr);
-        frage();
-      }
-    };
-    document.addEventListener('visibilitychange', wach);
-    return () => {
-      lebt = false;
-      clearTimeout(uhr);
-      document.removeEventListener('visibilitychange', wach);
-    };
+      probeStandRef.current = +d.stand || 0;
+    }, () => probeRef.current ? TAKT_PROBE : 9000);
   }, [advId, svCode, konto]);
   const probeSetzen = async p => {
     const {
@@ -30316,29 +29759,12 @@ function App() {
       setAnsagen([]);
       return;
     }
-    let lebt = true,
-      uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiKampfAnsagen(creds.url, creds.code, advId);
-          if (lebt) setAnsagen(Array.isArray(d.ansagen) ? d.ansagen : []);
-          if (lebt) setServerKampf(d.kampf_kurz && d.kampf_kurz.zahl > 0 ? d.kampf_kurz : null);
-        } catch {}
-      }
-      if (lebt) uhr = setTimeout(frage, nebenPuls(5000));
-    };
-    frage();
-    jetztFragen.current.ansagen = () => {
-      if (lebt && !document.hidden) {
-        clearTimeout(uhr);
-        frage();
-      }
-    };
-    return () => {
-      lebt = false;
-      clearTimeout(uhr);
-    };
+    return schleife('ansagen', async gilt => {
+      const d = await apiKampfAnsagen(creds.url, creds.code, advId);
+      if (!gilt()) return;
+      setAnsagen(Array.isArray(d.ansagen) ? d.ansagen : []);
+      setServerKampf(d.kampf_kurz && d.kampf_kurz.zahl > 0 ? d.kampf_kurz : null);
+    }, () => 5000);
   }, [isDmMode, advId, svCode, konto]);
   const PULS_WARTEN = 20;
   useEffect(() => {
@@ -30788,7 +30214,6 @@ function App() {
   }));
   const switchList = advChars.filter(c => !c.archived && !istNsc(c) && (c.dmOnly !== true || isDmMode));
   const nscListe = advChars.filter(c => !c.archived && istNsc(c));
-  const switchIndex = switchList.findIndex(c => c.id === sel);
   const openAssistent = () => setAssistent(true);
   const openNew = () => {
     const erste = (klassen[0] || {}).name;
@@ -30897,14 +30322,7 @@ function App() {
     }, haltung));
     setShowCF(true);
   };
-  const [bogenModus, setBogenModusRoh] = useState(false);
-  const setBogenModus = an => {
-    setBogenModusRoh(an);
-    setStatsEdit(an);
-    setResEdit(an);
-    setSlotsEdit(an);
-    setSpEdit(an);
-  };
+  const [bogenModus, setBogenModus] = useState(false);
   useEffect(() => {
     setBogenModus(false);
   }, [sel]);
@@ -31400,19 +30818,6 @@ function App() {
       used: Math.min(sp.used, m)
     });
   };
-  const [localInputs, setLocalInputs] = useState({});
-  const localVal = (key, fallback) => key in localInputs ? localInputs[key] : fallback;
-  const setLocal = (key, val) => setLocalInputs(prev => ({
-    ...prev,
-    [key]: val
-  }));
-  const clearLocal = key => setLocalInputs(prev => {
-    const n = {
-      ...prev
-    };
-    delete n[key];
-    return n;
-  });
   const resources = cur && cur.resources || [];
   const updResources = r => patchCurrent(c => ({
     resources: r
@@ -31785,15 +31190,7 @@ function App() {
         leiste.zeigen('abenteuerlog');
         return;
       }
-      setAdventSearch('');
-      setAdventTabFilter([]);
       setShowAdventLog(true);
-      const {
-        url,
-        code,
-        pass
-      } = serverCreds();
-      if (url && code) apiLoadLogs(url, code, pass, null, 500).then(d => setAdventEntries(d.logs || [])).catch(() => {});
     }
   }, "\uD83D\uDCD6 Abenteuerlog"), svCode && advId && React.createElement("a", {
     className: "btn-tool lz-oliv",
@@ -32119,7 +31516,6 @@ function App() {
     addResource,
     addToolProf,
     addWeaponProf,
-    appAlert,
     appConfirm,
     archiveChar,
     armorProfs,
@@ -32143,7 +31539,6 @@ function App() {
     displayAC,
     effCur,
     exFeature,
-    exItem,
     exNote,
     exSpell,
     fx,
@@ -32170,7 +31565,6 @@ function App() {
     darfBearbeiten,
     bogenModus,
     setBogenModus,
-    openAssistent,
     openAufstieg,
     openEdit,
     openNew,
@@ -32178,7 +31572,6 @@ function App() {
     openUnprepared,
     patchChar,
     patchCurrent,
-    resEdit,
     traglastAn: !!(advObj && advObj.traglast),
     resetAll,
     resources,
@@ -32207,7 +31600,6 @@ function App() {
     setNfEditId,
     setNoteTagFilter,
     setOpenUnprepared,
-    setResEdit,
     setSf,
     setSfEditId,
     setShowFF,
@@ -32216,10 +31608,7 @@ function App() {
     setShowSF,
     setShowTransfer,
     setShowWF,
-    setSlotsEdit,
-    setSpEdit,
     setSpellTagFilter,
-    setStatsEdit,
     setDefs,
     textOffen,
     setTextOffen,
@@ -32231,12 +31620,9 @@ function App() {
     setWfEditId,
     setWsExpand,
     slots,
-    slotsEdit,
     sp,
     spChgMax,
-    spEdit,
     spellTagFilter,
-    statsEdit,
     switchList,
     tab,
     tpOffen,
@@ -33782,84 +33168,14 @@ function App() {
     className: "form-group form-full"
   }, React.createElement("div", {
     className: "form-label"
-  }, "Tags"), React.createElement("div", {
-    style: {
-      background: 'var(--bg-card)',
-      border: '1px solid var(--border)',
-      borderRadius: 4,
-      padding: '6px 8px',
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: 6,
-      alignItems: 'center',
-      minHeight: 38
-    }
-  }, (nf.tags || []).map((t, i) => React.createElement("span", {
-    key: i,
-    style: {
-      display: 'inline-flex',
-      alignItems: 'center',
-      gap: 4,
-      background: 'var(--bg-panel)',
-      border: '1px solid var(--border-bright)',
-      borderRadius: 12,
-      padding: '2px 8px',
-      fontFamily: "'Roboto Condensed',sans-serif",
-      fontSize: 10,
-      color: 'var(--gold)',
-      letterSpacing: '0.06em'
-    }
-  }, t, React.createElement("button", {
-    onClick: () => setNf({
-      ...nf,
-      tags: (nf.tags || []).filter((_, j) => j !== i)
-    }),
-    style: {
-      background: 'none',
-      border: 'none',
-      color: 'var(--text-muted)',
-      cursor: 'pointer',
-      fontSize: 11,
-      padding: 0,
-      lineHeight: 1
-    }
-  }, "\u2715"))), React.createElement("input", {
-    style: {
-      flex: 1,
-      minWidth: 80,
-      background: 'transparent',
-      border: 'none',
-      outline: 'none',
-      fontFamily: "'Roboto',sans-serif",
-      fontSize: 14,
-      color: 'var(--text-primary)'
-    },
-    placeholder: (nf.tags || []).length === 0 ? "z.B. Kampagne" : "+ Tag...",
-    onKeyDown: e => {
-      if ((e.key === 'Enter' || e.key === ',' || e.key === ';') && e.target.value.trim()) {
-        e.preventDefault();
-        setNf({
-          ...nf,
-          tags: [...(nf.tags || []), e.target.value.trim()]
-        });
-        e.target.value = '';
-      } else if (e.key === 'Backspace' && !e.target.value && (nf.tags || []).length > 0) {
-        setNf({
-          ...nf,
-          tags: (nf.tags || []).slice(0, -1)
-        });
-      }
-    },
-    onBlur: e => {
-      if (e.target.value.trim()) {
-        setNf({
-          ...nf,
-          tags: [...(nf.tags || []), e.target.value.trim()]
-        });
-        e.target.value = '';
-      }
-    }
-  })), React.createElement("div", {
+  }, "Tags"), React.createElement(TagFeld, {
+    tags: nf.tags,
+    platzhalter: "z.B. Kampagne",
+    onTags: tags => setNf(n => ({
+      ...n,
+      tags
+    }))
+  }), React.createElement("div", {
     style: {
       fontSize: 10,
       color: 'var(--text-muted)',
@@ -34226,48 +33542,14 @@ function App() {
     className: "form-group form-full"
   }, React.createElement("div", {
     className: "form-label"
-  }, "Tags (Enter oder Komma zum Hinzuf\xFCgen)"), React.createElement("div", {
-    className: "tag-input-wrap",
-    onClick: e => e.currentTarget.querySelector('input').focus()
-  }, (itf.tags || []).map(t => React.createElement("span", {
-    key: t,
-    className: "tag-chip"
-  }, t, React.createElement("button", {
-    className: "tag-chip-del",
-    onClick: () => setItf({
-      ...itf,
-      tags: (itf.tags || []).filter(x => x !== t)
-    })
-  }, "\xD7"))), React.createElement("input", {
-    className: "tag-text-input",
-    placeholder: (itf.tags || []).length === 0 ? "z.B. Waffe, Ruestung, Quest..." : "",
-    onKeyDown: e => {
-      const v = e.target.value.trim();
-      if ((e.key === "Enter" || e.key === ",") && v) {
-        e.preventDefault();
-        const t = v.replace(/,/g, "").trim();
-        if (t && !(itf.tags || []).includes(t)) setItf({
-          ...itf,
-          tags: [...(itf.tags || []), t]
-        });
-        e.target.value = "";
-      }
-      if (e.key === "Backspace" && !e.target.value && (itf.tags || []).length > 0) setItf({
-        ...itf,
-        tags: (itf.tags || []).slice(0, -1)
-      });
-    },
-    onBlur: e => {
-      const v = e.target.value.trim().replace(/,/g, "");
-      if (v && !(itf.tags || []).includes(v)) {
-        setItf({
-          ...itf,
-          tags: [...(itf.tags || []), v]
-        });
-        e.target.value = "";
-      }
-    }
-  }))))), React.createElement(ReiterSeite, {
+  }, "Tags (Enter oder Komma zum Hinzuf\xFCgen)"), React.createElement(TagFeld, {
+    tags: itf.tags,
+    platzhalter: "z.B. Waffe, R\xFCstung, Quest \u2026",
+    onTags: tags => setItf(f => ({
+      ...f,
+      tags
+    }))
+  })))), React.createElement(ReiterSeite, {
     k: "ausruestung",
     aktiv: reiterVon('item', 'allgemein')
   }, React.createElement("div", {
@@ -35608,10 +34890,7 @@ function App() {
       label: 'Begegnungen',
       icon: '⚔'
     }] : [])];
-    const wkCurrent = '_dbSearch_' + dbTab;
-    const wktCurrent = '_dbTagFilter_' + dbTab;
     const activeLib = isDmMode ? dmLibrary : userLibrary;
-    const setActiveLib = isDmMode ? saveDmLibrary : saveLibrary;
     const entries = activeLib[dbTab] || [];
     const SCHOOLS = ['Verzauberung', 'Beschwörung', 'Verwandlung', 'Nekromantie', 'Hervorrufung', 'Illusion', 'Erkenntnis', 'Bann'];
     const DMG_TYPES = ['Hieb', 'Stich', 'Wucht', 'Feuer', 'Kälte', 'Blitz', 'Säure', 'Gift', 'Nekro', 'Psycho', 'Energie', 'Kraft'];
@@ -38628,29 +37907,16 @@ const AdventureLog = ({
     const a = abenteuer.find(x => x.id === id);
     return a ? a.name : '';
   };
-  const fmt = ts => new Date(ts.replace(' ', 'T') + 'Z').toLocaleString('de-DE', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
-  const tabColor = t => LOG_TAB_FARBEN[t] || 'var(--border-bright)';
-  const TAB_ICONS2 = LOG_TAB_ICONS;
-  const TABS2 = LOG_TABS;
   const dmCharIds = new Set(JSON.parse(localStorage.getItem('dnd_chars') || '[]').filter(c => c.dmOnly === true).map(c => c.id));
   const [alEntries, setAlEntries] = useState([]);
   const [alLoading, setAlLoading] = useState(false);
   const [alHasMore, setAlHasMore] = useState(true);
   const [alSearchInput, setAlSearchInput] = useState('');
-  const [alTabs, setAlTabs] = useState([]);
-  const [alExclude, setAlExclude] = useState([]);
+  const [alMarken, setAlMarken] = useState({});
   const scrollRef = useRef(null);
   const searchTimer = useRef(null);
-  const alTabsRef = useRef([]);
-  const alExcludeRef = useRef([]);
   const alSearchRef = useRef('');
-  const fetchPage = (offset, search, tabs, reset) => {
+  const fetchPage = (offset, search, marken, reset) => {
     const {
       url,
       code,
@@ -38663,47 +37929,33 @@ const AdventureLog = ({
       limit: 50,
       offset,
       search,
-      tabFilter: tabs
+      tabFilter: logNur(marken)
     }).then(d => {
-      const excl = alExcludeRef.current;
-      const logs = (d.logs || []).filter(e => (isDmMode || !dmCharIds.has(e.char_id)) && (excl.length === 0 || !excl.includes(e.tab)));
+      const logs = (d.logs || []).filter(e => (isDmMode || !dmCharIds.has(e.char_id)) && marken[e.tab] !== 'ohne');
       setAlEntries(prev => reset ? logs : [...prev, ...logs]);
       setAlHasMore(!!d.has_more);
       setAlLoading(false);
     }).catch(() => setAlLoading(false));
   };
   useEffect(() => {
-    fetchPage(0, '', [], true);
+    fetchPage(0, '', {}, true);
   }, []);
   const handleSearch = val => {
     setAlSearchInput(val);
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
       alSearchRef.current = val;
-      fetchPage(0, val, alTabsRef.current, true);
+      fetchPage(0, val, markenRef.current, true);
     }, 400);
   };
-  const handleTabClick = t => {
-    const inc = alTabsRef.current.includes(t);
-    const exc = alExcludeRef.current.includes(t);
-    if (!inc && !exc) {
-      alTabsRef.current = [...alTabsRef.current, t];
-      setAlTabs([...alTabsRef.current]);
-      fetchPage(0, alSearchRef.current, alTabsRef.current, true);
-    } else if (inc) {
-      alTabsRef.current = alTabsRef.current.filter(x => x !== t);
-      setAlTabs([...alTabsRef.current]);
-      alExcludeRef.current = [...alExcludeRef.current, t];
-      setAlExclude([...alExcludeRef.current]);
-      fetchPage(0, alSearchRef.current, alTabsRef.current, true);
-    } else {
-      alExcludeRef.current = alExcludeRef.current.filter(x => x !== t);
-      setAlExclude([...alExcludeRef.current]);
-      fetchPage(0, alSearchRef.current, alTabsRef.current, true);
-    }
+  const markenRef = useRef({});
+  const markenSetzen = m => {
+    markenRef.current = m;
+    setAlMarken(m);
+    fetchPage(0, alSearchRef.current, m, true);
   };
   const loadMore = () => {
-    if (!alLoading && alHasMore) fetchPage(alEntries.length, alSearchRef.current, alTabsRef.current, false);
+    if (!alLoading && alHasMore) fetchPage(alEntries.length, alSearchRef.current, markenRef.current, false);
   };
   return React.createElement(Fenster, {
     onClick: onClose,
@@ -38752,36 +38004,10 @@ const AdventureLog = ({
     placeholder: "Suchen...",
     value: alSearchInput,
     onChange: e => handleSearch(e.target.value)
-  }), React.createElement("div", {
-    className: "marken-reihe",
-    style: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: 4
-    }
-  }, TABS2.map(t => {
-    const inc = alTabs.includes(t);
-    const exc = alExclude.includes(t);
-    return React.createElement("button", {
-      key: t,
-      onClick: () => handleTabClick(t),
-      title: inc ? 'Klicken zum Ausschließen' : exc ? 'Klicken zum Zurücksetzen' : 'Klicken zum Einschließen',
-      style: {
-        padding: '3px 8px',
-        borderRadius: 12,
-        fontFamily: "'Roboto Condensed',sans-serif",
-        fontSize: 9,
-        cursor: 'pointer',
-        textTransform: 'uppercase',
-        letterSpacing: '0.05em',
-        border: '1px solid',
-        background: inc ? 'var(--gold)' : exc ? 'rgba(200,60,60,0.25)' : 'var(--bg-card)',
-        borderColor: inc ? 'var(--gold)' : exc ? '#c83c3c' : 'var(--border)',
-        color: inc ? 'var(--bg-deep)' : exc ? '#e07070' : 'var(--text-muted)',
-        textDecoration: exc ? 'line-through' : 'none'
-      }
-    }, (TAB_ICONS2[t] || '📌') + ' ' + t);
-  }))), React.createElement("div", {
+  }), React.createElement(LogMarken, {
+    marken: alMarken,
+    onMarken: markenSetzen
+  })), React.createElement("div", {
     ref: scrollRef,
     style: {
       flex: 1,
@@ -38806,64 +38032,11 @@ const AdventureLog = ({
       flexDirection: 'column',
       gap: 4
     }
-  }, alEntries.map((e, i) => React.createElement("div", {
+  }, alEntries.map((e, i) => React.createElement(LogZeile, {
     key: e.id || i,
-    style: {
-      display: 'flex',
-      gap: 8,
-      padding: '7px 10px',
-      background: 'var(--bg-card)',
-      borderRadius: 4,
-      borderLeft: '3px solid ' + tabColor(e.tab),
-      alignItems: 'flex-start'
-    }
-  }, React.createElement("div", {
-    style: {
-      fontSize: 13,
-      flexShrink: 0
-    }
-  }, TAB_ICONS2[e.tab] || '📌'), React.createElement("div", {
-    style: {
-      flex: 1,
-      minWidth: 0
-    }
-  }, (e.char_name || advName(e.adv_id)) && React.createElement("div", {
-    style: {
-      fontFamily: "'Roboto Condensed',sans-serif",
-      fontSize: 9,
-      color: 'var(--gold-dim)',
-      textTransform: 'uppercase',
-      letterSpacing: '0.08em',
-      marginBottom: 2
-    }
-  }, e.char_name, e.char_name && advName(e.adv_id) ? ' · ' : '', advName(e.adv_id)), React.createElement("div", {
-    style: {
-      fontFamily: "'Roboto Condensed',sans-serif",
-      fontSize: 11,
-      color: 'var(--text-primary)',
-      lineHeight: 1.3
-    }
-  }, e.action), e.details && Object.keys(e.details).length > 0 && React.createElement("div", {
-    style: {
-      fontSize: 10,
-      color: 'var(--text-muted)',
-      marginTop: 2
-    }
-  }, logEinzelheiten(e.details).join(' · '))), React.createElement("div", {
-    style: {
-      fontFamily: "'Roboto Condensed',sans-serif",
-      fontSize: 9,
-      color: 'var(--text-muted)',
-      whiteSpace: 'nowrap',
-      flexShrink: 0,
-      textAlign: 'right'
-    }
-  }, React.createElement("div", null, fmt(e.created_at)), e.user_name && React.createElement("div", {
-    style: {
-      color: 'var(--gold-dim)',
-      marginTop: 2
-    }
-  }, e.user_name))))), alLoading && React.createElement("div", {
+    e: e,
+    kopf: [e.char_name, advName(e.adv_id)].filter(Boolean).join(' · ')
+  }))), alLoading && React.createElement("div", {
     style: {
       textAlign: 'center',
       padding: '12px',

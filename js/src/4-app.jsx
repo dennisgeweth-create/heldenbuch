@@ -85,10 +85,6 @@ function App() {
   const [ffEditId,   setFfEditId]   = useState(null);
   const [ff,         setFf]         = useState({name:'',source:'',description:'',effects:[],effectsActive:true});
   const [exFeature,  setExFeature]  = useState(null);
-  const [slotsEdit,  setSlotsEdit]  = useState(false);
-  const [spEdit,     setSpEdit]     = useState(false);
-  const [resEdit,    setResEdit]    = useState(false);
-  const [statsEdit,  setStatsEdit]  = useState(false);
   const [showSF, setShowSF]  = useState(false);
   const [sfEditId, setSfEditId] = useState(null);
   const [invRarity,  setInvRarity]  = useState('all');
@@ -99,13 +95,7 @@ function App() {
   // Nur die id: die Waffe wird beim Rendern frisch aus cur geholt, damit die
   // Detailansicht nach einer Bearbeitung nicht auf einer Kopie stehen bleibt.
   const [weaponViewer,  setWeaponViewer]  = useState(null);
-  const [showLog,      setShowLog]      = useState(false);
-  const [logEntries,   setLogEntries]   = useState([]);
-  const [logLoading,   setLogLoading]   = useState(false);
   const [showAdventLog,setShowAdventLog]= useState(false);
-  const [adventEntries,setAdventEntries]= useState([]);
-  const [adventSearch, setAdventSearch] = useState('');
-  const [adventTabFilter,setAdventTabFilter] = useState([]);
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [invTagFilter, setInvTagFilter] = useState([]);
   const [showNF,     setShowNF]     = useState(false);
@@ -214,7 +204,6 @@ function App() {
   const [collapsedLevels, setCollapsedLevels] = useState(() => isTouchLayout ? new Set([0,1,2,3,4,5,6,7,8,9]) : new Set());
   const [spellTagFilter, setSpellTagFilter] = useState({classes:[], dmg:[]});
   const [openUnprepared, setOpenUnprepared] = useState(new Set());
-  const [exItem, setExItem]  = useState(null);
   const [showTpl,  setShowTpl]  = useState(null); // 'spell' | 'weapon' | 'wildshape'
   const [tplData,  setTplData]  = useState(null);
   const [userLibrary, setUserLibrary] = useState(() => {
@@ -226,7 +215,6 @@ function App() {
   const [libGeladen, setLibGeladen] = useState(() => {
     try { return !!localStorage.getItem('hb_library'); } catch { return false; }
   });
-  const libTimer = useRef(null);
   const [tplSearch,setTplSearch]= useState('');
   const [tplFilter,setTplFilter]= useState('all');
   const [tplClassFilter, setTplClassFilter] = useState([]);
@@ -279,7 +267,7 @@ function App() {
   const [dbTab,      setDbTab]      = useState('spell');
   const [dbForm,     setDbForm]     = useState(null);
   const [dbFormId,   setDbFormId]   = useState(null);
-  const [dbListTick,  setDbListTick]  = useState(0);
+  const [,            setDbListTick]  = useState(0);   // zeichnet die Liste neu
   const [dbExpandedEntry, setDbExpandedEntry] = useState(null);
   const [dbGradeFilter, setDbGradeFilter] = useState('');
   const [setupForm,  setSetupForm]  = useState({code:'',pass:''});
@@ -343,8 +331,6 @@ function App() {
   const [enemyTag,   setEnemyTag]   = useState('');
   const [advMenuOffen, setAdvMenuOffen] = useState(false);
   const [gearPick,   setGearPick]   = useState(null);    // offener Platz im Auswahldialog
-  const saveTimer = useRef(null);
-  const autoSyncTimer = useRef(null);
   // Hintergrundabgleich: die Kennung (billig statt bcrypt), der zuletzt
   // gesehene Stand und ein Zaehler ruhiger Runden fuer die Bremse.
   const pollToken   = useRef(null);
@@ -511,7 +497,6 @@ function App() {
     const g = (k.gruppen || []).find(x => x.session_code === code);
     return (g && g.rolle) || '';
   };
-  const kontoIstDm = (k, code) => ['dm', 'admin'].includes(rolleIn(k, code));
   // Darf dieser Bogen ueberhaupt zum Server? Der Server entscheidet das
   // ohnehin — hier steht es nur, damit gar nicht erst gefragt wird.
   //
@@ -1171,19 +1156,6 @@ function App() {
         return raus;
       });
     });
-  };
-
-  const addToLibrary = (type, entry) => {
-    saveLibrary(alt => {
-      const lib = {...alt};
-      lib[type] = [...(lib[type] || [])];
-      if (!lib[type].some(e => e.name === entry.name)) lib[type].push({...entry, _custom: true});
-      return lib;
-    });
-  };
-
-  const removeFromLibrary = (type, name) => {
-    saveLibrary(alt => ({...alt, [type]: (alt[type] || []).filter(e => e.name !== name)}));
   };
 
   const newDbEntry = type => {
@@ -2209,6 +2181,32 @@ function App() {
     const f = jetztFragen.current[was];
     if (f) f();
   };
+  // Eine Abfrageschleife: fragt sofort, dann im Takt, und gleich noch
+  // einmal, wenn jemand zum Fenster zurueckkommt oder gleichFragen(was)
+  // ruft. Ein verstecktes Fenster fragt gar nicht erst. `holen` bekommt
+  // eine Frage mit, ob seine Antwort noch gebraucht wird; zurueck kommt,
+  // was der Effekt beim Aufraeumen ruft.
+  const schleife = (was, holen, takt) => {
+    let lebt = true, uhr = null;
+    const frage = async () => {
+      clearTimeout(uhr);
+      if (!document.hidden) {
+        try { await holen(() => lebt); } catch { /* der naechste Versuch kommt gleich */ }
+      }
+      // Noch einmal abraeumen: waehrend der Anfrage kann eine zweite
+      // losgelaufen sein, und dann liefen von hier an zwei Uhren.
+      clearTimeout(uhr);
+      if (lebt) uhr = setTimeout(frage, document.hidden ? 15000 : nebenPuls(takt()));
+    };
+    const sofort = () => { if (lebt && !document.hidden) frage(); };
+    jetztFragen.current[was] = sofort;
+    document.addEventListener('visibilitychange', sofort);
+    frage();
+    return () => {
+      lebt = false; clearTimeout(uhr);
+      document.removeEventListener('visibilitychange', sofort);
+    };
+  };
 
   const [showKampfSicht, setShowKampfSicht]   = useState(false);
   const kampfStandRef = useRef(-1);
@@ -2225,62 +2223,28 @@ function App() {
     kampfSichtRef.current = null;
     // Die Spielleitung hat den Tracker; sie braucht die Zuschauerbank nicht.
     if (isDmMode || !advId || !verbunden(creds)) { setKampfSichtDaten(null); return; }
-    let lebt = true, uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          // Die Abkuerzung nur, wenn wir wirklich noch etwas haben, das
-          // stehenbleiben koennte — sonst bekaeme man nach einer
-          // Freigabe nichts mehr, weil sich der Stand nicht bewegt hat.
-          const seit = kampfSichtRef.current ? kampfStandRef.current : -1;
-          const d = await apiKampfStand(creds.url, creds.code, advId, seit);
-          if (!lebt) return;
-          kampfStandRef.current = +d.stand || 0;
-          // Fehlt "kampf" ganz, hat sich seit dem letzten Blick nichts
-          // getan — dann bleibt stehen, was schon da ist.
-          if (Object.prototype.hasOwnProperty.call(d, 'kampf')) {
-            const neu = d.kampf || null;
-            // Ein Kampf, der eben noch nicht da war, geht von allein auf.
-            if (neu && !kampfSichtRef.current) setShowKampfSicht(true);
-            if (!neu) setShowKampfSicht(false);
-            kampfSichtRef.current = neu;
-            setKampfSichtDaten(neu);
-          }
-        } catch { /* der naechste Versuch kommt gleich */ }
-      }
-      // Waehrend eines Kampfes alle zwei Sekunden. Das ist der Takt,
-      // in dem „du bist dran“ ankommen muss: bei vier Sekunden sass die
-      // Spielleitung schon wieder am naechsten Zug, wenn es beim Spieler
-      // aufleuchtete. Teuer ist es nicht — die Anfrage traegt einen
-      // Stand mit und bekommt nichts zurueck, wenn er sich nicht
-      // bewegt hat.
-      //
-      // Wer nicht hinsieht, bekommt auch nichts: ein verstecktes
-      // Fenster fragt gar nicht erst, und dann muss die Uhr auch nicht
-      // schnell schlagen.
-      const takt = document.hidden ? 12000
-        : nebenPuls(kampfSichtRef.current ? TAKT_KAMPF : 12000);
-      uhr = setTimeout(frage, takt);
-    };
-    frage();
-    // Wer gerade etwas abgeschickt hat, wartet nicht auf den Takt.
-    jetztFragen.current.kampf = () => {
-      if (!lebt || document.hidden) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    // Und wer zurueckkommt, sieht sofort den Stand von jetzt und nicht
-    // den von vor zwoelf Sekunden.
-    const wach = () => {
-      if (document.hidden || !lebt) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    document.addEventListener('visibilitychange', wach);
-    return () => {
-      lebt = false; clearTimeout(uhr);
-      document.removeEventListener('visibilitychange', wach);
-    };
+    return schleife('kampf', async (gilt) => {
+      // Die Abkuerzung nur, wenn wir wirklich noch etwas haben, das
+      // stehenbleiben koennte — sonst bekaeme man nach einer
+      // Freigabe nichts mehr, weil sich der Stand nicht bewegt hat.
+      const seit = kampfSichtRef.current ? kampfStandRef.current : -1;
+      const d = await apiKampfStand(creds.url, creds.code, advId, seit);
+      if (!gilt()) return;
+      kampfStandRef.current = +d.stand || 0;
+      // Fehlt "kampf" ganz, hat sich seit dem letzten Blick nichts
+      // getan — dann bleibt stehen, was schon da ist.
+      if (!Object.prototype.hasOwnProperty.call(d, 'kampf')) return;
+      const neu = d.kampf || null;
+      // Ein Kampf, der eben noch nicht da war, geht von allein auf.
+      if (neu && !kampfSichtRef.current) setShowKampfSicht(true);
+      if (!neu) setShowKampfSicht(false);
+      kampfSichtRef.current = neu;
+      setKampfSichtDaten(neu);
+      // Waehrend eines Kampfes alle zwei Sekunden: das ist der Takt, in
+      // dem „du bist dran“ ankommen muss. Teuer ist es nicht — die
+      // Anfrage traegt einen Stand mit und bekommt nichts zurueck, wenn
+      // er sich nicht bewegt hat.
+    }, () => kampfSichtRef.current ? TAKT_KAMPF : 12000);
   }, [isDmMode, advId, svCode, konto]);
 
   // ── Die Fensterleiste nach dem Neuladen ────────────────────────
@@ -2311,21 +2275,15 @@ function App() {
     const creds = serverCreds();
     setRast(null); rastRef.current = null; rastStandRef.current = -1;
     if (!advId || !verbunden(creds)) return;
-    let lebt = true, uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiRastStand(creds.url, creds.code, advId, rastStandRef.current);
-          if (!lebt) return;
-          if (Object.prototype.hasOwnProperty.call(d, 'rast')) { rastRef.current = d.rast || null; setRast(d.rast || null); }
-          rastStandRef.current = +d.stand || 0;
-        } catch {}
+    return schleife('rast', async (gilt) => {
+      const d = await apiRastStand(creds.url, creds.code, advId, rastStandRef.current);
+      if (!gilt()) return;
+      if (Object.prototype.hasOwnProperty.call(d, 'rast')) {
+        rastRef.current = d.rast || null;
+        setRast(d.rast || null);
       }
-      if (lebt) uhr = setTimeout(frage, document.hidden ? 20000 : nebenPuls(rastRef.current ? 4000 : 12000));
-    };
-    frage();
-    jetztFragen.current.rast = () => { if (lebt) { clearTimeout(uhr); frage(); } };
-    return () => { lebt = false; clearTimeout(uhr); };
+      rastStandRef.current = +d.stand || 0;
+    }, () => rastRef.current ? 4000 : 12000);
   }, [advId, svCode, konto]);
   const rastRegel = ((abenteuer || []).find(a => a.id === advId) || {}).rastRegel === 'grr' ? 'grr' : 'standard';
   // Eine Rast braucht Zeit: die kurze eine Stunde, die lange acht. Die
@@ -2413,14 +2371,7 @@ function App() {
     setPost([]);
     postGrund.current = null;
     if (!advId || !konto) return;
-    let lebt = true, uhr = null;
-    const takt = async () => {
-      if (!document.hidden) await postLaden();
-      if (lebt) uhr = setTimeout(takt, nebenPuls(20000));
-    };
-    takt();
-    jetztFragen.current.post = () => { if (lebt && !document.hidden) { clearTimeout(uhr); takt(); } };
-    return () => { lebt = false; clearTimeout(uhr); };
+    return schleife('post', () => postLaden(), () => 20000);
   }, [isDmMode, advId, svCode, konto]);
   useEffect(() => { if (postOffen) postLaden(); }, [postOffen]);
   const postUngelesen = postUngelesenFuer(post);
@@ -2529,33 +2480,15 @@ function App() {
     // Wie beim Kampf: der Stand des vorigen Abenteuers gilt hier nicht.
     beuteStandRef.current = -1;
     if (!advId || !verbunden(creds)) { setBeute(null); return; }
-    let lebt = true, uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiBeuteStand(creds.url, creds.code, creds.pass, advId, beuteStandRef.current);
-          if (!lebt) return;
-          if (Object.prototype.hasOwnProperty.call(d, 'beute')) {
-            beuteRef.current = d.beute || null;
-            setBeute(d.beute || null);
-          }
-          beuteStandRef.current = +d.stand || 0;
-        } catch { /* der naechste Versuch kommt gleich */ }
+    return schleife('beute', async (gilt) => {
+      const d = await apiBeuteStand(creds.url, creds.code, creds.pass, advId, beuteStandRef.current);
+      if (!gilt()) return;
+      if (Object.prototype.hasOwnProperty.call(d, 'beute')) {
+        beuteRef.current = d.beute || null;
+        setBeute(d.beute || null);
       }
-      uhr = setTimeout(frage, document.hidden ? 20000 : nebenPuls(beuteRef.current ? TAKT_BEUTE : 12000));
-    };
-    frage();
-    jetztFragen.current.beute = () => {
-      if (!lebt || document.hidden) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    const wach = () => { if (!document.hidden && lebt) { clearTimeout(uhr); frage(); } };
-    document.addEventListener('visibilitychange', wach);
-    return () => {
-      lebt = false; clearTimeout(uhr);
-      document.removeEventListener('visibilitychange', wach);
-    };
+      beuteStandRef.current = +d.stand || 0;
+    }, () => beuteRef.current ? TAKT_BEUTE : 12000);
   }, [advId, svCode, konto]);
 
   const beuteHinlegen = async (b) => {
@@ -2656,33 +2589,15 @@ function App() {
     const creds = serverCreds();
     probeStandRef.current = -1;
     if (!advId || !verbunden(creds)) { setProbe(null); return; }
-    let lebt = true, uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiProbeStand(creds.url, creds.code, creds.pass, advId, probeStandRef.current);
-          if (!lebt) return;
-          if (Object.prototype.hasOwnProperty.call(d, 'probe')) {
-            probeRef.current = d.probe || null;
-            setProbe(d.probe || null);
-          }
-          probeStandRef.current = +d.stand || 0;
-        } catch { /* der naechste Versuch kommt gleich */ }
+    return schleife('probe', async (gilt) => {
+      const d = await apiProbeStand(creds.url, creds.code, creds.pass, advId, probeStandRef.current);
+      if (!gilt()) return;
+      if (Object.prototype.hasOwnProperty.call(d, 'probe')) {
+        probeRef.current = d.probe || null;
+        setProbe(d.probe || null);
       }
-      uhr = setTimeout(frage, document.hidden ? 15000 : nebenPuls(probeRef.current ? TAKT_PROBE : 9000));
-    };
-    frage();
-    jetztFragen.current.probe = () => {
-      if (!lebt || document.hidden) return;
-      clearTimeout(uhr);
-      frage();
-    };
-    const wach = () => { if (!document.hidden && lebt) { clearTimeout(uhr); frage(); } };
-    document.addEventListener('visibilitychange', wach);
-    return () => {
-      lebt = false; clearTimeout(uhr);
-      document.removeEventListener('visibilitychange', wach);
-    };
+      probeStandRef.current = +d.stand || 0;
+    }, () => probeRef.current ? TAKT_PROBE : 9000);
   }, [advId, svCode, konto]);
 
   const probeSetzen = async (p) => {
@@ -2912,20 +2827,12 @@ function App() {
     const creds = serverCreds();
     setServerKampf(null);
     if (!isDmMode || !advId || !verbunden(creds)) { setAnsagen([]); return; }
-    let lebt = true, uhr = null;
-    const frage = async () => {
-      if (!document.hidden) {
-        try {
-          const d = await apiKampfAnsagen(creds.url, creds.code, advId);
-          if (lebt) setAnsagen(Array.isArray(d.ansagen) ? d.ansagen : []);
-          if (lebt) setServerKampf(d.kampf_kurz && d.kampf_kurz.zahl > 0 ? d.kampf_kurz : null);
-        } catch { /* der naechste Versuch kommt gleich */ }
-      }
-      if (lebt) uhr = setTimeout(frage, nebenPuls(5000));
-    };
-    frage();
-    jetztFragen.current.ansagen = () => { if (lebt && !document.hidden) { clearTimeout(uhr); frage(); } };
-    return () => { lebt = false; clearTimeout(uhr); };
+    return schleife('ansagen', async (gilt) => {
+      const d = await apiKampfAnsagen(creds.url, creds.code, advId);
+      if (!gilt()) return;
+      setAnsagen(Array.isArray(d.ansagen) ? d.ansagen : []);
+      setServerKampf(d.kampf_kurz && d.kampf_kurz.zahl > 0 ? d.kampf_kurz : null);
+    }, () => 5000);
   }, [isDmMode, advId, svCode, konto]);
 
   // ── Der Puls ───────────────────────────────────────────────────
@@ -3385,7 +3292,6 @@ function App() {
   // DM-Modus. Sie haben ihre eigene Liste.
   const switchList = advChars.filter(c => !c.archived && !istNsc(c) && (c.dmOnly !== true || isDmMode));
   const nscListe   = advChars.filter(c => !c.archived && istNsc(c));
-  const switchIndex = switchList.findIndex(c => c.id === sel);
 
   // Der Neue gehoert in das Abenteuer, das gerade offen ist — sonst
   // legte man ihn an und faende ihn nicht wieder.
@@ -3465,12 +3371,8 @@ function App() {
   // Der Bearbeitungsmodus des Bogens. Ein Schalter im Kopf statt eines
   // Bearbeiten-Knopfs je Abschnitt: gelesen wird der Bogen fast immer,
   // geändert selten — und dann meistens an mehreren Stellen zugleich.
-  // Er schaltet die vier alten Schalter gemeinsam und fällt beim Wechsel
-  // des Helden zurück.
-  const [bogenModus, setBogenModusRoh] = useState(false);
-  const setBogenModus = (an) => {
-    setBogenModusRoh(an); setStatsEdit(an); setResEdit(an); setSlotsEdit(an); setSpEdit(an);
-  };
+  // Er fällt beim Wechsel des Helden zurück.
+  const [bogenModus, setBogenModus] = useState(false);
   useEffect(() => { setBogenModus(false); }, [sel]);
 
   // ── Der Charakterassistent ─────────────────────────
@@ -3774,12 +3676,6 @@ function App() {
   const togSP = i => { const avail=sp.max-sp.used; updSP({...sp, used: i < avail ? sp.max-i : sp.max-(i+1) }); };
   const spChgMax = d => { const m=Math.max(0,Math.min(20,sp.max+d)); updSP({max:m,used:Math.min(sp.used,m)}); };
 
-  // Local input buffers – prevent focus loss on direct-save inputs
-  const [localInputs, setLocalInputs] = useState({});
-  const localVal = (key, fallback) => key in localInputs ? localInputs[key] : fallback;
-  const setLocal  = (key, val)       => setLocalInputs(prev => ({...prev, [key]: val}));
-  const clearLocal= (key)            => setLocalInputs(prev => { const n={...prev}; delete n[key]; return n; });
-
   const resources = cur && cur.resources || [];
   const updResources = r => patchCurrent(c=>({resources:r}));
 
@@ -4054,11 +3950,7 @@ function App() {
                 // Schon offen, nur in der Leiste: zurückholen, mit der
                 // Suche, die darin steht.
                 if (showAdventLog) { leiste.zeigen('abenteuerlog'); return; }
-                setAdventSearch(''); setAdventTabFilter([]);
                 setShowAdventLog(true);
-                const {url, code, pass} = serverCreds();
-                // Dasselbe hier: pass ist seit Stufe 7 immer leer.
-                if(url&&code) apiLoadLogs(url,code,pass,null,500).then(d=>setAdventEntries(d.logs||[])).catch(()=>{});
               }}>📖 Abenteuerlog</button>
               {/* Der Abenteuerplaner ist eine eigene Seite, im eigenen
                   Tab: er braucht die ganze Fläche. Dieselbe Anmeldung,
@@ -4300,30 +4192,30 @@ function App() {
   // Closure-Variablen von Sheet.
   const sheetCtx = {
     addArmorProf, addLanguage, addLog, addResource, addToolProf,
-    addWeaponProf, appAlert, appConfirm, archiveChar, armorProfs, cc,
+    addWeaponProf, appConfirm, archiveChar, armorProfs, cc,
     charMenuOpen, chars, chgMax, collapsedLevels, computedAC, cur,
     delArmorProf, deleteChar, delFeature, delItem, delLanguage, delNote,
     delResource, delSpell, delToolProf, delWeaponProf, displayAC,
-    effCur, exFeature, exItem, exNote, exSpell, fx, fxOn, fxTitle,
+    effCur, exFeature, exNote, exSpell, fx, fxOn, fxTitle,
     gearArmor, gearAusVorlage, gearPick, gearSetList, gearShield,
     gearWornList, initTotal, insp, inspMax, invRarity, invTagFilter,
     isDmMode, itemFx, klassen, languages, nhGesperrt, notesList, noteTagFilter,
     darfBearbeiten, bogenModus, setBogenModus,
-    openAssistent, openAufstieg, openEdit, openNew, openTpl, openUnprepared, patchChar, patchCurrent, resEdit,
+    openAufstieg, openEdit, openNew, openTpl, openUnprepared, patchChar, patchCurrent,
     traglastAn: !!(advObj && advObj.traglast),
     resetAll, resources, save, sel, selectChar, setCharMenuOpen,
     setCollapsedLevels, setExFeature,
     setExNote, setExSpell, setFf, setFfEditId, setGearPick, setGearSlot,
     setImgViewer, setPdfLeser, setInsp, setInspMax, setInvRarity, setInvTagFilter,
     setItemViewer, setItf, setItfEditId, setNf, setNfEditId,
-    setNoteTagFilter, setOpenUnprepared, setResEdit, setSf, setSfEditId,
+    setNoteTagFilter, setOpenUnprepared, setSf, setSfEditId,
     setShowFF, setShowIF, setShowNF, setShowSF, setShowTransfer,
-    setShowWF, setSlotsEdit, setSpEdit, setSpellTagFilter, setStatsEdit,
+    setShowWF, setSpellTagFilter,
     setDefs,
     textOffen, setTextOffen,
     setTab, setTransferMode, setTransferSel, setWeaponViewer, setWf,
-    setWfEditId, setWsExpand, slots, slotsEdit, sp, spChgMax, spEdit,
-    spellTagFilter, statsEdit, switchList, tab, tpOffen,
+    setWfEditId, setWsExpand, slots, sp, spChgMax,
+    spellTagFilter, switchList, tab, tpOffen,
     toggleEquipped, toggleFeatureFx, toggleJoAT, toggleSave,
     toggleSkill, toggleSpellPrepared, toggleWsFav, togResourcePip,
     togSlot, togSP, toolProfs, tplData, transferMode, transferSel,
@@ -5135,28 +5027,7 @@ function App() {
               </div>
               <div className="form-group form-full">
                 <div className="form-label">Tags</div>
-                <div style={{background:'var(--bg-card)',border:'1px solid var(--border)',borderRadius:4,padding:'6px 8px',display:'flex',flexWrap:'wrap',gap:6,alignItems:'center',minHeight:38}}>
-                  {(nf.tags||[]).map((t,i)=>(
-                    <span key={i} style={{display:'inline-flex',alignItems:'center',gap:4,background:'var(--bg-panel)',border:'1px solid var(--border-bright)',borderRadius:12,padding:'2px 8px',fontFamily:"'Roboto Condensed',sans-serif",fontSize:10,color:'var(--gold)',letterSpacing:'0.06em'}}>
-                      {t}
-                      <button onClick={()=>setNf({...nf,tags:(nf.tags||[]).filter((_,j)=>j!==i)})} style={{background:'none',border:'none',color:'var(--text-muted)',cursor:'pointer',fontSize:11,padding:0,lineHeight:1}}>✕</button>
-                    </span>
-                  ))}
-                  <input
-                    style={{flex:1,minWidth:80,background:'transparent',border:'none',outline:'none',fontFamily:"'Roboto',sans-serif",fontSize:14,color:'var(--text-primary)'}}
-                    placeholder={(nf.tags||[]).length===0?"z.B. Kampagne":"+ Tag..."}
-                    onKeyDown={e=>{
-                      if((e.key==='Enter'||e.key===','||e.key===';')&&e.target.value.trim()){
-                        e.preventDefault();
-                        setNf({...nf,tags:[...(nf.tags||[]),e.target.value.trim()]});
-                        e.target.value='';
-                      } else if(e.key==='Backspace'&&!e.target.value&&(nf.tags||[]).length>0){
-                        setNf({...nf,tags:(nf.tags||[]).slice(0,-1)});
-                      }
-                    }}
-                    onBlur={e=>{if(e.target.value.trim()){setNf({...nf,tags:[...(nf.tags||[]),e.target.value.trim()]});e.target.value='';}}}
-                  />
-                </div>
+                <TagFeld tags={nf.tags} platzhalter="z.B. Kampagne" onTags={tags=>setNf(n=>({...n, tags}))} />
                 <div style={{fontSize:10,color:'var(--text-muted)',marginTop:3}}>Enter oder Komma zum Hinzufügen · Backspace zum Entfernen</div>
               </div>
               <div className="form-group form-full">
@@ -5327,21 +5198,7 @@ function App() {
                 </div>
                 <div className="form-group form-full">
                   <div className="form-label">Tags (Enter oder Komma zum Hinzufügen)</div>
-                  <div className="tag-input-wrap" onClick={e=>e.currentTarget.querySelector('input').focus()}>
-                    {(itf.tags||[]).map(t=>(
-                      <span key={t} className="tag-chip">{t}<button className="tag-chip-del" onClick={()=>setItf({...itf,tags:(itf.tags||[]).filter(x=>x!==t)})}>×</button></span>
-                    ))}
-                    <input className="tag-text-input" placeholder={(itf.tags||[]).length===0?"z.B. Waffe, Ruestung, Quest...":""}
-                      onKeyDown={e=>{
-                        const v=e.target.value.trim();
-                        if((e.key==="Enter"||e.key===",")&&v){e.preventDefault();const t=v.replace(/,/g,"").trim();if(t&&!(itf.tags||[]).includes(t))setItf({...itf,tags:[...(itf.tags||[]),t]});e.target.value="";}
-                        if(e.key==="Backspace"&&!e.target.value&&(itf.tags||[]).length>0)setItf({...itf,tags:(itf.tags||[]).slice(0,-1)});
-                      }}
-                      onBlur={e=>{
-                        const v=e.target.value.trim().replace(/,/g,"");
-                        if(v&&!(itf.tags||[]).includes(v)){setItf({...itf,tags:[...(itf.tags||[]),v]});e.target.value="";}
-                      }} />
-                  </div>
+                  <TagFeld tags={itf.tags} platzhalter="z.B. Waffe, Rüstung, Quest …" onTags={tags=>setItf(f=>({...f, tags}))} />
                 </div>
               </div>
             </ReiterSeite>
@@ -6026,11 +5883,7 @@ function App() {
         // hinter dem DM-Passwort, damit Spieler die Werte nicht abrufen.
         const types = [{k:'spell',label:'Zauber',icon:'📖'},{k:'weapon',label:'Waffen',icon:'⚔'},{k:'wildshape',label:'Tiere',icon:'🐺'},{k:'item',label:'Gegenstände',icon:'🎒'},{k:'set',label:'Sets',icon:'✦'},{k:'talent',label:'Talente',icon:'⭐'},{k:'merkmal',label:'Merkmale',icon:'📜'},
           ...(isDmMode ? [{k:'enemy',label:'Gegner',icon:'💀'},{k:'encounter',label:'Begegnungen',icon:'⚔'}] : [])];
-        // Reset search when tab changes
-        const wkCurrent = '_dbSearch_'+dbTab;
-        const wktCurrent = '_dbTagFilter_'+dbTab;
         const activeLib = isDmMode ? dmLibrary : userLibrary;
-        const setActiveLib = isDmMode ? saveDmLibrary : saveLibrary;
         const entries = activeLib[dbTab]||[];
         const SCHOOLS = ['Verzauberung','Beschwörung','Verwandlung','Nekromantie','Hervorrufung','Illusion','Erkenntnis','Bann'];
         const DMG_TYPES = ['Hieb','Stich','Wucht','Feuer','Kälte','Blitz','Säure','Gift','Nekro','Psycho','Energie','Kraft'];
@@ -7656,37 +7509,27 @@ const AdventureLog = ({onClose, isDmMode, abenteuer}) => {
     const a = abenteuer.find(x => x.id === id);
     return a ? a.name : '';
   };
-  const fmt = ts => new Date(ts.replace(' ','T')+'Z').toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
-  const tabColor = t => LOG_TAB_FARBEN[t] || 'var(--border-bright)';
-  const TAB_ICONS2 = LOG_TAB_ICONS;   // wortgleiche Kopie, jetzt nur noch ein Ort
-  const TABS2 = LOG_TABS;             // eine Liste, nicht zwei
   const dmCharIds = new Set(JSON.parse(localStorage.getItem('dnd_chars')||'[]').filter(c=>c.dmOnly===true).map(c=>c.id));
 
   const [alEntries,     setAlEntries]     = useState([]);
   const [alLoading,     setAlLoading]     = useState(false);
   const [alHasMore,     setAlHasMore]     = useState(true);
   const [alSearchInput, setAlSearchInput] = useState('');
-  const [alTabs,        setAlTabs]        = useState([]);    // include filter
-  const [alExclude,     setAlExclude]     = useState([]);    // exclude filter
+  const [alMarken,      setAlMarken]      = useState({});    // siehe LogMarken
   const scrollRef    = useRef(null);
   const searchTimer  = useRef(null);
-  const alTabsRef    = useRef([]);
-  const alExcludeRef = useRef([]);
   const alSearchRef  = useRef('');
 
-  const fetchPage = (offset, search, tabs, reset) => {
+  const fetchPage = (offset, search, marken, reset) => {
     const {url, code, pass, token} = serverCreds();
     // Dieselbe Frage wie verbunden() in App — die steht dort, dieses
     // Fenster steht außerhalb.
     if (!(url && code && token)) return;
     setAlLoading(true);
-    apiLoadLogs(url,code,pass,null,{limit:50,offset,search,tabFilter:tabs})
+    apiLoadLogs(url,code,pass,null,{limit:50,offset,search,tabFilter:logNur(marken)})
       .then(d => {
-        const excl = alExcludeRef.current;
         const logs = (d.logs||[]).filter(e =>
-          (isDmMode || !dmCharIds.has(e.char_id)) &&
-          (excl.length===0 || !excl.includes(e.tab))
-        );
+          (isDmMode || !dmCharIds.has(e.char_id)) && marken[e.tab] !== 'ohne');
         setAlEntries(prev => reset ? logs : [...prev, ...logs]);
         setAlHasMore(!!d.has_more);
         setAlLoading(false);
@@ -7694,43 +7537,27 @@ const AdventureLog = ({onClose, isDmMode, abenteuer}) => {
       .catch(()=>setAlLoading(false));
   };
 
-  useEffect(()=>{ fetchPage(0,'',[], true); }, []);
+  useEffect(()=>{ fetchPage(0,'',{}, true); }, []);
 
   const handleSearch = (val) => {
     setAlSearchInput(val);
     clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(()=>{
       alSearchRef.current = val;
-      fetchPage(0, val, alTabsRef.current, true);
+      fetchPage(0, val, markenRef.current, true);
     }, 400);
   };
 
-  const handleTabClick = (t) => {
-    const inc = alTabsRef.current.includes(t);
-    const exc = alExcludeRef.current.includes(t);
-    if (!inc && !exc) {
-      // off → include
-      alTabsRef.current = [...alTabsRef.current, t];
-      setAlTabs([...alTabsRef.current]);
-      fetchPage(0, alSearchRef.current, alTabsRef.current, true);
-    } else if (inc) {
-      // include → exclude
-      alTabsRef.current = alTabsRef.current.filter(x=>x!==t);
-      setAlTabs([...alTabsRef.current]);
-      alExcludeRef.current = [...alExcludeRef.current, t];
-      setAlExclude([...alExcludeRef.current]);
-      fetchPage(0, alSearchRef.current, alTabsRef.current, true);
-    } else {
-      // exclude → off
-      alExcludeRef.current = alExcludeRef.current.filter(x=>x!==t);
-      setAlExclude([...alExcludeRef.current]);
-      fetchPage(0, alSearchRef.current, alTabsRef.current, true);
-    }
+  const markenRef = useRef({});
+  const markenSetzen = (m) => {
+    markenRef.current = m;
+    setAlMarken(m);
+    fetchPage(0, alSearchRef.current, m, true);
   };
 
   const loadMore = () => {
     if (!alLoading && alHasMore)
-      fetchPage(alEntries.length, alSearchRef.current, alTabsRef.current, false);
+      fetchPage(alEntries.length, alSearchRef.current, markenRef.current, false);
   };
 
   // Das Kreuz stellt das Fenster selbst hin — zusammen mit dem Knopf
@@ -7744,58 +7571,17 @@ const AdventureLog = ({onClose, isDmMode, abenteuer}) => {
           </div>
           <input className="form-input" style={{marginBottom:8,padding:'6px 10px',fontSize:12}}
             placeholder="Suchen..." value={alSearchInput} onChange={e=>handleSearch(e.target.value)} />
-          <div className="marken-reihe" style={{display:'flex',flexWrap:'wrap',gap:4}}>
-            {TABS2.map(t=>{
-              const inc = alTabs.includes(t);
-              const exc = alExclude.includes(t);
-              return (
-                <button key={t} onClick={()=>handleTabClick(t)}
-                  title={inc?'Klicken zum Ausschließen':exc?'Klicken zum Zurücksetzen':'Klicken zum Einschließen'}
-                  style={{padding:'3px 8px',borderRadius:12,fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,cursor:'pointer',
-                    textTransform:'uppercase',letterSpacing:'0.05em',border:'1px solid',
-                    background:inc?'var(--gold)':exc?'rgba(200,60,60,0.25)':'var(--bg-card)',
-                    borderColor:inc?'var(--gold)':exc?'#c83c3c':'var(--border)',
-                    color:inc?'var(--bg-deep)':exc?'#e07070':'var(--text-muted)',
-                    textDecoration:exc?'line-through':'none'}}>
-                  {(TAB_ICONS2[t]||'📌')+' '+t}
-                </button>
-              );
-            })}
-          </div>
+          <LogMarken marken={alMarken} onMarken={markenSetzen} />
         </div>
         <div ref={scrollRef} style={{flex:1,overflowY:'auto',padding:'10px 14px'}}
           onScroll={e=>{const el=e.target; if(el.scrollHeight-el.scrollTop-el.clientHeight<120) loadMore();}}>
           {alEntries.length===0 && !alLoading && <div style={{color:'var(--text-muted)',fontStyle:'italic',fontSize:13,marginTop:20,textAlign:'center'}}>Keine Einträge gefunden.</div>}
           <div style={{display:'flex',flexDirection:'column',gap:4}}>
+            {/* Oben an der Zeile: an wem, in welchem Abenteuer. Das Log
+                zeigt alle Abenteuer nebeneinander — ohne den Namen weiss
+                man bei einer Gruppe mit zweien nicht, wohin sie gehört. */}
             {alEntries.map((e,i)=>(
-              <div key={e.id||i} style={{display:'flex',gap:8,padding:'7px 10px',background:'var(--bg-card)',borderRadius:4,
-                borderLeft:'3px solid '+tabColor(e.tab),alignItems:'flex-start'}}>
-                <div style={{fontSize:13,flexShrink:0}}>{TAB_ICONS2[e.tab]||'📌'}</div>
-                <div style={{flex:1,minWidth:0}}>
-                  {/* Oben: an wem, in welchem Abenteuer. Das Log zeigt
-                      alle Abenteuer nebeneinander — ohne den Namen
-                      weiss man bei einer Gruppe mit zweien nicht,
-                      wohin die Zeile gehört. */}
-                  {(e.char_name || advName(e.adv_id)) && (
-                    <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:'var(--gold-dim)',textTransform:'uppercase',letterSpacing:'0.08em',marginBottom:2}}>
-                      {e.char_name}
-                      {e.char_name && advName(e.adv_id) ? ' · ' : ''}
-                      {advName(e.adv_id)}
-                    </div>
-                  )}
-                  <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:11,color:'var(--text-primary)',lineHeight:1.3}}>{e.action}</div>
-                  {e.details && Object.keys(e.details).length>0 && (
-                    <div style={{fontSize:10,color:'var(--text-muted)',marginTop:2}}>
-                      {logEinzelheiten(e.details).join(' · ')}
-                    </div>
-                  )}
-                </div>
-                {/* Rechts steht, wann — und darunter, wer. */}
-                <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:'var(--text-muted)',whiteSpace:'nowrap',flexShrink:0,textAlign:'right'}}>
-                  <div>{fmt(e.created_at)}</div>
-                  {e.user_name && <div style={{color:'var(--gold-dim)',marginTop:2}}>{e.user_name}</div>}
-                </div>
-              </div>
+              <LogZeile key={e.id||i} e={e} kopf={[e.char_name, advName(e.adv_id)].filter(Boolean).join(' · ')} />
             ))}
           </div>
           {alLoading && <div style={{textAlign:'center',padding:'12px',color:'var(--text-muted)',fontFamily:"'Roboto Condensed',sans-serif",fontSize:11}}>Lade...</div>}

@@ -27,24 +27,24 @@ const BUCH_REITER = [
 const Sheet = ({ reiter } = {}) => {
   const {
     addArmorProf, addLanguage, addLog, addResource, addToolProf,
-    addWeaponProf, appAlert, appConfirm, archiveChar, armorProfs, cc,
+    addWeaponProf, appConfirm, archiveChar, armorProfs, cc,
     charMenuOpen, chars, chgMax, collapsedLevels, computedAC, cur, darfBearbeiten, bogenModus, setBogenModus, buchHoch,
     delArmorProf, deleteChar, delFeature, delItem, delLanguage, delNote,
     delResource, delSpell, delToolProf, delWeaponProf, displayAC,
-    effCur, exFeature, exItem, exNote, exSpell, fx, fxOn, fxTitle,
+    effCur, exFeature, exNote, exSpell, fx, fxOn, fxTitle,
     initTotal, insp, inspMax, invRarity, invTagFilter, isDmMode, itemFx,
     klassen, languages, notesList, noteTagFilter, openAufstieg, openEdit, openNew, openTpl, traglastAn,
-    openUnprepared, patchChar, patchCurrent, resEdit, resetAll, resources, save, sel,
+    openUnprepared, patchChar, patchCurrent, resetAll, resources, save, sel,
     selectChar, setCharMenuOpen, setDefs, textOffen, setTextOffen,
     setCollapsedLevels, setExFeature, setExNote, setExSpell, setFf,
     setFfEditId, setImgViewer, setPdfLeser, setInsp, setInspMax, setInvRarity,
     setInvTagFilter, setItemViewer, setItf, setItfEditId, setNf,
-    setNfEditId, setNoteTagFilter, setOpenUnprepared, setResEdit, setSf,
+    setNfEditId, setNoteTagFilter, setOpenUnprepared, setSf,
     setSfEditId, setShowFF, setShowIF, setShowNF, setShowSF,
-    setShowTransfer, setShowWF, setSlotsEdit, setSpEdit,
-    setSpellTagFilter, setStatsEdit, setTab, setTransferMode,
+    setShowTransfer, setShowWF,
+    setSpellTagFilter, setTab, setTransferMode,
     setTransferSel, setWeaponViewer, setWf, setWfEditId, setWsExpand,
-    slots, slotsEdit, sp, spChgMax, spEdit, spellTagFilter, statsEdit,
+    slots, sp, spChgMax, spellTagFilter,
     switchList, tab: bogenReiter, tpOffen, toggleEquipped, toggleFeatureFx,
     toggleJoAT, toggleSave, toggleSkill, toggleSpellPrepared,
     toggleWsFav, togResourcePip, togSlot, togSP, toolProfs, tplData,
@@ -612,7 +612,7 @@ const Sheet = ({ reiter } = {}) => {
                   {tpZustand(cur.hp, effCur.maxHp).label}
                   <span style={{color:"var(--text-muted)",marginLeft:6,fontSize:11}}>🔒</span>
                 </span>
-              ) : statsEdit ? (
+              ) : bogenModus ? (
                 <div style={{display:"flex",gap:6,alignItems:"center"}}>
                   <label style={{fontSize:10,color:"var(--text-muted)",fontFamily:"'Roboto Condensed',sans-serif"}}>Akt.</label>
                   <ZahlFeld wert={cur.hp} onWert={v=>patchChar({hp:v})}
@@ -700,7 +700,7 @@ const Sheet = ({ reiter } = {}) => {
             sie gilt damit auch am Tablet der Gruppe. */}
 
         <div className="combat-row">
-          {statsEdit ? (
+          {bogenModus ? (
             /* Im Bearbeiten-Modus bekommen die gewaehlten Werte ein
                Eingabefeld, sofern sie eines haben — abgeleitete Werte wie
                Initiative oder Zauber-SG bleiben Anzeige. */
@@ -925,7 +925,7 @@ const Sheet = ({ reiter } = {}) => {
                 untereinander mit den Rettungswuerfen daneben, rechts die
                 Fertigkeiten in einer alphabetischen Liste. Auf schmalen
                 Schirmen stapelt sich beides. */}
-            {buchAn && !statsEdit && (
+            {buchAn && !bogenModus && (
               <>
                 <div className="buch-rubrik">Passive Sinne</div>
                 <div className="buch-sinne">
@@ -943,12 +943,12 @@ const Sheet = ({ reiter } = {}) => {
                 </dl>
               </>
             )}
-            {(!buchAn || statsEdit) && <div className="stats-section">
+            {(!buchAn || bogenModus) && <div className="stats-section">
               {/* Der Bearbeiten-Knopf steht unter den Werten, nicht ueber
                   ihnen: gelesen wird hier staendig, geaendert selten. */}
               <div className="section-head">
                 <div className="section-title">🎯 Attribute &amp; Fertigkeiten</div>
-                {statsEdit && <span className="stats-edit-marke">Bearbeiten</span>}
+                {bogenModus && <span className="stats-edit-marke">Bearbeiten</span>}
               </div>
 
               <div className="sheet-columns">
@@ -962,7 +962,7 @@ const Sheet = ({ reiter } = {}) => {
                         {/* Wie im Bogen: der Modifikator ist die grosse Zahl,
                             der Attributswert steht klein darunter. */}
                         <div className={"attr-mod"+(fxOn(k)?" fx-touched":"")}>{fmod(effCur[k])}</div>
-                        {statsEdit ? (
+                        {bogenModus ? (
                           /* Bearbeitet wird der eigene Wert, nicht der von
                              Gegenstaenden veraenderte. */
                           <ZahlFeld className="attr-input" min={1} max={30} wert={cur[k]}
@@ -973,7 +973,7 @@ const Sheet = ({ reiter } = {}) => {
                             {effCur[k]}{fxOn(k) && <span className="fx-mark">✦</span>}
                           </div>
                         )}
-                        {fxOn(k) && !statsEdit && cur[k]!==effCur[k] && (
+                        {fxOn(k) && !bogenModus && cur[k]!==effCur[k] && (
                           <div className="attr-own">eigen {cur[k]}</div>
                         )}
                       </div>
@@ -990,8 +990,8 @@ const Sheet = ({ reiter } = {}) => {
                         const touched = fxOn('save_'+attr)||fxOn('saveAll')||fxOn(attr)||fxOn('profBonus');
                         const tip = [fxTitle(attr),fxTitle('profBonus'),fxTitle('saveAll'),fxTitle('save_'+attr)].filter(Boolean).join('\n');
                         return (
-                          <div key={attr} className={"save-box"+(isP?" prof":"")+(statsEdit?" schaltbar":"")} title={tip||undefined}
-                            {...(statsEdit ? clickable(()=>toggleSave(attr), "Rettungswurf "+label+(isP?" — Übung aktiv":"")) : {})}>
+                          <div key={attr} className={"save-box"+(isP?" prof":"")+(bogenModus?" schaltbar":"")} title={tip||undefined}
+                            {...(bogenModus ? clickable(()=>toggleSave(attr), "Rettungswurf "+label+(isP?" — Übung aktiv":"")) : {})}>
                             <div className="save-pip"/>
                             <div className="save-label">{label}</div>
                             <div className={"save-value"+(touched?" fx-touched":"")} style={{color:isP?"var(--gold)":"var(--text-muted)"}}>{fnum(val)}</div>
@@ -1000,7 +1000,7 @@ const Sheet = ({ reiter } = {}) => {
                       })}
                     </div>
                     <div className="block-hint">
-                      {statsEdit ? "Klick schaltet die Übung um" : "zum Ändern oben auf Bearbeiten"}
+                      {bogenModus ? "Klick schaltet die Übung um" : "zum Ändern oben auf Bearbeiten"}
                     </div>
                   </div>
 
@@ -1030,9 +1030,9 @@ const Sheet = ({ reiter } = {}) => {
                       <div className="block-title">✦ Fertigkeiten</div>
                       <button
                         className="joat-toggle"
-                        disabled={!statsEdit}
-                        title={statsEdit ? undefined : "Zum Ändern oben auf Bearbeiten"}
-                        onClick={()=>{ if (statsEdit) toggleJoAT(); }}
+                        disabled={!bogenModus}
+                        title={bogenModus ? undefined : "Zum Ändern oben auf Bearbeiten"}
+                        onClick={()=>{ if (bogenModus) toggleJoAT(); }}
                         style={{
                           borderRadius:3,cursor:"pointer",fontFamily:"'Roboto Condensed',sans-serif",fontSize:10,
                           letterSpacing:"0.08em",textTransform:"uppercase",
@@ -1054,11 +1054,11 @@ const Sheet = ({ reiter } = {}) => {
                         <div className="skill-row" key={sk.key} title={skTip||undefined}>
                           <button
                             className={"skill-prof-btn"+(isE?" expertise":"")}
-                            disabled={!statsEdit}
-                            onClick={()=>{ if (statsEdit) toggleSkill(sk.key); }}
+                            disabled={!bogenModus}
+                            onClick={()=>{ if (bogenModus) toggleSkill(sk.key); }}
                             style={{ background: isE ? "var(--arcane)" : isP ? "var(--gold-dim)" : "var(--bg-void)",
                                      borderColor: col, color: col }}
-                            title={!statsEdit ? "Zum Ändern oben auf Bearbeiten"
+                            title={!bogenModus ? "Zum Ändern oben auf Bearbeiten"
                                   : isE?"Expertise (Klick: entfernen)":isP?"Übung (Klick: Expertise)":"Kein Bonus (Klick: Übung hinzufügen)"}
                           >{pip}</button>
                           <div className="skill-name">{sk.label}</div>
@@ -1076,7 +1076,7 @@ const Sheet = ({ reiter } = {}) => {
                     })}
                     <div className="block-hint">
                       ⬤ Übung · ⬤⬤ Expertise
-                      {statsEdit ? " · Klick zum Wechseln" : " · zum Ändern oben auf Bearbeiten"}
+                      {bogenModus ? " · Klick zum Wechseln" : " · zum Ändern oben auf Bearbeiten"}
                     </div>
                   </div>
                 </div>
@@ -1108,7 +1108,7 @@ const Sheet = ({ reiter } = {}) => {
                   586px hoch, obwohl links nur ein Name und ein paar Punkte
                   standen. Im Bearbeiten-Modus bleibt es einspaltig, dort
                   brauchen die Eingabefelder die Breite. */}
-              <div className={"resource-list"+(resEdit?" bearbeiten":"")}>
+              <div className={"resource-list"+(bogenModus?" bearbeiten":"")}>
                 {/* Inspiration steht fest an erster Stelle: sie ist Teil der
                     Grundregeln und nicht wie die uebrigen Eintraege frei
                     angelegt — deshalb ohne Namensfeld und ohne Löschen. */}
@@ -1129,8 +1129,8 @@ const Sheet = ({ reiter } = {}) => {
                           "Inspiration " + (i+1) + " von " + inspMax + (i<insp ? " — einsetzen" : " — erhalten"))}
                       />
                     ))}
-                    {resEdit && inspMax<10 && <button className="slot-max-btn" onClick={()=>setInspMax(inspMax+1)}>+</button>}
-                    {resEdit && inspMax>1 && <button className="slot-max-btn" onClick={()=>setInspMax(inspMax-1)}>−</button>}
+                    {bogenModus && inspMax<10 && <button className="slot-max-btn" onClick={()=>setInspMax(inspMax+1)}>+</button>}
+                    {bogenModus && inspMax>1 && <button className="slot-max-btn" onClick={()=>setInspMax(inspMax-1)}>−</button>}
                     <span className="resource-count" style={{color:"var(--inspiration)"}}>
                       {insp}<small>/{inspMax}</small>
                     </span>
@@ -1141,7 +1141,7 @@ const Sheet = ({ reiter } = {}) => {
                 </div>
                 {resources.map(res => (
                   <div className="resource-item" key={res.id}>
-                    {resEdit ? (
+                    {bogenModus ? (
                       <div className="resource-header">
                         <input
                           className="form-input"
@@ -1196,8 +1196,8 @@ const Sheet = ({ reiter } = {}) => {
                           />
                         );
                       })}
-                      {resEdit && <button className="slot-max-btn" onClick={()=>updResource(res.id,{max:Math.min(30,res.max+1)})}>+</button>}
-                      {resEdit && res.max>0 && <button className="slot-max-btn" onClick={()=>updResource(res.id,{max:Math.max(0,res.max-1),used:Math.min(res.used,res.max-1)})}>−</button>}
+                      {bogenModus && <button className="slot-max-btn" onClick={()=>updResource(res.id,{max:Math.min(30,res.max+1)})}>+</button>}
+                      {bogenModus && res.max>0 && <button className="slot-max-btn" onClick={()=>updResource(res.id,{max:Math.max(0,res.max-1),used:Math.min(res.used,res.max-1)})}>−</button>}
                       <span className="resource-count" style={{color:res.color||"#c9a84c"}}>
                         {res.max-res.used}<small>/{res.max}</small>
                       </span>
@@ -1207,7 +1207,7 @@ const Sheet = ({ reiter } = {}) => {
                         der Kachel eine eigene Zeile. */}
                     <div className="resource-foot">
                       <span className="resource-rest">{res.restType==="kurz"?"Kurze Rast":res.restType==="tag"?"Täglich":"Lange Rast"}</span>
-                      {!resEdit && darfBearbeiten && (
+                      {!bogenModus && darfBearbeiten && (
                         <button className="resource-einsetzen" disabled={res.used >= res.max}
                           title={res.used >= res.max ? 'Nichts mehr übrig' : 'Einsetzen — einen abziehen und ins Log schreiben'}
                           onClick={()=>ressourceNutzen(res.id)}>▶ Einsetzen</button>
@@ -1222,9 +1222,9 @@ const Sheet = ({ reiter } = {}) => {
                 ))}
               </div>
               {resources.length === 0 && (
-                <div style={{color:"var(--text-muted)",fontSize:13,fontStyle:"italic",margin:"10px 0 4px"}}>Sonst noch keine Ressourcen.{!resEdit && ' Zum Hinzufügen oben auf „Bearbeiten“.'}</div>
+                <div style={{color:"var(--text-muted)",fontSize:13,fontStyle:"italic",margin:"10px 0 4px"}}>Sonst noch keine Ressourcen.{!bogenModus && ' Zum Hinzufügen oben auf „Bearbeiten“.'}</div>
               )}
-              {resEdit && <button className="btn-add" onClick={addResource}>+ Ressource hinzufügen</button>}
+              {bogenModus && <button className="btn-add" onClick={addResource}>+ Ressource hinzufügen</button>}
             </div>
 
             <div className="section-divider" />
@@ -1341,7 +1341,7 @@ const Sheet = ({ reiter } = {}) => {
           <>
             {/* Im Buch oben: womit gezaubert wird und was an Plätzen frei
                 ist. Beim Bearbeiten kommt die Tafel zurück. */}
-            {buchAn && !slotsEdit && (
+            {buchAn && !bogenModus && (
               <div className="buch-zauberkopf">
                 {spSGL!==null && <span>Rettungswurf <b>SG {spSGL}</b></span>}
                 {spAtkL!==null && <span>Angriff <b>{fnum(spAtkL)}</b></span>}
@@ -1367,18 +1367,18 @@ const Sheet = ({ reiter } = {}) => {
                 )}
               </div>
             )}
-            {(!buchAn || slotsEdit) && <div className="slots-panel">
+            {(!buchAn || bogenModus) && <div className="slots-panel">
               <div className="slots-panel-header">
                 <div className="slots-title">◈ Zauberplätze</div>
 
               </div>
               {[1,2,3,4,5,6,7,8,9].every(l=>!slots[l] || slots[l].max===0) && (
-                <div style={{color:"var(--text-muted)",fontSize:13,fontStyle:"italic",marginBottom:8}}>Noch keine Slots.{!slotsEdit && ' Zum Hinzufügen oben auf „Bearbeiten“.'}</div>
+                <div style={{color:"var(--text-muted)",fontSize:13,fontStyle:"italic",marginBottom:8}}>Noch keine Slots.{!bogenModus && ' Zum Hinzufügen oben auf „Bearbeiten“.'}</div>
               )}
               <div className="slots-grid">
                 {[1,2,3,4,5,6,7,8,9].map(l => {
                   const s = slots[l]||{max:0,used:0};
-                  if (!slotsEdit && s.max === 0) return null;
+                  if (!bogenModus && s.max === 0) return null;
                   return (
                     <div className="slot-row" key={l}>
                       <div className="slot-row-label">Grad {l}</div>
@@ -1386,9 +1386,9 @@ const Sheet = ({ reiter } = {}) => {
                         {Array.from({length:s.max}).map((_,i) => (
                           <div key={i} className={"slot-pip "+(i<(s.max-s.used)?"available":"used")} onClick={()=>togSlot(l,i)} />
                         ))}
-                        {slotsEdit && <button className="slot-max-btn" onClick={()=>chgMax(l,1)}>+</button>}
-                        {slotsEdit && s.max>0 && <button className="slot-max-btn" onClick={()=>chgMax(l,-1)}>−</button>}
-                        {!slotsEdit && s.max===0 && <span style={{color:"var(--text-muted)",fontSize:11}}>—</span>}
+                        {bogenModus && <button className="slot-max-btn" onClick={()=>chgMax(l,1)}>+</button>}
+                        {bogenModus && s.max>0 && <button className="slot-max-btn" onClick={()=>chgMax(l,-1)}>−</button>}
+                        {!bogenModus && s.max===0 && <span style={{color:"var(--text-muted)",fontSize:11}}>—</span>}
                       </div>
                     </div>
                   );
@@ -1414,8 +1414,8 @@ const Sheet = ({ reiter } = {}) => {
                       const avail = sp.max - sp.used;
                       return <div key={i} className={"sorcery-pip "+(i<avail?"available":"spent")} onClick={()=>togSP(i)} title={i<avail?"Punkt ausgeben":"Punkt zurück"}/>;
                     })}
-                    {spEdit && <button className="slot-max-btn" onClick={()=>spChgMax(1)} title="Max erhöhen">+</button>}
-                    {spEdit && sp.max>0 && <button className="slot-max-btn" onClick={()=>spChgMax(-1)} title="Max verringern">−</button>}
+                    {bogenModus && <button className="slot-max-btn" onClick={()=>spChgMax(1)} title="Max erhöhen">+</button>}
+                    {bogenModus && sp.max>0 && <button className="slot-max-btn" onClick={()=>spChgMax(-1)} title="Max verringern">−</button>}
                   </div>
                   <div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}>
                     <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:18,color:"var(--arcane-bright)"}}>
@@ -1806,9 +1806,8 @@ const Sheet = ({ reiter } = {}) => {
                         const r = RARITIES.find(x=>x.key===item.rarity)||RARITIES[0];
                         const checked = transferSel.has(item.id);
                         const icon = item.icon || '🎒';
-                        const isExp = exItem === item.id;
                         return (
-                          <div key={item.id} className={"inv-card"+(isExp?" expanded":"")}
+                          <div key={item.id} className="inv-card"
                             style={{borderColor:r.color, outline:transferMode&&checked?`2px solid ${r.color}`:'none', outlineOffset:2}}
                             aria-pressed={transferMode?checked:undefined}
                             {...clickable(transferMode
@@ -1854,51 +1853,6 @@ const Sheet = ({ reiter } = {}) => {
                                     : null}
                                 </button>
                               )}
-                            </div>
-                            {/* Expandable body */}
-                            <div className="inv-card-body-wrap">
-                              <div>
-                                <div style={{padding:'7px 9px',background:'var(--bg-card)'}}>
-                                  {/* Image — clickable, full width */}
-                                  {item.imageData && (
-                                    <img src={item.imageData} alt={item.name}
-                                      style={{width:'100%',borderRadius:4,marginBottom:6,cursor:'zoom-in',display:'block',objectFit:'contain',maxHeight:180}}
-                                      onClick={e=>{e.stopPropagation();setImgViewer({name:item.name,imageData:item.imageData});}} />
-                                  )}
-                                  {item.description && <div style={{fontFamily:"'Roboto',sans-serif",fontSize:12,color:'var(--text-secondary)',lineHeight:1.45,marginBottom:4}} dangerouslySetInnerHTML={{__html:sanitizeHtml(item.description)}} />}
-                                  {/* Angehaengte PDFs: ein Klick schlaegt sie auf. */}
-                                  {(item.anhaenge||[]).length>0 && (
-                                    <div className="inv-anhaenge">
-                                      {item.anhaenge.map((a,ai)=>(
-                                        <button key={a.id||ai} type="button" className="inv-anhang"
-                                          onClick={e=>{e.stopPropagation();setPdfLeser(a);}}>📖 {a.name}</button>
-                                      ))}
-                                    </div>
-                                  )}
-                                  {item.source && <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:'var(--text-muted)',textTransform:'uppercase',letterSpacing:'0.06em',marginBottom:4}}>📦 {item.source}</div>}
-                                  {(item.tags||[]).length>0 && (
-                                    <div style={{display:'flex',flexWrap:'wrap',gap:3,marginBottom:4}}>
-                                      {(item.tags||[]).map(t=><span key={t} className={"inv-tag"+(invTagFilter.includes(t)?" active":"")}
-                                        onClick={e=>{e.stopPropagation();if(!transferMode)setInvTagFilter(invTagFilter.includes(t)?invTagFilter.filter(x=>x!==t):[...invTagFilter,t]);}}>{t}</span>)}
-                                    </div>
-                                  )}
-                                  {(item.weight || (+item.wert || 0) > 0) && <div style={{fontFamily:"'Roboto Condensed',sans-serif",fontSize:9,color:'var(--text-muted)',textTransform:'uppercase'}}>
-                                    {[item.weight ? item.weight + ' kg' : '', (+item.wert || 0) > 0 ? 'Wert ' + preisText(item.wert) : ''].filter(Boolean).join(' · ')}</div>}
-                                </div>
-                                <div className="inv-card-footer">
-                                  {transferMode
-                                    ? <input type="checkbox" checked={checked}
-                                        onChange={e=>{const s=new Set(transferSel);e.target.checked?s.add(item.id):s.delete(item.id);setTransferSel(s);}}
-                                        style={{cursor:'pointer',accentColor:'var(--gold)',width:14,height:14}} onClick={e=>e.stopPropagation()}/>
-                                    : <div className="inv-card-actions" onClick={e=>e.stopPropagation()} style={{width:'100%',justifyContent:'flex-end'}}>
-                                        <button onClick={e=>{e.stopPropagation();setItf({...item});setItfEditId(item.id);setShowIF(true);}}
-                                          style={{background:'rgba(232,213,163,0.10)',border:'none',color:'var(--text-secondary)',cursor:'pointer',fontSize:10,padding:'3px 8px',borderRadius:3}}>✎</button>
-                                        <button onClick={e=>{e.stopPropagation();delItem(item.id);}}
-                                          style={{background:'rgba(232,213,163,0.10)',border:'none',color:'var(--f-d98a8a, #d98a8a)',cursor:'pointer',fontSize:10,padding:'3px 8px',borderRadius:3}}>✕</button>
-                                      </div>
-                                  }
-                                </div>
-                              </div>
                             </div>
                           </div>
                         );

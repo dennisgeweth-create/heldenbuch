@@ -233,3 +233,29 @@ const WirkungFelder = ({ wirkung, onWirkung }) => {
 };
 
 // ── LogTab component ─────────────────────────────────────────────
+
+// ── Schlagworte ──────────────────────────────────────────────────
+// Tippen, Enter oder Komma; Rückschritt im leeren Feld nimmt das letzte
+// weg. Dasselbe Feld an Gegenstand und Notiz.
+const TagFeld = ({ tags, onTags, platzhalter }) => {
+  const liste = tags || [];
+  const dazu = (feld) => {
+    const t = feld.value.replace(/[,;]/g, '').trim();
+    feld.value = '';
+    if (t && !liste.includes(t)) onTags([...liste, t]);
+  };
+  return (
+    <div className="tag-input-wrap" onClick={e=>e.currentTarget.querySelector('input').focus()}>
+      {liste.map(t => (
+        <span key={t} className="tag-chip">{t}<button type="button" className="tag-chip-del"
+          aria-label={t + ' entfernen'} onClick={()=>onTags(liste.filter(x=>x!==t))}>×</button></span>
+      ))}
+      <input className="tag-text-input" placeholder={liste.length ? '' : platzhalter}
+        onKeyDown={e=>{
+          if (['Enter', ',', ';'].includes(e.key) && e.target.value.trim()) { e.preventDefault(); dazu(e.target); }
+          else if (e.key === 'Backspace' && !e.target.value && liste.length) onTags(liste.slice(0, -1));
+        }}
+        onBlur={e=>dazu(e.target)} />
+    </div>
+  );
+};

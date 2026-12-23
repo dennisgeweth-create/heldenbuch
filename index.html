@@ -130,7 +130,6 @@
     const apiAnhangStueck  = (url, code, teil)   => apiRequest(url, 'anhang_stueck',  { code, ...teil });
     const apiDmLoad        = (url, code, pass, dmPass)   => apiRequest(url, 'dm_load',         { code, password: pass, dm_password: dmPass });
     const apiDmSaveLibrary = (url, code, pass, dmPass, dmLibrary) => apiRequest(url, 'dm_save_library', { code, password: pass, dm_password: dmPass, dm_library: dmLibrary });
-    const apiSetDmPassword = (url, code, pass, dmPass)   => apiRequest(url, 'set_dm_password', { code, password: pass, dm_password: dmPass });
     // Gegner liegen zeilenweise auf dem Server, nicht in der DM-Bibliothek:
     // sonst lüde jede Änderung an einem Gegner die ganze Sammlung hoch, und
     // mit Bildern wäre deren 2-MB-Grenze schnell erreicht.
@@ -171,9 +170,7 @@
     const apiRastAntwort = (url, code, advId, rastId, charId, name, text) =>
       apiRequest(url, 'rast_antwort', { code, adv_id: advId, rast_id: rastId, char_id: charId, name, text });
 
-    // ── Post an die Spielleitung ─────────────────────────────────
-    const apiPostSenden   = (url, code, advId, charId, text) =>
-      apiRequest(url, 'post_senden',   { code, adv_id: advId, char_id: charId, text });
+    // ── Post ─────────────────────────────────────────────────────
     const apiPostListe    = (url, code, advId) =>
       apiRequest(url, 'post_liste',    { code, adv_id: advId });
     const apiPostGelesen  = (url, code, advId, id, gelesen) =>

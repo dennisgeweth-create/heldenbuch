@@ -179,8 +179,6 @@ const pkRat1 = (hand, tisch) => {
   return (summe / faelle) > -2;
 };
 
-const pkPasstNicht = (blatt) => blatt[0] < 4;   // unter einer Straße zahlt die Blind nicht
-
 const PokerTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
   const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
   const [einsatz, setEinsatz] = React.useState(() => einsaetze[0] || 5);

@@ -36,25 +36,8 @@ const anhangHochladen = async (datei, onStand) => {
   if (!creds.url || !creds.code || !creds.token) throw new Error('Ohne Server lässt sich nichts anhängen.');
   const name = /\.pdf$/i.test(datei.name || '') ? datei.name : (datei.name || 'Dokument') + '.pdf';
   const quelle = {datei, groesse: datei.size};
-  const teile = tbTeile(datei.size);
-  const upload = tbKennung();
-  let nr = 0, versuche = 0, schritte = 0, antwort = null;
-  while (nr < teile.length) {
-    if (++schritte > teile.length * 4 + 8) throw new Error('Das Hochladen kommt nicht voran.');
-    const t = teile[nr];
-    if (onStand) onStand(tbProzent(t.von, datei.size));
-    try {
-      const bytes = await tbStueckLesen(quelle, t.von, t.bis);
-      antwort = await apiAnhangStueck(creds.url, creds.code, {
-        upload, nr, gesamt: teile.length, groesse: datei.size, name, daten: tbBase64(bytes)});
-      nr++; versuche = 0;
-    } catch (e) {
-      const weiter = tbNachFehler(e, nr, versuche);
-      if (weiter.tun === 'aufgeben') throw e;
-      if (weiter.tun === 'nochmal') { versuche++; await new Promise(r => setTimeout(r, weiter.warten)); }
-      nr = weiter.nr;
-    }
-  }
+  const antwort = await tbHochladen(quelle,
+    (stueck) => apiAnhangStueck(creds.url, creds.code, {...stueck, name}), onStand);
   if (onStand) onStand(100);
   if (!antwort || !antwort.anhang) throw new Error('Der Server hat den Anhang nicht bestätigt.');
   return antwort.anhang;

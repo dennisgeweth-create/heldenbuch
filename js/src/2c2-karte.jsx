@@ -775,6 +775,25 @@ const K_PLATZHALTER = '    A  B  C  D\n 1  .  .  #  .\n 2  .  #  #  .';
 
 // Ein Feld auf dem Schirm. Es zeigt entweder eine Figur oder sein
 // Gelände; beides gleichzeitig gibt es nicht, und die Figur gewinnt.
+// Das Gitter mit seinen Buchstaben und Zahlen; was auf einem Feld
+// steht, zeichnet `zelle`.
+const KartenRaster = ({ karte, feld, mitBild, zelle }) => (
+  <div className={'kk-raster' + (mitBild ? ' mit-bild' : '')}
+    style={{'--kk-feld': feld + 'px',
+            gridTemplateColumns: 'auto repeat(' + karte.breite + ', var(--kk-feld))'}}>
+    <span className="kk-ecke" />
+    {Array.from({length: karte.breite}, (_, x) => (
+      <span className="kk-spalte" key={'s' + x}>{kSpalte(x)}</span>
+    ))}
+    {Array.from({length: karte.hoehe}, (_, y) => (
+      <React.Fragment key={'z' + y}>
+        <span className="kk-zeile">{y + 1}</span>
+        {Array.from({length: karte.breite}, (_, x) => zelle(x, y))}
+      </React.Fragment>
+    ))}
+  </div>
+);
+
 const KarteZelle = ({ x, y, zeichen, figur, dran, gewaehlt, versteckt, mass, onKlick, onZeigen }) => {
   const was = karteName(x, y)
     + (figur ? ' · ' + figur.name : ' · ' + kArt(zeichen).name)
@@ -1080,31 +1099,18 @@ const KarteFeld = ({ kampf, setKampf, liste, amZug, onFrage, onLog }) => {
               style={{left: (karte.bildX || 0) + '%', top: (karte.bildY || 0) + '%',
                       width: (karte.bildZoom || 100) + '%'}} />
           )}
-          <div className={'kk-raster' + (karte.bild ? ' mit-bild' : '')}
-            style={{'--kk-feld': zoom.feld + 'px',
-                    gridTemplateColumns: 'auto repeat(' + karte.breite + ', var(--kk-feld))'}}>
-            <span className="kk-ecke" />
-            {Array.from({length: karte.breite}, (_, x) => (
-              <span className="kk-spalte" key={'s' + x}>{kSpalte(x)}</span>
-            ))}
-            {Array.from({length: karte.hoehe}, (_, y) => (
-              <React.Fragment key={'z' + y}>
-                <span className="kk-zeile">{y + 1}</span>
-                {Array.from({length: karte.breite}, (_, x) => {
-                  const f = belegt.get(y * karte.breite + x);
-                  return (
-                    <KarteZelle key={x + ':' + y} x={x} y={y}
-                      zeichen={karteFeld(karte, x, y)} figur={f}
-                      dran={!!(f && amZug && f.id === amZug.id)}
-                      gewaehlt={!!(werkzeug && werkzeug.art === 'figur' && f && f.id === werkzeug.id)}
-                      versteckt={!!(f && karte.zeigen && karteIstVerborgen(karte, f.id))}
-                      mass={vonFeld ? messen(x, y) : null}
-                      onKlick={klick} onZeigen={vonFeld ? zeigen : null} />
-                  );
-                })}
-              </React.Fragment>
-            ))}
-          </div>
+          <KartenRaster karte={karte} feld={zoom.feld} mitBild={!!karte.bild} zelle={(x, y) => {
+            const f = belegt.get(y * karte.breite + x);
+            return (
+              <KarteZelle key={x + ':' + y} x={x} y={y}
+                zeichen={karteFeld(karte, x, y)} figur={f}
+                dran={!!(f && amZug && f.id === amZug.id)}
+                gewaehlt={!!(werkzeug && werkzeug.art === 'figur' && f && f.id === werkzeug.id)}
+                versteckt={!!(f && karte.zeigen && karteIstVerborgen(karte, f.id))}
+                mass={vonFeld ? messen(x, y) : null}
+                onKlick={klick} onZeigen={vonFeld ? zeigen : null} />
+            );
+          }} />
          </div>
         </div>
 
@@ -1236,34 +1242,21 @@ const KarteSchau = ({ karte, wer }) => {
     <div className="kk-schau">
       <ZoomLeiste zoom={zoom} karte={karte} />
       <div className="kk-raster-kasten" ref={zoom.kasten} onWheel={zoom.rad}>
-        <div className="kk-raster"
-          style={{'--kk-feld': zoom.feld + 'px',
-                  gridTemplateColumns: 'auto repeat(' + karte.breite + ', var(--kk-feld))'}}>
-          <span className="kk-ecke" />
-          {Array.from({length: karte.breite}, (_, x) => (
-            <span className="kk-spalte" key={'s' + x}>{kSpalte(x)}</span>
-          ))}
-          {Array.from({length: karte.hoehe}, (_, y) => (
-            <React.Fragment key={'z' + y}>
-              <span className="kk-zeile">{y + 1}</span>
-              {Array.from({length: karte.breite}, (_, x) => {
-                const f = belegt.get(y * karte.breite + x);
-                const z = karteFeld(karte, x, y);
-                return (
-                  <span key={x + ':' + y}
-                    className={'kk-feld' + (f
-                      ? ' figur ' + (f.art === 'held' ? 'held' : 'gegner')
-                        + (karteSchwebt(f) ? ' hoch' : '')
-                      : ' g' + K_ZEICHEN.indexOf(z))}
-                    title={karteName(x, y) + ' · ' + (f ? f.name : kArt(z).name)
-                      + (karteSchwebt(f) ? ' · Höhe ' + karteHoeheText(f.h) : '')}>
-                    {f ? f.k : (z === K_BODEN ? '' : z)}
-                  </span>
-                );
-              })}
-            </React.Fragment>
-          ))}
-        </div>
+        <KartenRaster karte={karte} feld={zoom.feld} zelle={(x, y) => {
+          const f = belegt.get(y * karte.breite + x);
+          const z = karteFeld(karte, x, y);
+          return (
+            <span key={x + ':' + y}
+              className={'kk-feld' + (f
+                ? ' figur ' + (f.art === 'held' ? 'held' : 'gegner')
+                  + (karteSchwebt(f) ? ' hoch' : '')
+                : ' g' + K_ZEICHEN.indexOf(z))}
+              title={karteName(x, y) + ' · ' + (f ? f.name : kArt(z).name)
+                + (karteSchwebt(f) ? ' · Höhe ' + karteHoeheText(f.h) : '')}>
+              {f ? f.k : (z === K_BODEN ? '' : z)}
+            </span>
+          );
+        }} />
       </div>
       <div className="kk-schau-fuss">
         1 Feld = {String(karte.feldMeter || K_METER).replace('.', ',')} m ·

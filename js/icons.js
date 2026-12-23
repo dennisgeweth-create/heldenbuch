@@ -382,7 +382,6 @@
   ];
 
   // ── Zeichnen ──────────────────────────────────────────────────
-  var NS = 'http://www.w3.org/2000/svg';
   var teile = function (name) {
     var d = I[name] || I.funkeL;
     return d.map(function (s) {

@@ -139,7 +139,6 @@ const RUF_STUFEN = [
   { ab: 1, l: 'Wohlgesinnt' }, { ab: 2, l: 'Freundlich' }, { ab: 3, l: 'Verbündet' },
 ];
 const rufText = (ruf) => { const r = Math.max(-3, Math.min(3, Math.round(+ruf || 0))); return RUF_STUFEN.find(s => s.ab === r).l; };
-const fraktionenDerRegion = (fraktionen, regionId) => (fraktionen || []).filter(f => (f.regionen || []).includes(regionId));
 
 // ── Proviant und Navigation ──────────────────────────────────────
 // Der Vorrat einer Reise sinkt mit jedem abgeschlossenen Tag um das, was

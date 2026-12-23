@@ -218,53 +218,14 @@ const AUGE_HAEUFIGKEIT = {
 // ── Der Tisch ────────────────────────────────────────────────────
 const AugeTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
   const symbole = React.useMemo(() => wSymboleAus(AUGE_SYMBOLE, cfg && cfg.augeSymbole), [cfg]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [feld, setFeld] = React.useState(() => wZiehen(AUGE_BAENDER, Math.random));
-  const [baender, setBaender] = React.useState(
-    () => [0,1,2,3,4].map(w => wBandBauen(feld, w, symbole, Math.random)));
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
-  const [frei, setFrei] = React.useState(null);     // {uebrig, gespielt, gesamt, stufe, neu, gerueckt}
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-
-  const {laeuft, starten} = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-
-  React.useEffect(() => { if (onLaeuft) onLaeuft(laeuft); }, [laeuft]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-
-  const quote = React.useMemo(() => wQuote(AUGE_HAEUFIGKEIT, symbole), [symbole]);
-
-  const imFrei = !!(frei && frei.uebrig > 0);
-  const kannDrehen = !laeuft && !risiko && (imFrei || marken >= einsatz);
-
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const gezogen = wZiehen(AUGE_BAENDER, Math.random);
-    const stufe = imFrei ? frei.stufe : 0;
-    const e = augeDreh(gezogen, symbole, einsatz, stufe);
-    const tore = augeZahl(e.roh, symbole);
-    const gewinn = Math.round(e.gewinn);
-
-    if (!imFrei) zahlen(-einsatz);
-
-    setFeld(e.feld);
-    setBaender([0,1,2,3,4].map(w => wBandBauen(e.feld, w, symbole, Math.random)));
-    setErgebnis(null); setRiskierbar(0); setRisiko(null);
-    setDreh(d => d + 1);
-
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({...e, gewinn});
-      setRiskierbar(imFrei ? 0 : gewinn);
+  // frei: {uebrig, gespielt, gesamt, stufe, neu, gerueckt}
+  const t = useWalzenTisch({symbole, walzen: AUGE_BAENDER, haeufigkeit: AUGE_HAEUFIGKEIT,
+    cfg, marken, zahlen, onLaeuft,
+    rechne: (gezogen, einsatz, frei) => augeDreh(gezogen, symbole, einsatz, frei ? frei.stufe : 0),
+    danach: (e, gewinn, gezogen, imFrei) => {
       if (imFrei) {
         const dazu = augeDazu(e.wilds);
-        setFrei(f => {
+        t.setFrei(f => {
           if (!f) return f;
           // Die Obergrenze gilt hier genauso wie in der Messung. Sonst
           // liefe am Tisch eine laengere Runde als die, mit der die
@@ -278,155 +239,56 @@ const AugeTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
             stufe: Math.min(AUGE_HOECHSTE, f.stufe + e.wilds),
             neu: dazu, gerueckt: e.wilds};
         });
-      } else if (tore >= AUGE_AUSLOESER) {
-        setFrei({uebrig: AUGE_FREISPIELE, gespielt: 0, gesamt: 0,
-                 stufe: 0, neu: 0, gerueckt: 0});
+      } else if (augeZahl(e.roh, symbole) >= AUGE_AUSLOESER) {
+        t.setFrei({uebrig: AUGE_FREISPIELE, gespielt: 0, gesamt: 0,
+                   stufe: 0, neu: 0, gerueckt: 0});
       }
-    });
-  };
-
-  // Was der Autolauf als Naechstes tut — und ob es etwas kostet.
-  const weiter = (darfZahlen) => {
-    if (frei && frei.uebrig <= 0) { setFrei(null); return 'frei'; }
-    if (imFrei) { drehen(); return 'frei'; }
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko, weiter,
-                           ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-
-  const risikoStarten = (art) => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    zahlen(-gesamt);
-    setRiskierbar(0);
-    setRisiko({art, betrag: gesamt, stufe: 0, aus: false, letztes: null,
-               laeuft: art === 'leiter', pos: 0,
-               ziel: Math.floor(Math.random() * LEITER_FELDER), gezogen: null});
-  };
-
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
+    }});
+  const {frei, ergebnis, laeuft} = t;
   const gefuellt = (!laeuft && ergebnis && ergebnis.walzen) || [];
   const unten = frei ? wSymbol(augeUnterstes(frei.stufe), symbole) : null;
 
   return (
-    <>
-      {risiko && (
-        <RisikoFenster risiko={risiko} setRisiko={setRisiko}
-          onNehmen={(b)=>{ zahlen(b); setRisiko(null); }}
-          onTeilen={(b)=>zahlen(b)}
-          onSchliessen={()=>setRisiko(null)} />
+    <WalzenTisch t={t} schirm={{gefuellt}} freiZeichen="🔺"
+      schluss={'Horus schließt die Augen' + (frei && frei.gespielt >= AUGE_HOECHSTSPIELE
+        ? ' nach ' + AUGE_HOECHSTSPIELE + ' Drehungen' : '') + '.'}
+      kopf={frei && (
+        <>
+          <WalzenFreiLeiste frei={frei} zeichen={wSymbol('waechter', symbole)}
+            titel={frei.stufe === 0 ? 'Noch nichts veredelt'
+              : (frei.stufe >= AUGE_HOECHSTE ? 'Die Leiter ist oben: ' : 'Unterstes Zeichen: ')
+                + (unten ? unten.name : '')}
+            unter="jeder Horus nimmt die unterste Sprosse" />
+          {/* Die Leiter zum Ansehen: was weg ist, steht durchgestrichen
+              da. Ohne sie muesste man die Tafel im Kopf mitfuehren. */}
+          <div className="auge-leiter" aria-label="Die Leiter">
+            {AUGE_LEITER.map((k, i) => {
+              const s = wSymbol(k, symbole);
+              return (
+                <span key={k} className={'auge-sprosse'
+                    + (i < frei.stufe ? ' weg' : '')
+                    + (i === frei.stufe ? ' unten' : '')}>
+                  {s ? wZeichen(s) : ''}
+                </span>
+              );
+            })}
+          </div>
+        </>
       )}
-
-      <div className="automat-mitte aut-mitte">
-        <div className="automat-kasten walzen-kasten">
-          {frei && (
-            <>
-              <div className="frei-leiste">
-                <span className="frei-zeichen">{wZeichen(wSymbol('waechter', symbole))}</span>
-                <span className="frei-text">
-                  <b>{frei.stufe === 0 ? 'Noch nichts veredelt'
-                      : (frei.stufe >= AUGE_HOECHSTE ? 'Die Leiter ist oben: '
-                         : 'Unterstes Zeichen: ') + (unten ? unten.name : '')}</b>
-                  <i>jeder Horus nimmt die unterste Sprosse</i>
-                </span>
-                <span className="frei-zahl">
-                  {frei.uebrig > 0 ? frei.uebrig : 0}
-                  <i>{frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'}</i>
-                </span>
-              </div>
-              {/* Die Leiter zum Ansehen: was weg ist, steht durchgestrichen
-                  da. Ohne sie muesste man die Tafel im Kopf mitfuehren. */}
-              <div className="auge-leiter" aria-label="Die Leiter">
-                {AUGE_LEITER.map((k, i) => {
-                  const s = wSymbol(k, symbole);
-                  return (
-                    <span key={k} className={'auge-sprosse'
-                        + (i < frei.stufe ? ' weg' : '')
-                        + (i === frei.stufe ? ' unten' : '')}>
-                      {s ? wZeichen(s) : ''}
-                    </span>
-                  );
-                })}
-              </div>
-            </>
-          )}
-
-          <WalzenSchirm baender={baender} symbole={symbole} dreh={dreh}
-            laeuft={laeuft} leuchtet={leuchtet} gefuellt={gefuellt} />
-
-          <div className="automat-meldung" aria-live="polite">
-            {laeuft ? (
-              <span className="leise">…</span>
-            ) : !ergebnis ? (
-              <span className="leise">Einsatz wählen und drehen.</span>
-            ) : ergebnis.gewinn > 0 ? (
-              <>
-                <b className="gewinn">+{zaehler}</b>
-                <span className="leise">
-                  {ergebnis.treffer.length > 1 && zeigeLinie >= 0
-                    ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name
-                      + ' ×' + ergebnis.treffer[zeigeLinie].laenge
-                      + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')'
-                    : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   ')}
-                </span>
-              </>
-            ) : (
-              <span className="leise">Nichts. Nochmal.</span>
-            )}
-            {ergebnis && !laeuft && ergebnis.streu.length > 0 && (
-              <span className="vollbild">🔺 Die Pyramiden!</span>
-            )}
-            {ergebnis && !laeuft && !imFrei && ergebnis.wilds > 0 && !frei && (
-              <span className="freidreh">{ergebnis.wilds === 1 ? 'Horus'
-                : ergebnis.wilds + '× Horus'}</span>
-            )}
-            {frei && frei.neu > 0 && !laeuft && (
-              <span className="freidreh">
-                +{frei.neu} Freidreh{frei.neu > 1 ? 'e' : ''}
-                {frei.gerueckt > 0 && ' · ' + frei.gerueckt + ' Stufe'
-                  + (frei.gerueckt > 1 ? 'n' : '') + ' hoch'}
-              </span>
-            )}
-          </div>
-
-          {frei && frei.uebrig <= 0 && (
-            <div className="frei-schluss">
-              <span>Horus schließt die Augen{frei.gespielt >= AUGE_HOECHSTSPIELE
-                ? ' nach ' + AUGE_HOECHSTSPIELE + ' Drehungen' : ''}.
-                Zusammen <b>{frei.gesamt}</b>.</span>
-              <button className="risiko-knopf" onClick={()=>setFrei(null)}>Verstanden</button>
-            </div>
-          )}
-
-          <div className="automat-einsatz">
-            <span className="automat-label">Einsatz</span>
-            {einsaetze.map(n => (
-              <button key={n} className={'automat-chip' + (einsatz === n ? ' aktiv' : '')}
-                disabled={imFrei || !!lauf.auto} onClick={()=>setEinsatz(n)}>{n}</button>
-            ))}
-          </div>
-
-          <button className={'automat-hebel' + (imFrei ? ' frei' : '')}
-            disabled={!kannDrehen || !!lauf.auto} onClick={drehen}>
-            {laeuft ? 'Läuft…'
-              : imFrei ? '🔺 Freidreh · noch ' + frei.uebrig
-              : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig im Beutel'}
-          </button>
-
-          <AutolaufLeiste lauf={lauf} gesperrt={!kannDrehen} />
-
-          {riskierbar > 0 && !laeuft && !risiko && !lauf.auto && !imFrei && (
-            <div className="risiko-angebot">
-              <span className="risiko-angebot-text">{riskierbar} setzen?</span>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('leiter')}>🪜 Leiter</button>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('karte')}>🂠 Rabe oder Rose</button>
-            </div>
-          )}
-        </div>
-
-        <WalzenTafel symbole={symbole} quote={quote} kinder={
+      dazu={<>
+        {ergebnis && ergebnis.streu.length > 0 && <span className="vollbild">🔺 Die Pyramiden!</span>}
+        {ergebnis && !frei && ergebnis.wilds > 0 && (
+          <span className="freidreh">{ergebnis.wilds === 1 ? 'Horus' : ergebnis.wilds + '× Horus'}</span>
+        )}
+        {frei && frei.neu > 0 && (
+          <span className="freidreh">
+            +{frei.neu} Freidreh{frei.neu > 1 ? 'e' : ''}
+            {frei.gerueckt > 0 && ' · ' + frei.gerueckt + ' Stufe'
+              + (frei.gerueckt > 1 ? 'n' : '') + ' hoch'}
+          </span>
+        )}
+      </>}
+      kinder={
           <p className="automat-fussnote">
             <b>Horus</b> — er liegt nur auf Walze 2, 3 und 4 und füllt die ganze
             Walze, auf der er fällt. Er zahlt selbst nichts, ersetzt aber jedes
@@ -436,8 +298,6 @@ const AugeTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
             hoch, für den Rest der Runde. Dazu ein Freidreh je Horus, zwei bei zweien,
             drei bei dreien, höchstens {AUGE_HOECHSTSPIELE} Drehungen.
           </p>
-        } />
-      </div>
-    </>
+      } />
   );
 };

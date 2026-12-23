@@ -1236,7 +1236,6 @@ const wetterFuerTage = (anzahl, klima, jahreszeit, samen, vorgaben) => {
 };
 const PLANER_AUFTRAG = 'hb_planer_auftrag';
 const PLANER_QUITTUNG = 'hb_planer_quittung';
-const AUFTRAG_FRIST_MS = 30 * 60 * 1000;
 const auftragZeit = (advId, stunden) => ({
   art: 'zeit',
   advId,
@@ -1822,7 +1821,6 @@ const rufText = ruf => {
   const r = Math.max(-3, Math.min(3, Math.round(+ruf || 0)));
   return RUF_STUFEN.find(s => s.ab === r).l;
 };
-const fraktionenDerRegion = (fraktionen, regionId) => (fraktionen || []).filter(f => (f.regionen || []).includes(regionId));
 const vorratNachTag = (vorrat, personen) => {
   const v = {
     rationen: +(vorrat || {}).rationen || 0,

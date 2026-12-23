@@ -191,71 +191,18 @@ const HutTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
   // auch liegen kann — sonst saehe man ihn auf Walze 1 vorbeifliegen.
   const vorlauf = React.useMemo(() => [0,1,2,3,4].map(w =>
     symbole.filter(s => s.nurWalze === undefined || s.nurWalze === w)), [symbole]);
-  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
-  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
-  const [baender, setBaender] = React.useState(() => {
-    const feld = wZiehen(HUT_BAENDER, Math.random);
-    return [0,1,2,3,4].map(w => wBandBauen(feld, w, vorlauf[w], Math.random));
-  });
-  const [dreh, setDreh] = React.useState(0);
-  const [ergebnis, setErgebnis] = React.useState(null);
   // Was gerade laeuft, fuer die Anzeige des Zaubers — gebucht ist es schon.
   const [unterwegs, setUnterwegs] = React.useState(null);
-  const [riskierbar, setRiskierbar] = React.useState(0);
-  const [risiko, setRisiko] = React.useState(null);
-
-  const {laeuft, starten} = useWalzenLauf();
-  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
-  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
-
-  React.useEffect(() => { if (onLaeuft) onLaeuft(laeuft); }, [laeuft]);
-  React.useEffect(() => {
-    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
-  }, [einsaetze]);
-
-  const quote = React.useMemo(() => wQuote(HUT_HAEUFIGKEIT, symbole), [symbole]);
-  const kannDrehen = !laeuft && !risiko && marken >= einsatz;
-
-  const drehen = () => {
-    if (!kannDrehen) return;
-    const e = hutDreh(wZiehen(HUT_BAENDER, Math.random), symbole, einsatz, Math.random);
-    const gewinn = Math.round(e.gewinn);
-
-    // Der Einsatz geht sofort, der Gewinn beim Halt (useWalzenLauf) —
-    // sonst verriete die Kasse den Ausgang, bevor die Walzen stehen.
-    zahlen(-einsatz);
-
-    setBaender([0,1,2,3,4].map(w => wBandBauen(e.feld, w, vorlauf[w], Math.random)));
-    setErgebnis(null); setRiskierbar(0); setRisiko(null);
-    setUnterwegs(e);
-    setDreh(d => d + 1);
-
+  const t = useWalzenTisch({symbole, walzen: HUT_BAENDER, haeufigkeit: HUT_HAEUFIGKEIT, vorlauf,
+    cfg, marken, zahlen, onLaeuft,
+    rechne: (gezogen, einsatz) => {
+      const e = hutDreh(gezogen, symbole, einsatz, Math.random);
+      setUnterwegs(e);
+      return e;
+    },
     // Mit Hut dauert der Lauf, bis das letzte Feld umgekippt ist.
-    starten(() => {
-      zahlen(gewinn);
-      setErgebnis({...e, gewinn});
-      setRiskierbar(gewinn);
-    }, e.hut >= 0 ? hutZeitplan(e.gezogen).ende : undefined);
-  };
-
-  // Was der Autolauf als Naechstes tut — und ob es etwas kostet.
-  const weiter = (darfZahlen) => {
-    if (!darfZahlen || !kannDrehen) return null;
-    drehen();
-    return 'bezahlt';
-  };
-  const lauf = useAutolauf(!laeuft && !risiko, weiter,
-                           ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
-
-  const risikoStarten = (art) => {
-    const gesamt = riskierbar;
-    if (gesamt <= 0 || risiko) return;
-    zahlen(-gesamt);
-    setRiskierbar(0);
-    setRisiko({art, betrag: gesamt, stufe: 0, aus: false, letztes: null,
-               laeuft: art === 'leiter', pos: 0,
-               ziel: Math.floor(Math.random() * LEITER_FELDER), gezogen: null});
-  };
+    dauer: (e) => e.hut >= 0 ? hutZeitplan(e.gezogen).ende : undefined});
+  const {ergebnis, laeuft} = t;
 
   // Welcher Zauber gezeigt wird: waehrend des Laufs der unterwegs,
   // danach der des Ergebnisses — dann ohne Zeitplan, nur als Markierung.
@@ -266,82 +213,26 @@ const HutTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
     zauber.verwandelt.forEach(i => { felder[i] = zauber.roh[i]; });
     return {felder, hut: zauber.hut, aus: zauber.gezogen, zeit: hutZeitplan(zauber.gezogen)};
   }, [zauber]);
-
-  const leuchtet = laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie);
   const bildName = (k) => { const s = wSymbol(k, symbole); return s ? s.name : k; };
   const gezogenText = (e) => e.gezogen.map(bildName).join(' und ');
 
   return (
-    <>
-      {risiko && (
-        <RisikoFenster risiko={risiko} setRisiko={setRisiko}
-          onNehmen={(b)=>{ zahlen(b); setRisiko(null); }}
-          onTeilen={(b)=>zahlen(b)}
-          onSchliessen={()=>setRisiko(null)} />
+    <WalzenTisch t={t} kasten="hut-kasten"
+      schirm={{wandel, art: laeuft && wandel ? 'zaubert' : ''}}
+      laufText={wandel && (
+        // Die Ansage kommt, wenn der Hut zu wackeln beginnt — nicht
+        // vorher, sonst verriete sie ihn, solange die Walzen laufen.
+        <span className="hut-ansage" style={{animationDelay: wandel.zeit.wackeln + 'ms'}}>
+          🎩 Der Hut wackelt …
+          <b style={{animationDelay: wandel.zeit.bild + 'ms'}}> {gezogenText(zauber)}!</b>
+        </span>
       )}
-
-      <div className="automat-mitte aut-mitte">
-        <div className="automat-kasten walzen-kasten hut-kasten">
-          <WalzenSchirm baender={baender} symbole={symbole} dreh={dreh}
-            laeuft={laeuft} leuchtet={leuchtet} wandel={wandel}
-            art={laeuft && wandel ? 'zaubert' : ''} />
-
-          <div className="automat-meldung" aria-live="polite">
-            {laeuft ? (
-              wandel ? (
-                // Die Ansage kommt, wenn der Hut zu wackeln beginnt — nicht
-                // vorher, sonst verriete sie ihn, solange die Walzen laufen.
-                <span className="hut-ansage" style={{animationDelay: wandel.zeit.wackeln + 'ms'}}>
-                  🎩 Der Hut wackelt …
-                  <b style={{animationDelay: wandel.zeit.bild + 'ms'}}> {gezogenText(unterwegs)}!</b>
-                </span>
-              ) : <span className="leise">…</span>
-            ) : !ergebnis ? (
-              <span className="leise">Einsatz wählen und drehen.</span>
-            ) : ergebnis.gewinn > 0 ? (
-              <>
-                <b className="gewinn">+{zaehler}</b>
-                <span className="leise">
-                  {ergebnis.treffer.length > 1 && zeigeLinie >= 0
-                    ? ergebnis.treffer[zeigeLinie].name + ' · ' + ergebnis.treffer[zeigeLinie].sym.name
-                      + ' ×' + ergebnis.treffer[zeigeLinie].laenge
-                      + '  (' + (zeigeLinie + 1) + ' von ' + ergebnis.treffer.length + ')'
-                    : ergebnis.treffer.map(t => t.name + ' · ' + t.sym.name).join('   ')}
-                </span>
-              </>
-            ) : (
-              <span className="leise">{ergebnis.hut >= 0 ? 'Der Zauber verpufft.' : 'Nichts. Nochmal.'}</span>
-            )}
-            {ergebnis && !laeuft && ergebnis.hut >= 0 && (
-              <span className="freidreh">🎩 {gezogenText(ergebnis)} → Gaukler
-                {' '}({ergebnis.verwandelt.length} {ergebnis.verwandelt.length === 1 ? 'Feld' : 'Felder'})</span>
-            )}
-          </div>
-
-          <div className="automat-einsatz">
-            <span className="automat-label">Einsatz</span>
-            {einsaetze.map(n => (
-              <button key={n} className={'automat-chip' + (einsatz === n ? ' aktiv' : '')}
-                disabled={!!lauf.auto} onClick={()=>setEinsatz(n)}>{n}</button>
-            ))}
-          </div>
-
-          <button className="automat-hebel" disabled={!kannDrehen || !!lauf.auto} onClick={drehen}>
-            {laeuft ? 'Läuft…' : kannDrehen ? 'Drehen · ' + einsatz : 'Zu wenig im Beutel'}
-          </button>
-
-          <AutolaufLeiste lauf={lauf} gesperrt={!kannDrehen} />
-
-          {riskierbar > 0 && !laeuft && !risiko && !lauf.auto && (
-            <div className="risiko-angebot">
-              <span className="risiko-angebot-text">{riskierbar} setzen?</span>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('leiter')}>🪜 Leiter</button>
-              <button className="risiko-knopf" onClick={()=>risikoStarten('karte')}>🂠 Rabe oder Rose</button>
-            </div>
-          )}
-        </div>
-
-        <WalzenTafel symbole={symbole} quote={quote} kinder={
+      nichtsText={ergebnis && ergebnis.hut >= 0 ? 'Der Zauber verpufft.' : ''}
+      dazu={ergebnis && ergebnis.hut >= 0 && (
+        <span className="freidreh">🎩 {gezogenText(ergebnis)} → Gaukler
+          {' '}({ergebnis.verwandelt.length} {ergebnis.verwandelt.length === 1 ? 'Feld' : 'Felder'})</span>
+      )}
+      kinder={
           <p className="automat-fussnote">
             <b>Der Hut</b> — er liegt nur auf der mittleren Walze und ersetzt dort
             jedes Zeichen. Fällt er, zieht der Gaukler ein Bild aus ihm heraus,
@@ -350,9 +241,7 @@ const HutTisch = ({ cfg, marken, zahlen, onLaeuft }) => {
             ersetzt nicht nur, er zahlt auch selbst am meisten. Freispiele gibt
             es keine: der Zauber fällt im gewöhnlichen Dreh, etwa jedes siebte Mal.
           </p>
-        } />
-      </div>
-    </>
+      } />
   );
 };
 

@@ -693,3 +693,183 @@ const WalzenTafel = ({ symbole, quote, kinder }) => {
     </div>
   );
 };
+
+// ── Der gemeinsame Tisch ─────────────────────────────────────────
+// Was an allen vier Automaten gleich ist: Einsatz, Baender, Lauf,
+// Freispielrunde, Setzen und Autolauf. Der einzelne Automat bringt nur
+// seine Regel mit:
+//   rechne(gezogen, einsatz, frei)  → {feld, gewinn, treffer, streu …}
+//   danach(e, gewinn, gezogen, imFrei)  was nach dem Halt geschieht
+//   dauer(e)      wenn der Lauf laenger dauert als die Walzen
+//   zuerst()      was der Autolauf vor allem anderen erledigt
+//   belegt        der Tisch ist beschaeftigt, obwohl nichts laeuft
+const useWalzenTisch = ({ symbole, walzen, haeufigkeit, vorlauf, cfg, marken, zahlen, onLaeuft,
+                          rechne, danach, dauer, zuerst, belegt, autoWartet }) => {
+  const einsaetze = React.useMemo(() => automatEinsaetze(cfg), [cfg]);
+  const [einsatz, setEinsatz] = React.useState(() => einsaetze[Math.min(1, einsaetze.length - 1)]);
+  const bauen = (feld) => [0,1,2,3,4].map(w =>
+    wBandBauen(feld, w, vorlauf ? vorlauf[w] : symbole, Math.random));
+  const [baender, setBaender] = React.useState(() => bauen(wZiehen(walzen, Math.random)));
+  const [dreh, setDreh] = React.useState(0);
+  const [ergebnis, setErgebnis] = React.useState(null);
+  const [frei, setFrei] = React.useState(null);       // {uebrig, gesamt, …}
+  const [riskierbar, setRiskierbar] = React.useState(0);
+  const [risiko, setRisiko] = React.useState(null);
+
+  const {laeuft, starten, reduziert} = useWalzenLauf();
+  const zeigeLinie = useLinienWechsel(ergebnis && ergebnis.treffer);
+  const zaehler = useHochzaehler(ergebnis ? Math.round(ergebnis.gewinn) : 0);
+
+  React.useEffect(() => { if (onLaeuft) onLaeuft(laeuft || !!belegt); }, [laeuft, belegt]);
+  React.useEffect(() => {
+    if (!einsaetze.includes(einsatz)) setEinsatz(einsaetze[einsaetze.length - 1]);
+  }, [einsaetze]);
+
+  // Gemessen wurde in der Werkbank, gerechnet wird hier — ein
+  // Skalarprodukt aus der Haeufigkeitstafel und der Tafel, die gerade
+  // gilt. Stellt die Spielleitung eine Auszahlung um, stimmt die Zahl
+  // sofort wieder.
+  const quote = React.useMemo(() => wQuote(haeufigkeit, symbole), [symbole]);
+
+  const imFrei = !!(frei && frei.uebrig > 0);
+  const kannDrehen = !laeuft && !belegt && !risiko && (imFrei || marken >= einsatz);
+
+  const drehen = () => {
+    if (!kannDrehen) return;
+    const gezogen = wZiehen(walzen, Math.random);
+    const e = rechne(gezogen, einsatz, imFrei ? frei : null);
+    const gewinn = Math.round(e.gewinn);
+
+    // Der Einsatz geht sofort, der Gewinn beim Halt (useWalzenLauf) —
+    // sonst verriete die Kasse den Ausgang, bevor die Walzen stehen.
+    if (!imFrei) zahlen(-einsatz);
+
+    setBaender(bauen(e.feld));
+    setErgebnis(null); setRiskierbar(0); setRisiko(null);
+    setDreh(d => d + 1);
+
+    starten(() => {
+      zahlen(gewinn);
+      setErgebnis({...e, gewinn});
+      // In den Freispielen wird nicht gesetzt: dort gehoert der Gewinn
+      // der Runde und nicht dem einzelnen Dreh.
+      setRiskierbar(imFrei ? 0 : gewinn);
+      if (danach) danach(e, gewinn, gezogen, imFrei);
+    }, dauer ? dauer(e) : undefined);
+  };
+
+  // Was der Autolauf als Naechstes tut — und ob es etwas kostet.
+  const weiter = (darfZahlen) => {
+    const vorab = zuerst && zuerst();
+    if (vorab !== undefined && vorab !== false && vorab !== null) return vorab === 'warten' ? null : vorab;
+    if (frei && frei.uebrig <= 0) { setFrei(null); return 'frei'; }
+    if (imFrei) { drehen(); return 'frei'; }
+    if (!darfZahlen || !kannDrehen) return null;
+    drehen();
+    return 'bezahlt';
+  };
+  const lauf = useAutolauf(!laeuft && !risiko && !autoWartet, weiter,
+                           ergebnis && ergebnis.gewinn > 0 ? 1400 : 450);
+
+  const risikoStarten = (art) => {
+    if (riskierbar <= 0 || risiko) return;
+    zahlen(-riskierbar);
+    setRiskierbar(0);
+    setRisiko(neuesRisiko(art, riskierbar));
+  };
+
+  return {symbole, einsaetze, einsatz, setEinsatz, baender, dreh, ergebnis, frei, setFrei,
+          riskierbar, risiko, setRisiko, risikoStarten, laeuft, reduziert, zeigeLinie, zaehler,
+          quote, imFrei, kannDrehen, drehen, lauf, zahlen,
+          leuchtet: laeuft ? new Set() : wLeuchtet(ergebnis, zeigeLinie)};
+};
+
+// Die Leiste ueber den Walzen waehrend einer Freispielrunde.
+const WalzenFreiLeiste = ({ frei, zeichen, titel, unter }) => (
+  <div className="frei-leiste">
+    <span className="frei-zeichen">{zeichen ? wZeichen(zeichen) : ''}</span>
+    <span className="frei-text"><b>{titel}</b><i>{unter}</i></span>
+    <span className="frei-zahl">
+      {frei.uebrig > 0 ? frei.uebrig : 0}
+      <i>{frei.uebrig === 1 ? 'Freispiel' : 'Freispiele'}</i>
+    </span>
+  </div>
+);
+
+// Der Tisch selbst. `kopf` steht ueber den Walzen, `schirm` geht an den
+// WalzenSchirm, `laufText` steht waehrend des Drehs, `gewinnText` ersetzt
+// die Zeile zum Treffer, `dazu` haengt an der Meldung, `schluss` steht am
+// Ende der Freispielrunde, `kinder` ist die Regel unter der Tafel.
+const WalzenTisch = ({ t, kopf, schirm, kasten, laufText, gewinnText, nichtsText, dazu,
+                       schluss, freiZeichen, kinder }) => {
+  const {ergebnis: e, laeuft, frei, imFrei, lauf, zeigeLinie} = t;
+  const linie = e && e.treffer.length > 1 && zeigeLinie >= 0 ? e.treffer[zeigeLinie] : null;
+  return (
+    <>
+      {t.risiko && (
+        <RisikoFenster risiko={t.risiko} setRisiko={t.setRisiko}
+          onNehmen={(b)=>{ t.zahlen(b); t.setRisiko(null); }}
+          onTeilen={(b)=>t.zahlen(b)}
+          onSchliessen={()=>t.setRisiko(null)} />
+      )}
+      <div className="automat-mitte aut-mitte">
+        <div className={'automat-kasten walzen-kasten' + (kasten ? ' ' + kasten : '')}>
+          {kopf}
+          <WalzenSchirm baender={t.baender} symbole={t.symbole} dreh={t.dreh}
+            laeuft={laeuft} leuchtet={t.leuchtet} {...schirm} />
+
+          <div className="automat-meldung" aria-live="polite">
+            {laeuft ? (laufText || <span className="leise">…</span>)
+              : !e ? <span className="leise">Einsatz wählen und drehen.</span>
+              : e.gewinn > 0 ? (
+              <>
+                <b className="gewinn">+{t.zaehler}</b>
+                <span className="leise">
+                  {gewinnText || (linie
+                    ? linie.name + ' · ' + linie.sym.name + ' ×' + linie.laenge
+                      + '  (' + (zeigeLinie + 1) + ' von ' + e.treffer.length + ')'
+                    : e.treffer.map(x => x.name + ' · ' + x.sym.name).join('   '))}
+                </span>
+              </>
+            ) : <span className="leise">{nichtsText || 'Nichts. Nochmal.'}</span>}
+            {!laeuft && dazu}
+          </div>
+
+          {frei && frei.uebrig <= 0 && (
+            <div className="frei-schluss">
+              <span>{schluss} Zusammen <b>{frei.gesamt}</b>.</span>
+              <button className="risiko-knopf" onClick={()=>t.setFrei(null)}>Verstanden</button>
+            </div>
+          )}
+
+          <div className="automat-einsatz">
+            <span className="automat-label">Einsatz</span>
+            {t.einsaetze.map(n => (
+              <button key={n} className={'automat-chip' + (t.einsatz === n ? ' aktiv' : '')}
+                disabled={imFrei || !!lauf.auto} onClick={()=>t.setEinsatz(n)}>{n}</button>
+            ))}
+          </div>
+
+          <button className={'automat-hebel' + (imFrei ? ' frei' : '')}
+            disabled={!t.kannDrehen || !!lauf.auto} onClick={t.drehen}>
+            {laeuft ? 'Läuft…'
+              : imFrei ? freiZeichen + ' Freidreh · noch ' + frei.uebrig
+              : t.kannDrehen ? 'Drehen · ' + t.einsatz : 'Zu wenig im Beutel'}
+          </button>
+
+          <AutolaufLeiste lauf={lauf} gesperrt={!t.kannDrehen} />
+
+          {t.riskierbar > 0 && !laeuft && !t.risiko && !lauf.auto && !imFrei && (
+            <div className="risiko-angebot">
+              <span className="risiko-angebot-text">{t.riskierbar} setzen?</span>
+              <button className="risiko-knopf" onClick={()=>t.risikoStarten('leiter')}>🪜 Leiter</button>
+              <button className="risiko-knopf" onClick={()=>t.risikoStarten('karte')}>🂠 Rabe oder Rose</button>
+            </div>
+          )}
+        </div>
+
+        <WalzenTafel symbole={t.symbole} quote={t.quote} kinder={kinder} />
+      </div>
+    </>
+  );
+};

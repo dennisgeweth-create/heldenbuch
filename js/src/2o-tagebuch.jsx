@@ -151,6 +151,31 @@ const tbNachFehler = (fehler, nr, versuche) => {
 };
 // ══ Ende der reinen Rechnung
 
+// Eine Datei Stück für Stück hochladen und dort weitermachen, wo es hakte.
+// `senden` schickt ein Stück {upload, nr, gesamt, groesse, daten}; zurück
+// kommt die Antwort auf das letzte.
+const tbHochladen = async (quelle, senden, onProzent) => {
+  const teile = tbTeile(quelle.groesse);
+  const upload = tbKennung();
+  let nr = 0, versuche = 0, schritte = 0, antwort = null;
+  while (nr < teile.length) {
+    if (++schritte > teile.length * 4 + 8) throw new Error('Das Hochladen kommt nicht voran.');
+    const t = teile[nr];
+    if (onProzent) onProzent(tbProzent(t.von, quelle.groesse));
+    try {
+      const bytes = await tbStueckLesen(quelle, t.von, t.bis);
+      antwort = await senden({upload, nr, gesamt: teile.length, groesse: quelle.groesse, daten: tbBase64(bytes)});
+      nr++; versuche = 0;
+    } catch (e) {
+      const weiter = tbNachFehler(e, nr, versuche);
+      if (weiter.tun === 'aufgeben') throw e;
+      if (weiter.tun === 'nochmal') { versuche++; await new Promise(r => setTimeout(r, weiter.warten)); }
+      nr = weiter.nr;
+    }
+  }
+  return antwort;
+};
+
 // Ein Bild wird vor dem Hochladen kleiner gerechnet: ein Handyfoto hat
 // zwölf Megapixel, und keiner davon hilft beim Erinnern. Geht es nicht
 // (alter Browser, seltsames Format), wandert die Datei, wie sie ist.
@@ -263,26 +288,10 @@ const TagebuchFenster = ({ sitzungen, ich, dm, server, chars, logs, chronikZeit,
       try {
         setArbeitet(wer + ' wird vorbereitet …');
         const quelle = await tbVerkleinern(d);
-        const teile = tbTeile(quelle.groesse);
-        const upload = tbKennung();
         const titel = d.name.replace(/\.[^.]+$/, '').slice(0, 160);
-        let nr = 0, versuche = 0, schritte = 0;
-        while (nr < teile.length) {
-          if (++schritte > teile.length * 4 + 8) throw new Error('Das Hochladen kommt nicht voran.');
-          const t = teile[nr];
-          setArbeitet(wer + ' — ' + tbProzent(t.von, quelle.groesse) + ' %');
-          try {
-            const bytes = await tbStueckLesen(quelle, t.von, t.bis);
-            await onStueck(sitzung.id, {upload, nr, gesamt: teile.length, groesse: quelle.groesse,
-                                         endung: quelle.endung, titel, daten: tbBase64(bytes)});
-            nr++; versuche = 0;
-          } catch (e) {
-            const weiter = tbNachFehler(e, nr, versuche);
-            if (weiter.tun === 'aufgeben') throw e;
-            if (weiter.tun === 'nochmal') { versuche++; await new Promise(r => setTimeout(r, weiter.warten)); }
-            nr = weiter.nr;
-          }
-        }
+        await tbHochladen(quelle,
+          (stueck) => onStueck(sitzung.id, {...stueck, endung: quelle.endung, titel}),
+          (prozent) => setArbeitet(wer + ' — ' + prozent + ' %'));
       } catch (e) {
         fehlschlaege.push('„' + d.name + '": ' + (e.message || 'ging nicht.'));
       }

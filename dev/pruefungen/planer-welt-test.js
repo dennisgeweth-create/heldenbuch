@@ -66,7 +66,6 @@ ist('bekanntes Wissen an einem Ort', bekanntesWissen(wissen, 'o1').length, 1);
 ist('  … und überhaupt', bekanntesWissen(wissen).length, 2);
 ist('ob ein Gerücht wahr ist, steht unter dm', neuerHinweis().dm.wahr, 'wahr');
 ist('Ruf in Worten, begrenzt', [rufText(-5), rufText(0), rufText(2), rufText(2.4)], ['Verfeindet', 'Neutral', 'Freundlich', 'Freundlich']);
-ist('Fraktionen einer Region', fraktionenDerRegion([{ id: 'a', regionen: ['g1'] }, { id: 'b', regionen: [] }], 'g1').map(f => f.id), ['a']);
 ist('ein Paket mit einer Quest ohne Karte ist gültig', planManifestPruefen(planManifest({ karten: [], objekte: [q], dateien: [] })), '');
 ist('der Tisch zeigt eine sichtbare Quest ohne Karte', spielerSicht({ karten: [], objekte: [{ ...q, sichtbar: true }] }).objekte.length, 1);
 
