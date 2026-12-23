@@ -1,5 +1,35 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.26.0
+
+### Ansagen wie am Tisch
+
+- **Erst der Wurf, dann das Urteil, dann der Schaden.** Du tippst an, was
+  dein W20 zeigt, den Bonus kennt der Bogen. Die Spielleitung sagt Treffer,
+  daneben oder Krit. Erst dann trägst du den Schaden ein.
+- **Niederstrecken nach dem Treffer.** Was bei einem Treffer dazukommt,
+  wählst du, wenn du getroffen hast, samt Zauberplatz. Daneben kostet nichts.
+  Bei einem kritischen Treffer stehen die Würfel schon verdoppelt da.
+- **Drei Schritte statt fünf:** Was, Womit, Ziel & Wurf. Ein Tipp auf die
+  Karte führt gleich weiter. „Noch einmal“ holt deine letzten Züge zurück,
+  mit Ziel.
+- Mehrere Angriffe gehen in einer Ansage, auch auf dasselbe Ziel.
+- Zaubern mit Rettungswurf: Den Schaden meldest du sofort, wer besteht,
+  trägt die Spielleitung ein.
+- Solange nichts entschieden ist, lässt sich eine Ansage **zurücknehmen**.
+  Der Zauberplatz kommt dabei zurück.
+
+### Für die Spielleitung
+
+- Jede Ansage ist eine Karte im Tracker: der Wurf neben der
+  Rüstungsklasse, und was er nahelegt, leuchtet. **Ein Tipp urteilt, ein
+  Tipp trägt ein**, Resistenzen und halber Schaden sind eingerechnet.
+- Der Stift öffnet weiterhin das Zugfenster, mit allem, was schon feststeht.
+
+### Behoben
+
+- Im Vollbild des Kampfes ging eine Ansage manchmal ohne Meldung verloren.
+
 ## v6.25.1
 
 ### Aufgeräumt

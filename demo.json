@@ -1,7 +1,7 @@
 {
   "hinweis": "Vorführdaten für demo.html — erfundene Helden, kein echter Spielstand.",
   "konto": {
-    "id": "demo-spieler",
+    "id": 1,
     "name": "Gast",
     "gruppen": [
       {
@@ -185,7 +185,7 @@
           "description": "Solange sie eine Rüstung trägt: +1 auf die Rüstungsklasse.",
           "effects": [
             {
-              "id": "e9we43",
+              "id": "ecuflf",
               "target": "ac",
               "mode": "bonus",
               "value": 1
@@ -657,7 +657,7 @@
           "source": "",
           "effects": [
             {
-              "id": "e1nfhf",
+              "id": "esg3ub",
               "target": "adv_stealth",
               "mode": "bonus",
               "value": 0

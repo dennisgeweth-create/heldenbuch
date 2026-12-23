@@ -1,6 +1,6 @@
 // ACHTUNG: erzeugt von build.js aus js/src/*.jsx — Aenderungen hier gehen
 // beim naechsten Bau verloren. Quelle bearbeiten, dann `node build.js`.
-// Zusammengesetzt aus: 0-basis.jsx, 1-editors.jsx, 2-logtab.jsx, 2b-gegner.jsx, 2c-kampf.jsx, 2c2-karte.jsx, 2d-chronik.jsx, 2e-abenteuer.jsx, 2f-automat.jsx, 2f2-blackjack.jsx, 2f3-roulette.jsx, 2f4-craps.jsx, 2f5-rennen.jsx, 2f6-poker.jsx, 2f7-walzen.jsx, 2f8-buch.jsx, 2f9-arena.jsx, 2fa-auge.jsx, 2fb-hut.jsx, 2g-kampfsicht.jsx, 2h-proben.jsx, 2i-beute.jsx, 2j-laden.jsx, 2k-heldtext.jsx, 2l-post.jsx, 2m-rast.jsx, 2n-bogentext.jsx, 2o-tagebuch.jsx, 2p-anhang.jsx, 2q-ankuendigung.jsx, 2r-benutzen.jsx, 2s-buch.jsx, 3-sheet.jsx, 3a-ausruestung.jsx, 3b-aufstieg.jsx, 3c-assistent.jsx, 4-app.jsx
+// Zusammengesetzt aus: 0-basis.jsx, 1-editors.jsx, 2-logtab.jsx, 2b-gegner.jsx, 2c-kampf.jsx, 2c2-karte.jsx, 2c3-ansage.jsx, 2d-chronik.jsx, 2e-abenteuer.jsx, 2f-automat.jsx, 2f2-blackjack.jsx, 2f3-roulette.jsx, 2f4-craps.jsx, 2f5-rennen.jsx, 2f6-poker.jsx, 2f7-walzen.jsx, 2f8-buch.jsx, 2f9-arena.jsx, 2fa-auge.jsx, 2fb-hut.jsx, 2g-kampfsicht.jsx, 2g2-ansage.jsx, 2h-proben.jsx, 2i-beute.jsx, 2j-laden.jsx, 2k-heldtext.jsx, 2l-post.jsx, 2m-rast.jsx, 2n-bogentext.jsx, 2o-tagebuch.jsx, 2p-anhang.jsx, 2q-ankuendigung.jsx, 2r-benutzen.jsx, 2s-buch.jsx, 3-sheet.jsx, 3a-ausruestung.jsx, 3b-aufstieg.jsx, 3c-assistent.jsx, 4-app.jsx
 function _extends() { _extends = Object.assign ? Object.assign.bind() : function (target) { for (var i = 1; i < arguments.length; i++) { var source = arguments[i]; for (var key in source) { if (Object.prototype.hasOwnProperty.call(source, key)) { target[key] = source[key]; } } } return target; }; return _extends.apply(this, arguments); }
 // ==== js/src/0-basis.jsx ====
 const {
@@ -9,7 +9,6 @@ const {
   useRef
 } = React;
 const apiLoad = apiLoadChars;
-const apiSave = apiSaveChars;
 const ZahlFeld = ({
   wert,
   onWert,
@@ -144,7 +143,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.25.1';
+const HB_VERSION = 'v6.26.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -2614,7 +2613,7 @@ const protokollZeile = (e, mitZahlen) => {
     case 'verbrauch':
       return '   ' + e.was + (e.ladung ? ': eine Ladung verbraucht' : ' verbraucht') + (e.rest === undefined || e.rest === null ? '' : ' · noch ' + e.rest);
     case 'wurf':
-      return '   ' + (e.was ? e.was + ' → ' : '') + e.ziel + ': ' + (e.treffer ? 'Treffer' : 'daneben') + (e.wurf !== '' && e.wurf != null ? ' (' + e.wurf + ' gegen RK ' + e.ac + ')' : '');
+      return '   ' + (e.was ? e.was + ' → ' : '') + e.ziel + ': ' + (e.treffer ? e.krit ? 'kritischer Treffer' : 'Treffer' : 'daneben') + (e.wurf !== '' && e.wurf != null ? ' (' + e.wurf + ' gegen RK ' + e.ac + ')' : '');
     case 'schaden':
       return '   ' + e.wer + ' nimmt ' + e.wert + ' Schaden' + (e.teile && (e.teile.length > 1 || e.teile.some(x => x.mind)) ? ' (' + e.teile.map(x => x.wert + (x.art ? ' ' + x.art : '') + (x.mind === 'res' ? ' ½' : x.mind === 'verw' ? ' ×2' : x.mind === 'immun' ? ' immun' : '')).join(' + ') + ')' : '') + stand + (e.minderung === 'res' ? ' — Resistenz' : '');
     case 'immun':
@@ -3055,23 +3054,29 @@ const aktionsStand = (held, wahl) => {
   const grundGrad = gegenstand ? +gegenstand.level || 0 : 0;
   const mitWirkung = wahl.art === 'zauber' || wahl.art === 'gegenstand' || wahl.art === 'merkmal';
   const verknuepft = wahl.art === 'merkmal' ? merkmalZauber(held, gegenstand) : null;
-  const quelleWirkung = verknuepft ? verknuepft.wirkung : gegenstand && gegenstand.wirkung;
+  const traegt = verknuepft || gegenstand;
+  const quelleWirkung = !traegt ? null : hatWirkung(traegt.wirkung) ? traegt.wirkung : (wahl.art === 'zauber' || verknuepft) && traegt.description ? {
+    ...wirkungAusText(traegt.description, traegt.damageTags),
+    zustaende: []
+  } : null;
   const wirkung = mitWirkung && gegenstand && hatWirkung(quelleWirkung) ? quelleWirkung : null;
   const grad = wahl.grad || grundGrad;
   const ohneGrad = wahl.art === 'merkmal';
   const mitWaffe = wahl.art === 'zauber' && !!(gegenstand && gegenstand.waffenangriff);
   const waffe = mitWaffe ? kampfWaffen(held).find(w => (w.name || '') === (wahl.waffe || '')) || null : null;
   const mitTreffer = wahl.art === 'angriff' && !!gegenstand || mitWaffe && !!waffe;
-  const dazu = !mitTreffer ? [] : (wahl.dazu || []).map(d => {
-    const f = (held && held.features || []).find(x => (x.name || '') === (d && d.was) && merkmalBeiTreffer(x));
-    if (!f) return null;
-    const g = f.platz ? Math.max(1, Math.min(9, Math.round(+d.grad || 1))) : 0;
+  const moeglich = mitTreffer && (wahl.dazu || []).length ? trefferDazu(held) : [];
+  const dazu = (mitTreffer ? wahl.dazu || [] : []).map(d => {
+    const m = moeglich.find(x => x.was === (d && d.was));
+    if (!m) return null;
+    const g = m.platz ? Math.max(m.abGrad, Math.min(9, Math.round(+d.grad || m.abGrad))) : 0;
     return {
-      f,
-      was: f.name,
+      f: m.f,
+      platz: m.platz,
+      was: m.was,
       grad: g,
-      wurf: merkmalWurf(f, g),
-      art: (f.wirkung || {}).schadensart || ''
+      wurf: m.wurf(g),
+      art: m.art
     };
   }).filter(Boolean);
   return {
@@ -3087,6 +3092,10 @@ const aktionsStand = (held, wahl) => {
     dazu,
     wurf: !wirkung ? '' : ohneGrad ? wirkung.wuerfel || '' : wuerfelAufGrad(wirkung, grundGrad, grad)
   };
+};
+const dazuPlatz = (dazu, i) => {
+  const n = dazu.slice(0, i).filter(x => x.was === dazu[i].was).length;
+  return 'dazu:' + dazu[i].was + (n ? ':' + n : '');
 };
 const schadensVorlage = (stand, art, werte) => {
   const {
@@ -3114,8 +3123,8 @@ const schadensVorlage = (stand, art, werte) => {
       wurf: wurf || wirkung.wuerfel
     });
   }
-  (dazu || []).forEach(d => teile.push({
-    k: 'dazu:' + d.was,
+  (dazu || []).forEach((d, i) => teile.push({
+    k: dazuPlatz(dazu, i),
     quelle: d.was + (d.grad ? ' · ' + d.grad + '. Grad' : ''),
     art: d.art,
     wurf: d.wurf
@@ -3455,6 +3464,51 @@ const ZugKarte = ({
     className: "arkan"
   }, "\u2192 ", z.name) : null, g.dauer && !z ? React.createElement("em", null, g.dauer) : null, w && w.wuerfel ? React.createElement("b", null, w.wuerfel) : null) : null);
 };
+const dazuGrade = (held, m) => {
+  if (!m.platz) return [];
+  const slots = held && held.spellSlots || {};
+  const l = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(g => g >= m.abGrad && (+(slots[g] || slots[String(g)] || {}).max || 0) > 0);
+  return l.length ? l : [m.abGrad];
+};
+const dazuStartGrad = (held, m) => {
+  const l = dazuGrade(held, m);
+  return l.find(g => zauberplatzFrei((held || {}).spellSlots, g) > 0) || l[0] || 0;
+};
+const GradWahl = ({
+  held,
+  wahl,
+  setWahl
+}) => {
+  const {
+    gegenstand,
+    grundGrad,
+    grad,
+    wurf
+  } = aktionsStand(held, wahl);
+  if (wahl.art !== 'zauber' || !gegenstand || !grundGrad) return null;
+  const plaetze = held && held.spellSlots || {};
+  const platzMax = l => +(plaetze[l] || plaetze[String(l)] || {}).max || 0;
+  const platzRest = l => zauberplatzFrei(plaetze, l);
+  const grade = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(l => l >= grundGrad && (l === grundGrad || platzMax(l) > 0));
+  return React.createElement("div", {
+    className: "zug-grad"
+  }, React.createElement("span", {
+    className: "zug-grad-label"
+  }, "Zauberplatz"), React.createElement("span", {
+    className: "zug-reihe"
+  }, grade.map(l => React.createElement("button", {
+    type: "button",
+    key: l,
+    className: 'zug-grad-taste' + (l === grad ? ' an' : ''),
+    title: platzRest(l) + ' von ' + platzMax(l) + ' frei',
+    onClick: () => setWahl({
+      ...wahl,
+      grad: l
+    })
+  }, l, React.createElement("i", null, platzRest(l))))), React.createElement("span", {
+    className: "zug-grad-erg"
+  }, wurf ? React.createElement("b", null, wurf) : React.createElement("i", null, "kein W\xFCrfel am Zauber"), grad > grundGrad && React.createElement("span", null, " \xB7 ", grad - grundGrad, " Grad h\xF6her"), platzRest(grad) > 0 ? React.createElement("span", null, " \xB7 Platz ", grad, ". Grad wird abgehakt") : React.createElement("span", null, " \xB7 kein Platz mehr frei")));
+};
 const AktionsWahl = ({
   held,
   wahl,
@@ -3472,9 +3526,6 @@ const AktionsWahl = ({
   const {
     quelle,
     gegenstand,
-    grundGrad,
-    wirkung,
-    grad,
     wurf,
     mitWaffe,
     waffe,
@@ -3510,34 +3561,21 @@ const AktionsWahl = ({
       className: "zug-wirkt"
     }, rechts(g)));
   };
-  const plaetze = held && held.spellSlots || {};
-  const grade = [];
-  for (let l = Math.max(1, grundGrad); l <= 9; l++) {
-    const p = plaetze[l] || plaetze[String(l)];
-    if (l === grundGrad || p && (+p.max || 0) > 0) grade.push(l);
-  }
-  const platzRest = l => {
-    const p = plaetze[l] || plaetze[String(l)];
-    return p ? Math.max(0, (+p.max || 0) - (+p.used || 0)) : 0;
-  };
-  const trefferMerkmale = (held && held.features || []).filter(merkmalBeiTreffer);
-  const platzGrade = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(l => {
-    const p = plaetze[l] || plaetze[String(l)];
-    return p && (+p.max || 0) > 0;
-  });
+  const platzRest = l => zauberplatzFrei((held || {}).spellSlots, l);
+  const trefferMerkmale = mitTreffer ? trefferDazu(held) : [];
   const dazuUm = f => {
-    const hat = (wahl.dazu || []).some(d => d.was === f.name);
+    const hat = (wahl.dazu || []).some(d => d.was === f.was);
     setWahl({
       ...wahl,
-      dazu: hat ? (wahl.dazu || []).filter(d => d.was !== f.name) : [...(wahl.dazu || []), {
-        was: f.name,
-        grad: f.platz ? platzGrade.find(l => platzRest(l) > 0) || platzGrade[0] || 1 : 0
+      dazu: hat ? (wahl.dazu || []).filter(d => d.was !== f.was) : [...(wahl.dazu || []), {
+        was: f.was,
+        grad: dazuStartGrad(held, f)
       }]
     });
   };
   const dazuGrad = (f, l) => setWahl({
     ...wahl,
-    dazu: (wahl.dazu || []).map(d => d.was === f.name ? {
+    dazu: (wahl.dazu || []).map(d => d.was === f.was ? {
       ...d,
       grad: l
     } : d)
@@ -3634,20 +3672,20 @@ const AktionsWahl = ({
     className: "zk-passiv-kopf",
     "aria-expanded": passivZeigen,
     onClick: () => setPassivAuf(a => !a)
-  }, passivZeigen ? '▾' : '▸', " ", passiv.length, " ", passiv.length === 1 ? 'Merkmal wirkt' : 'Merkmale wirken', " einfach \u2014 Kampfstil, Sinne, Widerst\xE4nde"), passivZeigen && passiv.map(karte)), gegenstand && gegenstand.description && React.createElement("details", {
+  }, passivZeigen ? '▾' : '▸', " ", passiv.length, " ", passiv.length === 1 ? 'Merkmal wirkt' : 'Merkmale wirken', " einfach \u2014 Kampfstil, Sinne, Widerst\xE4nde"), passivZeigen && passiv.map(karte)), schlicht && gegenstand && gegenstand.description && React.createElement("details", {
     className: "zug-beschreibung"
   }, React.createElement("summary", null, "Beschreibung \u2014 ", gegenstand.name || 'Ohne Namen'), React.createElement("div", {
     className: "zug-beschreibung-text",
     dangerouslySetInnerHTML: {
       __html: sanitizeHtml(gegenstand.description)
     }
-  }))), mitWaffe && React.createElement("div", {
+  }))), schlicht && mitWaffe && React.createElement("div", {
     className: "zug-block zug-mitwaffe"
   }, React.createElement("div", {
     className: "zug-label"
   }, "\u2694 Mit welcher Waffe \u2014 ", gegenstand.name, " geh\xF6rt zu einem Waffenangriff"), kampfWaffen(held).length === 0 ? React.createElement("div", {
     className: "zug-leer"
-  }, "Keine Waffen im Bogen.") : schlicht ? React.createElement("div", {
+  }, "Keine Waffen im Bogen.") : React.createElement("div", {
     className: "zug-liste"
   }, kampfWaffen(held).map((w, i) => {
     const ww = waffeWerte(w, werte);
@@ -3666,31 +3704,18 @@ const AktionsWahl = ({
     }, React.createElement("b", null, w.name || 'Ohne Namen'), React.createElement("i", null, (w.damageType ? w.damageType + ' · ' : '') + (w.range || ''))), React.createElement("span", {
       className: "zug-wirkt"
     }, (ww.bonus >= 0 ? '+' + ww.bonus : ww.bonus) + ' · ' + (ww.dmgStr || '—')));
-  })) : React.createElement("div", {
-    className: 'zug-karten' + (teil === 'liste' ? ' frei' : '')
-  }, kampfWaffen(held).map((w, i) => React.createElement(ZugKarte, {
-    key: w.id || i,
-    art: "angriff",
-    g: w,
-    held: held,
-    werte: werte,
-    an: w === waffe,
-    onWaehlen: () => setWahl({
-      ...wahl,
-      waffe: w === waffe ? '' : w.name || ''
-    })
-  }))), waffe && wurf && React.createElement("div", {
+  })), waffe && wurf && React.createElement("div", {
     className: "zug-mitwaffe-summe"
-  }, "Bei Treffer: ", React.createElement("b", null, waffeWerte(waffe, werte).dmgStr || '—'), " von der Waffe und ", React.createElement("b", null, wurf), " vom Zauber")), mitTreffer && trefferMerkmale.length > 0 && React.createElement("div", {
+  }, "Bei Treffer: ", React.createElement("b", null, waffeWerte(waffe, werte).dmgStr || '—'), " von der Waffe und ", React.createElement("b", null, wurf), " vom Zauber")), schlicht && mitTreffer && trefferMerkmale.length > 0 && React.createElement("div", {
     className: "zug-block zug-dazu"
   }, React.createElement("div", {
     className: "zug-label"
   }, "\uD83D\uDCA5 Bei Treffer dazu"), trefferMerkmale.map(f => {
-    const d = (wahl.dazu || []).find(x => x.was === f.name);
-    const mr = merkmalRessource(held, f);
+    const d = (wahl.dazu || []).find(x => x.was === f.was);
+    const mr = merkmalRessource(held, f.f);
     return React.createElement("div", {
       className: 'dazu-zeile' + (d ? ' an' : ''),
-      key: f.id || f.name
+      key: f.was
     }, React.createElement("button", {
       type: "button",
       className: "zug-zeile arkan dazu-knopf",
@@ -3700,37 +3725,24 @@ const AktionsWahl = ({
       className: "zug-sym"
     }, d ? '✓' : '＋'), React.createElement("span", {
       className: "zug-text"
-    }, React.createElement("b", null, f.name), React.createElement("i", null, [(f.wirkung || {}).schadensart, f.platz ? 'nimmt einen Zauberplatz' : '', mr ? mr.r.name + ' ' + mr.rest + '/' + (+mr.r.max || 0) : ''].filter(Boolean).join(' · ') || 'bei einem Treffer')), React.createElement("span", {
+    }, React.createElement("b", null, f.was), React.createElement("i", null, [f.art, f.platz ? 'nimmt einen Zauberplatz' : '', mr ? mr.r.name + ' ' + mr.rest + '/' + (+mr.r.max || 0) : ''].filter(Boolean).join(' · ') || 'bei einem Treffer')), React.createElement("span", {
       className: "zug-wirkt"
-    }, merkmalWurf(f, d ? d.grad : 1))), d && f.platz && React.createElement("span", {
+    }, f.wurf(d ? d.grad : f.abGrad))), d && f.platz && React.createElement("span", {
       className: "zug-reihe dazu-grade"
     }, React.createElement("span", {
       className: "zug-grad-label"
-    }, "Platz"), (platzGrade.length ? platzGrade : [1]).map(l => React.createElement("button", {
+    }, "Platz"), dazuGrade(held, f).map(l => React.createElement("button", {
       type: "button",
       key: l,
       className: 'zug-grad-taste' + (l === d.grad ? ' an' : ''),
-      title: platzRest(l) + ' frei — ' + merkmalWurf(f, l),
+      title: platzRest(l) + ' frei — ' + f.wurf(l),
       onClick: () => dazuGrad(f, l)
     }, l, React.createElement("i", null, platzRest(l))))));
-  })), wahl.art === 'zauber' && gegenstand && grundGrad > 0 && React.createElement("div", {
-    className: "zug-grad"
-  }, React.createElement("span", {
-    className: "zug-grad-label"
-  }, "Zauberplatz"), React.createElement("span", {
-    className: "zug-reihe"
-  }, grade.map(l => React.createElement("button", {
-    type: "button",
-    key: l,
-    className: 'zug-grad-taste' + (l === grad ? ' an' : ''),
-    title: platzRest(l) + ' von ' + ((plaetze[l] || plaetze[String(l)] || {}).max || 0) + ' frei',
-    onClick: () => setWahl({
-      ...wahl,
-      grad: l
-    })
-  }, l, React.createElement("i", null, platzRest(l))))), React.createElement("span", {
-    className: "zug-grad-erg"
-  }, wurf ? React.createElement("b", null, wurf) : React.createElement("i", null, "kein W\xFCrfel am Zauber"), grad > grundGrad && React.createElement("span", null, " \xB7 ", grad - grundGrad, " Grad h\xF6her"), platzRest(grad) > 0 ? React.createElement("span", null, " \xB7 Platz ", grad, ". Grad wird abgehakt") : React.createElement("span", null, " \xB7 kein Platz mehr frei"))));
+  })), schlicht && React.createElement(GradWahl, {
+    held: held,
+    wahl: wahl,
+    setWahl: setWahl
+  }));
 };
 const zugMaengel = z => {
   const raus = [];
@@ -3800,10 +3812,6 @@ const ZugFenster = ({
   bisher,
   ansage,
   karte,
-  schlangeRest,
-  onSchlange,
-  ansagen,
-  onAnsageWeg,
   onAbbrechen,
   onAnwenden
 }) => {
@@ -3811,28 +3819,14 @@ const ZugFenster = ({
   const waffen = held && held.weapons || [];
   const sprueche = sortierteSprueche(held);
   const werte = held ? charWerte(held, setDefs) : null;
-  const zAttr = held ? klassenAttr(held.charClass, klassen) : null;
-  const zauberSG = werte && zAttr ? 8 + (+werte.eff.profBonus || 0) + mod(werte.eff[zAttr]) : null;
-  const [wahl, setWahl] = React.useState(() => {
-    if (ansage && held) {
-      const q = aktionsQuelle(held, ansage.art);
-      const i = q.findIndex(g => (g.name || '') === (ansage.was || ''));
-      return {
-        art: ansage.art || 'frei',
-        i: i >= 0 ? i : null,
-        grad: +ansage.grad || 0,
-        suche: '',
-        waffe: ansage.waffe || '',
-        dazu: ansage.dazu || []
-      };
-    }
-    return {
-      art: waffen.length ? 'angriff' : sprueche.length ? 'zauber' : 'frei',
-      i: null,
-      grad: 0,
-      suche: ''
-    };
+  const zauberSG = zauberWerte(held, werte, klassen).sg;
+  const [wahl, setWahl] = React.useState(() => ansage && held ? wahlAus(held, ansage) : {
+    art: waffen.length ? 'angriff' : sprueche.length ? 'zauber' : 'frei',
+    i: null,
+    grad: 0,
+    suche: ''
   });
+  const vorgabe = React.useMemo(() => ansage && held ? ansageVorgabe(ansage, held, liste, setDefs) : null, []);
   const [richtung, setRichtung] = React.useState('schaden');
   const [lauf, setLauf] = React.useState({
     an: false,
@@ -3840,48 +3834,9 @@ const ZugFenster = ({
     runden: '',
     konz: false
   });
-  const [ziele, setZiele] = React.useState(() => {
-    const z = {};
-    (ansage && ansage.zielIds || []).forEach(id => {
-      if ((liste || []).some(x => x.id === id)) z[id] = {
-        treffer: true,
-        bestanden: false,
-        wurf: '',
-        wert: 0
-      };
-    });
-    return z;
-  });
+  const [ziele, setZiele] = React.useState(() => vorgabe ? vorgabe.ziele : {});
   const [text, setText] = React.useState(ansage ? ansage.text || '' : '');
   const [genommen, setGenommen] = React.useState(ansage ? ansage.id : null);
-  const [gewaehlt, setGewaehlt] = React.useState([]);
-  const waehlenUm = id => setGewaehlt(g => g.includes(id) ? g.filter(x => x !== id) : [...g, id]);
-  const ansageNehmen = a => {
-    const q = aktionsQuelle(held, a.art);
-    const i = q.findIndex(g => (g.name || '') === (a.was || ''));
-    setWahl({
-      art: a.art || 'frei',
-      i: i >= 0 ? i : null,
-      grad: +a.grad || 0,
-      suche: '',
-      waffe: a.waffe || '',
-      dazu: a.dazu || []
-    });
-    const z = {};
-    (a.zielIds || []).forEach(id => {
-      if ((liste || []).some(x => x.id === id)) z[id] = {
-        treffer: true,
-        bestanden: false,
-        wurf: '',
-        wert: 0
-      };
-    });
-    setZiele(z);
-    setText(a.text || '');
-    setGenommen(a.id);
-  };
-  const meineAnsagen = (ansagen || []).filter(a => held && a.charId === held.id);
-  const andereAnsagen = (ansagen || []).filter(a => !held || a.charId !== held.id);
   const nurWerte = t.art !== 'held';
   const art = nurWerte ? 'frei' : wahl.art;
   const stand = nurWerte ? {
@@ -3912,19 +3867,11 @@ const ZugFenster = ({
   }, [wahl.art, wahl.i]);
   React.useEffect(() => {
     if (nurWerte) return;
-    const q = art === 'zauber' ? gegenstand : art === 'merkmal' ? verknuepft || gegenstand : null;
-    const text = q ? q.duration || q.dauer || '' : '';
-    const r = q ? dauerRunden(text) : 0;
-    setLauf({
-      an: !!q && r !== 0,
-      name: q ? q.name || '' : '',
-      runden: r == null || r === 0 ? '' : r,
-      konz: /konzentration/i.test(text)
-    });
+    setLauf(laufVorgabe(art, gegenstand, verknuepft));
   }, [wahl.art, wahl.i]);
   const flaeche = !!(wirkung && wirkung.flaeche);
-  const [gemeinsam, setGemeinsam] = React.useState(0);
-  const [gemeinsamZusatz, setGemeinsamZusatz] = React.useState([]);
+  const [gemeinsam, setGemeinsam] = React.useState(vorgabe ? vorgabe.gemeinsam : 0);
+  const [gemeinsamZusatz, setGemeinsamZusatz] = React.useState(vorgabe ? vorgabe.gemeinsamZusatz : []);
   const mitSchalter = !nurWerte && art !== 'frei' && !!gegenstand && richtung === 'schaden' && !mitRettung;
   const platzRest = l => {
     const p = (held && held.spellSlots || {})[l] || (held && held.spellSlots || {})[String(l)];
@@ -3944,29 +3891,7 @@ const ZugFenster = ({
     }
   }));
   const autoZustaende = id => zustaendeVonWirkung(wirkung, ziele[id], mitRettung, mitSchalter);
-  const teileVon = id => {
-    const z = ziele[id] || {};
-    const ziel = liste.find(x => x.id === id);
-    const aus = (feld, k) => (z[feld] || {})[k];
-    return [...vorlage.map(p => {
-      const a = aus('teilArt', p.k) !== undefined ? aus('teilArt', p.k) : p.art;
-      return {
-        ...p,
-        art: a,
-        wert: aus('teilWert', p.k) || 0,
-        mind: aus('teilMind', p.k) !== undefined ? aus('teilMind', p.k) : minderungFuer(ziel, a)
-      };
-    }), ...(z.eigene || []).map((x, i) => ({
-      k: 'eigen:' + i,
-      i,
-      eigen: true,
-      quelle: '',
-      wurf: '',
-      art: x.art || '',
-      wert: x.wert || 0,
-      mind: x.mind !== undefined ? x.mind : minderungFuer(ziel, x.art)
-    }))];
-  };
+  const teileVon = id => zugTeile(vorlage, ziele[id] || {}, liste.find(x => x.id === id));
   const teilSetzen = (id, p, feld, wert) => setZiele(zs => {
     const z = zs[id] || {};
     if (p.eigen) return {
@@ -4008,8 +3933,8 @@ const ZugFenster = ({
       eigene: ((z[id] || {}).eigene || []).filter((_, j) => j !== i)
     }
   }));
-  const genommenA = [ansage, ...(ansagen || [])].find(a => a && a.id === genommen) || null;
-  const schonBezahlt = !!(genommenA && +genommenA.bezahlt > 0 && art === 'zauber' && gegenstand && (gegenstand.name || '') === (genommenA.was || ''));
+  const genommenA = genommen && ansage ? ansage : null;
+  const schonBezahlt = ansageBezahlt(genommenA, art, gegenstand);
   const zielUm = id => setZiele(z => {
     if (z[id]) {
       const k = {
@@ -4030,294 +3955,27 @@ const ZugFenster = ({
       }
     };
   });
-  const bauen = () => {
-    const eintraege = [],
-      treffer = [];
-    let verbrauch = null,
-      ressource = null;
-    if (text.trim()) eintraege.push({
-      art: 'frei',
-      wer: t.name,
-      text: text.trim()
-    });
-    let platz = null;
-    const ohneZiel = art === 'merkmal' || art === 'zauber' || art === 'gegenstand';
-    if (gegenstand && (Object.keys(ziele).length || text.trim() || ohneZiel)) {
-      eintraege.push({
-        art: 'aktion',
-        wer: t.name,
-        was: gegenstand.name,
-        modus: art,
-        grad: art === 'zauber' && grad > grundGrad ? grad : 0,
-        zauber: verknuepft ? verknuepft.name : undefined,
-        waffe: mitWaffeW ? mitWaffeW.name || '' : undefined,
-        wurf: wurfJetzt || ''
-      });
-      const kostet = held && art === 'merkmal' ? merkmalRessource(held, gegenstand) : null;
-      if (kostet) {
-        if (kostet.reicht) ressource = {
-          charId: held.id,
-          resId: kostet.r.id,
-          kosten: kostet.kosten
-        };
-        eintraege.push({
-          art: 'ressource',
-          wer: t.name,
-          was: kostet.r.name,
-          kosten: kostet.kosten,
-          rest: kostet.reicht ? kostet.rest - kostet.kosten : kostet.rest,
-          leer: !kostet.reicht
-        });
-      }
-      if (held && art === 'zauber' && grundGrad > 0 && (schonBezahlt || platzRest(grad) > 0)) {
-        if (!schonBezahlt) platz = {
-          charId: held.id,
-          grad
-        };
-        eintraege.push({
-          art: 'platz',
-          wer: t.name,
-          grad
-        });
-      }
-      if (held && art === 'gegenstand' && gegenstandNutzung(gegenstand) && gegenstandVorrat(gegenstand) > 0) {
-        const ladung = gegenstandNutzung(gegenstand) === 'ladung';
-        const rest = gegenstandVorrat(gegenstand) - 1;
-        verbrauch = {
-          charId: held.id,
-          itemId: gegenstand.id,
-          name: gegenstand.name,
-          rest
-        };
-        eintraege.push({
-          art: 'verbrauch',
-          wer: t.name,
-          was: gegenstand.name,
-          rest,
-          ...(ladung ? {
-            ladung: true
-          } : {})
-        });
-      }
-    }
-    const plaetze = [],
-      ressourcen = [];
-    const getroffen = Object.keys(ziele).some(id => liste.some(x => x.id === id) && (!mitSchalter || (ziele[id] || {}).treffer));
-    if (held && gegenstand && getroffen) {
-      const genutzt = {};
-      if (platz) genutzt[platz.grad] = 1;
-      (dazuJetzt || []).forEach(d => {
-        eintraege.push({
-          art: 'dazu',
-          wer: t.name,
-          was: d.was,
-          grad: d.grad,
-          wurf: d.wurf
-        });
-        if (d.f.platz && d.grad > 0 && platzRest(d.grad) - (genutzt[d.grad] || 0) > 0) {
-          genutzt[d.grad] = (genutzt[d.grad] || 0) + 1;
-          plaetze.push({
-            charId: held.id,
-            grad: d.grad
-          });
-          eintraege.push({
-            art: 'platz',
-            wer: t.name,
-            grad: d.grad
-          });
-        }
-        const kr = merkmalRessource(held, d.f);
-        if (kr) {
-          if (kr.reicht) ressourcen.push({
-            charId: held.id,
-            resId: kr.r.id,
-            kosten: kr.kosten
-          });
-          eintraege.push({
-            art: 'ressource',
-            wer: t.name,
-            was: kr.r.name,
-            kosten: kr.kosten,
-            rest: kr.reicht ? kr.rest - kr.kosten : kr.rest,
-            leer: !kr.reicht
-          });
-        }
-      });
-    }
-    Object.keys(ziele).forEach(id => {
-      const ziel = liste.find(x => x.id === id);
-      if (!ziel) return;
-      const z = ziele[id];
-      if (!flaeche && richtung === 'schaden') {
-        const tl = teileVon(id).filter(p => Math.round(+p.wert || 0) > 0);
-        let halb = false,
-          nichts = false;
-        if (mitRettung) {
-          eintraege.push({
-            art: 'rettung',
-            was: gegenstand ? gegenstand.name : '',
-            ziel: ziel.name,
-            rw: RETTUNG_KURZ[wirkung.rettung] || '',
-            wurf: z.wurf,
-            sg: zauberSG,
-            bestanden: !!z.bestanden
-          });
-          if (z.bestanden) {
-            if (wirkung.halb) halb = true;else nichts = true;
-          }
-        } else if (mitSchalter) {
-          eintraege.push({
-            art: 'wurf',
-            was: gegenstand ? gegenstand.name : '',
-            ziel: ziel.name,
-            wurf: z.wurf,
-            ac: ziel.ac,
-            treffer: !!z.treffer
-          });
-          if (!z.treffer) nichts = true;
-        }
-        const r = schadenRechnen(tl, {
-          halb,
-          nichts
-        });
-        if (!nichts && tl.length && tl.every(p => p.mind === 'immun')) {
-          eintraege.push({
-            art: 'immun',
-            wer: ziel.name,
-            was: [...new Set(tl.map(p => (p.art || '').trim()).filter(Boolean))].join(', ')
-          });
-        }
-        const teile = tl.length > 1 || tl.some(p => p.mind) ? r.teile.map(p => ({
-          wert: p.n,
-          art: (p.art || '').trim(),
-          ...(p.mind ? {
-            mind: p.mind
-          } : {})
-        })) : null;
-        if (r.summe > 0) treffer.push({
-          id,
-          modus: 'schaden',
-          n: r.summe,
-          ziel,
-          minderung: '',
-          teile
-        });
-        return;
-      }
-      const basis = flaeche ? Math.max(0, Math.round(+gemeinsam || 0)) : Math.max(0, Math.round(+z.wert || 0));
-      const extra = (flaeche ? gemeinsamZusatz : z.zusatz || []).map(x => ({
-        wert: Math.max(0, Math.round(+x.wert || 0)),
-        art: (x.art || '').trim()
-      })).filter(x => x.wert > 0);
-      const voll = basis + extra.reduce((sum, x) => sum + x.wert, 0);
-      const grundArt = wirkung && wirkung.schadensart || gegenstand && gegenstand.damageType || '';
-      const teile = extra.length ? [{
-        wert: basis,
-        art: grundArt
-      }, ...extra] : null;
-      let n = voll;
-      if (mitRettung) {
-        eintraege.push({
-          art: 'rettung',
-          was: gegenstand ? gegenstand.name : '',
-          ziel: ziel.name,
-          rw: RETTUNG_KURZ[wirkung.rettung] || '',
-          wurf: z.wurf,
-          sg: zauberSG,
-          bestanden: !!z.bestanden
-        });
-        if (z.bestanden) n = wirkung.halb ? Math.floor(voll / 2) : 0;
-      } else if (mitSchalter) {
-        eintraege.push({
-          art: 'wurf',
-          was: gegenstand ? gegenstand.name : '',
-          ziel: ziel.name,
-          wurf: z.wurf,
-          ac: ziel.ac,
-          treffer: !!z.treffer
-        });
-        if (!z.treffer) n = 0;
-      }
-      const mind = richtung === 'schaden' ? z.minderung || '' : '';
-      if (mind === 'immun') {
-        eintraege.push({
-          art: 'immun',
-          wer: ziel.name,
-          was: schadensArt()
-        });
-        n = 0;
-      } else if (mind === 'res') {
-        n = Math.floor(n / 2);
-      }
-      if (n > 0) treffer.push({
-        id,
-        modus: richtung,
-        n,
-        ziel,
-        minderung: mind,
-        teile: n === voll && richtung === 'schaden' ? teile : null
-      });
-    });
-    let konz = null;
-    const gehalten = art === 'zauber' ? gegenstand : art === 'merkmal' ? verknuepft : null;
-    if (held && gegenstand && gehalten && brauchtKonzentration(gehalten) && eintraege.some(e => e.art === 'aktion')) {
-      const alt = held.konzentration;
-      if (alt && alt.name && alt.name !== gehalten.name) eintraege.push({
-        art: 'konzAus',
-        wer: t.name,
-        was: alt.name
-      });
-      konz = {
-        charId: held.id,
-        wert: {
-          id: gehalten.id,
-          name: gehalten.name
-        }
-      };
-      eintraege.push({
-        art: 'konzAn',
-        wer: t.name,
-        was: gehalten.name
-      });
-    }
-    let laufend = null;
-    const geschieht = eintraege.some(e => e.art === 'aktion') || nurWerte || art === 'frei';
-    if (lauf.an && (lauf.name || '').trim() && geschieht) {
-      const runden = lauf.runden === '' || lauf.runden == null ? null : Math.max(1, Math.round(+lauf.runden || 1));
-      const zielIds = Object.keys(ziele).filter(id => liste.some(x => x.id === id));
-      const zielNamen = zielIds.map(id => (liste.find(x => x.id === id) || {}).name || '');
-      laufend = {
-        vonId: t.id,
-        von: t.name,
-        seite: t.art === 'held' && t.lager !== 'feind' ? 'held' : 'gegner',
-        name: lauf.name.trim(),
-        konz: !!lauf.konz,
-        runden,
-        zielIds,
-        ziele: zielNamen
-      };
-      eintraege.push({
-        art: 'wirkungAn',
-        wer: t.name,
-        was: laufend.name,
-        runden,
-        ziele: zielNamen
-      });
-    }
-    const zustaende = zustandsWechsel(ziele, liste, autoZustaende);
-    return {
-      eintraege,
-      treffer,
-      platz,
-      plaetze,
-      verbrauch,
-      konz,
-      zustaende,
-      ressource,
-      ressourcen,
-      laufend
-    };
-  };
+  const bauen = () => zugBauen({
+    t,
+    liste,
+    held,
+    art,
+    nurWerte,
+    stand,
+    richtung,
+    vorlage,
+    reihe: Object.keys(ziele).map(id => ({
+      ...ziele[id],
+      id
+    })),
+    zauberSG,
+    flaeche,
+    gemeinsam,
+    gemeinsamZusatz,
+    text,
+    lauf,
+    schonBezahlt
+  });
   const {
     eintraege,
     treffer,
@@ -4372,6 +4030,10 @@ const ZugFenster = ({
     konzNeu: gehaltenJetzt && brauchtKonzentration(gehaltenJetzt) ? gehaltenJetzt.name : ''
   });
   const [pruefung, setPruefung] = React.useState(null);
+  const urteileAus = a => Object.fromEntries((a.wuerfe || []).map((w, i) => {
+    const z = ziele[w.id];
+    return [i, mitRettung ? z && !z.bestanden ? 'misslungen' : 'bestanden' : !z || !z.treffer ? 'daneben' : z.krit ? 'krit' : 'treffer'];
+  }));
   const uebernehmen = (weiter, trotzdem) => {
     if (!trotzdem && maengel.length) {
       setPruefung({
@@ -4382,7 +4044,10 @@ const ZugFenster = ({
     }
     setPruefung(null);
     const gebaut = bauen();
-    onAnwenden(gebaut, weiter, genommen);
+    onAnwenden(gebaut, weiter, genommenA && {
+      a: genommenA,
+      urteile: urteileAus(genommenA)
+    });
     if (weiter) {
       setZiele({});
       setText('');
@@ -4456,59 +4121,12 @@ const ZugFenster = ({
     className: "zug-tp"
   }, React.createElement("b", null, t.hp), " / ", t.hpMax, " TP")), React.createElement("div", {
     className: "zug-leib"
-  }, (meineAnsagen.length > 0 || andereAnsagen.length > 0) && React.createElement("div", {
+  }, genommenA && React.createElement("div", {
     className: "zug-block"
   }, React.createElement("div", {
     className: "zug-label"
-  }, "\uD83D\uDCE3 Angesagt"), meineAnsagen.map(a => React.createElement("div", {
-    className: 'zug-ansage' + (genommen === a.id ? ' an' : '') + (gewaehlt.includes(a.id) ? ' gewaehlt' : '') + ((schlangeRest || []).includes(a.id) ? ' wartet' : ''),
-    key: a.id
-  }, React.createElement("button", {
-    type: "button",
-    className: 'an-typ ' + (a.typ || 'aktion'),
-    title: ansageTyp(a).l + ' — auswählen',
-    onClick: () => waehlenUm(a.id)
-  }, ansageTyp(a).kurz), React.createElement("span", {
-    className: "za-was",
-    onClick: () => waehlenUm(a.id)
-  }, a.geheim ? React.createElement("span", {
-    title: "Nur f\xFCr die Spielleitung"
-  }, "\uD83D\uDD12 ") : null, a.was ? React.createElement("b", null, (AKTION_WORT[a.art] || 'Angriff') + ': ', a.was, a.waffe ? ' mit ' + a.waffe : '', a.grad ? ' · ' + a.grad + '. Grad' : '') : null, ansageDazuText(a) ? React.createElement("span", {
-    className: "za-dazu"
-  }, " ", ansageDazuText(a)) : null, (a.ziele || []).length ? React.createElement("span", null, " \u2192 ", (a.ziele || []).join(', ')) : null, a.text ? React.createElement("i", null, "\u201E", a.text, "\u201C") : null), React.createElement("button", {
-    type: "button",
-    className: "btn-icon",
-    onClick: () => ansageNehmen(a),
-    title: "In die Felder \xFCbernehmen"
-  }, "\u21A7 \xFCbernehmen"), React.createElement("button", {
-    type: "button",
-    className: "fx-del",
-    title: "Erledigt",
-    onClick: () => onAnsageWeg && onAnsageWeg(a.id)
-  }, "\u2715"))), (gewaehlt.length > 1 || (schlangeRest || []).length > 0) && React.createElement("div", {
-    className: "an-schlange"
-  }, (schlangeRest || []).length > 0 ? React.createElement("span", null, "Noch ", React.createElement("b", null, schlangeRest.length), " in der Reihe \u2014 nach dem Eintragen kommt die n\xE4chste von selbst.") : React.createElement(React.Fragment, null, React.createElement("span", null, React.createElement("b", null, gewaehlt.length), " ausgew\xE4hlt"), React.createElement("button", {
-    type: "button",
-    className: "btn-icon",
-    onClick: () => {
-      onSchlange(gewaehlt);
-      setGewaehlt([]);
-    }
-  }, "\u21A7 nacheinander abarbeiten"), React.createElement("button", {
-    type: "button",
-    className: "fx-del",
-    title: "Auswahl aufheben",
-    onClick: () => setGewaehlt([])
-  }, "\u2715"))), andereAnsagen.map(a => {
-    const wer = (helden || []).find(h => h.id === a.charId);
-    return React.createElement("div", {
-      className: "zug-ansage fremd",
-      key: a.id
-    }, React.createElement("span", {
-      className: 'an-typ ' + (a.typ || 'aktion')
-    }, ansageTyp(a).kurz), React.createElement("span", {
-      className: "za-was"
-    }, React.createElement("b", null, wer ? wer.name : 'Jemand'), a.was ? React.createElement("span", null, " \xB7 ", a.was, a.waffe ? ' mit ' + a.waffe : '', a.grad ? ' · ' + a.grad + '. Grad' : '') : null, (a.ziele || []).length ? React.createElement("span", null, " \u2192 ", (a.ziele || []).join(', ')) : null, a.text ? React.createElement("i", null, "\u201E", a.text, "\u201C") : null));
+  }, "\uD83D\uDCE3 Angesagt"), React.createElement(AnsageZeile, {
+    a: genommenA
   })), !nurWerte && React.createElement(AktionsWahl, {
     held: held,
     wahl: wahl,
@@ -5791,7 +5409,7 @@ const KampfAnsicht = ({
   abenteuer,
   advId,
   ansagen,
-  onAnsageWeg,
+  onUrteil,
   onSchliessen,
   onGegnerBlatt,
   onFrage,
@@ -5975,6 +5593,13 @@ const KampfAnsicht = ({
         const rec = schritt.helden[id];
         if ((helden || []).some(h => h.id === id)) onHeldAendern(id, rec.alt, rec.name);
       });
+      if (schritt.ansage && onUrteil) {
+        const {
+          id,
+          ...war
+        } = schritt.ansage;
+        onUrteil(id, war);
+      }
       const vor = schritt.kampf;
       const dran = (vor.teilnehmer || [])[vor.zug];
       zuletztAmZug.current = dran ? vor.runde + ':' + dran.id : null;
@@ -6201,6 +5826,10 @@ const KampfAnsicht = ({
       wert: n,
       ...(extra || {})
     });
+    if (modus === 'temp') aendernWerte(id, t => temp(t, n), {
+      art: 'temp',
+      wert: n
+    });
   };
   const zugAnwenden = ({
     eintraege,
@@ -6213,12 +5842,26 @@ const KampfAnsicht = ({
     ressource,
     ressourcen,
     laufend
-  }, weiter, ansageId) => {
+  }, weiter, vonAnsage) => {
     merken('Zug');
-    if (ansageId && onAnsageWeg) onAnsageWeg(ansageId);
-    const naechste = schlange.length ? (ansagen || []).find(a => a.id === schlange[0]) : null;
-    if (schlange.length) setSchlange(schlange.slice(1));
-    if (naechste) zugFuerAnsage(naechste);else if (!weiter) setZugFenster(null);else setZugFenster(z => z && {
+    if (vonAnsage && onUrteil) {
+      const {
+        a,
+        urteile
+      } = vonAnsage;
+      if (rueckOffen.current) rueckOffen.current.ansage = {
+        id: a.id,
+        phase: a.phase || 'bereit',
+        urteile: Object.fromEntries((a.wuerfe || []).map((w, i) => [i, w.u || '']))
+      };
+      onUrteil(a.id, {
+        ...(urteile ? {
+          urteile
+        } : {}),
+        phase: 'fertig'
+      });
+    }
+    if (!weiter) setZugFenster(null);else setZugFenster(z => z && {
       id: z.id
     });
     (eintraege || []).forEach(e => protokollieren(e));
@@ -6640,21 +6283,8 @@ const KampfAnsicht = ({
   };
   const ohneIni = liste.filter(t => t.ini === null).length;
   const dlgZiel = wertDlg && liste.find(t => t.id === wertDlg.id);
-  const [schlange, setSchlange] = React.useState([]);
-  const zugFuerAnsage = a => {
-    const ziel = (liste || []).find(x => x.art === 'held' && x.charId === a.charId);
-    if (!ziel) return;
-    setZugFenster({
-      id: ziel.id,
-      ansage: a
-    });
-  };
-  const schlangeStarten = ids => {
-    const gewaehlt = (ansagen || []).filter(a => ids.includes(a.id));
-    if (!gewaehlt.length) return;
-    setSchlange(gewaehlt.slice(1).map(a => a.id));
-    zugFuerAnsage(gewaehlt[0]);
-  };
+  const offeneAnsagen = (ansagen || []).filter(a => a.phase !== 'fertig');
+  const zeileZu = a => liste.find(x => x.art === 'held' && x.charId === a.charId) || null;
   const zugZiel = zugFenster && liste.find(t => t.id === zugFenster.id);
   const bisherImZug = (() => {
     const log = kampf.log || [];
@@ -6796,35 +6426,34 @@ const KampfAnsicht = ({
     onClick: onSchliessen,
     title: "Nur schlie\xDFen, der Kampf l\xE4uft weiter",
     "aria-label": "Kampftracker schlie\xDFen"
-  }, "\u2715")), (ansagen || []).length > 0 && React.createElement("div", {
+  }, "\u2715")), offeneAnsagen.length > 0 && React.createElement("div", {
     className: "kampf-ansagen"
   }, React.createElement("div", {
     className: "kampf-ansagen-kopf"
-  }, "\uD83D\uDCE3 Angesagt \xB7 ", (ansagen || []).length, " \u2014 eintragen f\xFCllt das Zugfenster schon aus"), React.createElement("div", {
+  }, "\uD83D\uDCE3 Angesagt \xB7 ", offeneAnsagen.length), React.createElement("div", {
     className: "kampf-ansagen-liste"
-  }, (ansagen || []).map(a => {
-    const held = (helden || []).find(h => h.id === a.charId);
-    const zeile = liste.find(x => x.art === 'held' && x.charId === a.charId);
-    return React.createElement("div", {
-      className: "kampf-ansage",
-      key: a.id
-    }, React.createElement("span", {
-      className: "ka-wer"
-    }, a.geheim ? '🔒 ' : '', held ? held.name : 'Jemand'), React.createElement("span", {
-      className: "ka-was"
-    }, a.was ? React.createElement("b", null, (AKTION_WORT[a.art] || 'Angriff') + ': ', a.was, a.waffe ? ' mit ' + a.waffe : '', a.grad ? ' · ' + a.grad + '. Grad' : '') : null, ansageDazuText(a) ? React.createElement("span", null, " ", ansageDazuText(a)) : null, (a.ziele || []).length ? React.createElement("span", null, " \u2192 ", (a.ziele || []).join(', ')) : null, a.text ? React.createElement("i", null, "\u201E", a.text, "\u201C") : null), zeile && React.createElement("button", {
-      className: "btn-icon",
-      title: "Ins Zugfenster \xFCbernehmen",
-      onClick: () => setZugFenster({
-        id: zeile.id,
-        ansage: a
-      })
-    }, "\u270D Eintragen"), React.createElement("button", {
-      className: "fx-del",
-      title: "Erledigt, weg damit",
-      onClick: () => onAnsageWeg && onAnsageWeg(a.id)
-    }, "\u2715"));
-  }))), protokollOffen && React.createElement("div", {
+  }, offeneAnsagen.map(a => React.createElement(AnsageKarte, {
+    key: a.id,
+    a: a,
+    held: (helden || []).find(h => h.id === a.charId) || null,
+    t: zeileZu(a),
+    liste: liste,
+    karte: kampf.karte,
+    setDefs: setDefs,
+    klassen: advKlassen(advObj),
+    onUrteil: (x, was) => onUrteil && onUrteil(x.id, was),
+    onEintragen: (x, gebaut, urteile) => zugAnwenden(gebaut, true, {
+      a,
+      urteile
+    }),
+    onOeffnen: x => setZugFenster({
+      id: zeileZu(x).id,
+      ansage: x
+    }),
+    onWeg: x => onUrteil && onUrteil(x.id, {
+      weg: true
+    })
+  })))), protokollOffen && React.createElement("div", {
     className: "kampf-protokoll"
   }, React.createElement("div", {
     className: "kampf-protokoll-kopf"
@@ -6940,10 +6569,6 @@ const KampfAnsicht = ({
     ansage: zugFenster.ansage,
     key: (zugFenster.ansage || {}).id || zugFenster.id,
     karte: kampf.karte,
-    ansagen: ansagen,
-    onAnsageWeg: onAnsageWeg,
-    schlangeRest: schlange,
-    onSchlange: schlangeStarten,
     onAbbrechen: () => setZugFenster(null),
     onAnwenden: zugAnwenden
   }), React.createElement("div", {
@@ -8274,6 +7899,857 @@ const KarteSchau = ({
   })), React.createElement("div", {
     className: "kk-schau-fuss"
   }, "1 Feld = ", String(karte.feldMeter || K_METER).replace('.', ','), " m \xB7 diagonal z\xE4hlt eins.", Object.keys(karte.figuren || {}).some(id => karteSchwebt(karte.figuren[id])) ? ' Ein Häkchen an der Ecke heißt: die Figur ist über dem Boden — wie hoch, sagt der Zeiger.' : '', ' ', "Was die Spielleitung nicht zeigt, steht hier nicht."));
+};
+
+// ==== js/src/2c3-ansage.jsx ====
+const zahlRund = x => Math.max(0, Math.round(+x || 0));
+const wahlAus = (held, e) => {
+  const q = aktionsQuelle(held, e.art);
+  const i = e.was ? q.findIndex(g => (g.name || '') === e.was) : -1;
+  return {
+    art: e.art || 'frei',
+    i: i >= 0 ? i : null,
+    grad: +e.grad || 0,
+    suche: '',
+    waffe: e.waffe || '',
+    dazu: e.dazu || []
+  };
+};
+const zauberWerte = (held, werte, klassen) => {
+  const attr = held ? klassenAttr(held.charClass, klassen) : null;
+  if (!werte || !attr) return {
+    sg: null,
+    angriff: null
+  };
+  const grund = (+werte.eff.profBonus || 0) + mod(werte.eff[attr]);
+  return {
+    sg: applyEffect(werte.effekte || [], 'spellDc', 8 + grund),
+    angriff: applyEffect(werte.effekte || [], 'spellAttack', grund)
+  };
+};
+const laufVorgabe = (art, gegenstand, verknuepft) => {
+  const q = art === 'zauber' ? gegenstand : art === 'merkmal' ? verknuepft || gegenstand : null;
+  const text = q ? q.duration || q.dauer || '' : '';
+  const r = q ? dauerRunden(text) : 0;
+  return {
+    an: !!q && r !== 0,
+    name: q ? q.name || '' : '',
+    runden: r == null || r === 0 ? '' : r,
+    konz: /konzentration/i.test(text)
+  };
+};
+const zugMitSchalter = ({
+  nurWerte,
+  art,
+  gegenstand,
+  richtung,
+  mitRettung
+}) => !nurWerte && art !== 'frei' && !!gegenstand && richtung === 'schaden' && !mitRettung;
+const ansageBezahlt = (a, art, gegenstand) => !!(a && +a.bezahlt > 0 && art === 'zauber' && gegenstand && (gegenstand.name || '') === (a.was || ''));
+const ansagePruefung = (stand, art, werte, zw) => {
+  const {
+    gegenstand,
+    wirkung,
+    waffe,
+    verknuepft
+  } = stand;
+  const leer = {
+    pruef: '',
+    bonus: null,
+    wert: false,
+    heilt: false
+  };
+  if (art === 'frei' || !gegenstand) return leer;
+  const heilt = !!(wirkung && (wirkung.art === 'heilung' || wirkung.art === 'temp'));
+  const wert = !!(wirkung && ['schaden', 'heilung', 'temp'].includes(wirkung.art) && wirkung.wuerfel) || art === 'angriff' || !!waffe;
+  const w = art === 'angriff' ? gegenstand : waffe;
+  if (w) return {
+    pruef: 'wurf',
+    bonus: werte ? waffeWerte(w, werte).bonus : null,
+    wert: true,
+    heilt: false
+  };
+  if (wirkung && wirkung.rettung) return {
+    pruef: 'rettung',
+    bonus: null,
+    wert,
+    heilt
+  };
+  const zauber = art === 'zauber' ? gegenstand : verknuepft;
+  const text = htmlZuText((zauber || gegenstand).description || '');
+  const zielt = /zauberangriff|angriffswurf/i.test(text) || !!zauber && !text.trim() && !!(wirkung && wirkung.art === 'schaden');
+  if (!heilt && zielt) return {
+    pruef: 'wurf',
+    bonus: zauber && zw ? zw.angriff : null,
+    wert,
+    heilt
+  };
+  return {
+    pruef: '',
+    bonus: null,
+    wert,
+    heilt
+  };
+};
+const zugTeile = (vorlage, z, ziel) => {
+  const aus = (feld, k) => (z[feld] || {})[k];
+  return [...(vorlage || []).map(p => {
+    const a = aus('teilArt', p.k) !== undefined ? aus('teilArt', p.k) : p.art;
+    return {
+      ...p,
+      art: a,
+      wert: aus('teilWert', p.k) || 0,
+      mind: aus('teilMind', p.k) !== undefined ? aus('teilMind', p.k) : minderungFuer(ziel, a)
+    };
+  }), ...(z.eigene || []).map((x, i) => ({
+    k: 'eigen:' + i,
+    i,
+    eigen: true,
+    quelle: '',
+    wurf: '',
+    art: x.art || '',
+    wert: x.wert || 0,
+    mind: x.mind !== undefined ? x.mind : minderungFuer(ziel, x.art)
+  }))];
+};
+const trefferZusammen = treffer => {
+  const raus = [];
+  (treffer || []).forEach(x => {
+    const da = raus.find(y => y.id === x.id && y.modus === x.modus);
+    if (!da) {
+      raus.push({
+        ...x
+      });
+      return;
+    }
+    const alsTeile = y => y.teile || [{
+      wert: y.n,
+      art: ''
+    }];
+    da.teile = [...alsTeile(da), ...alsTeile(x)];
+    da.n += x.n;
+  });
+  return raus;
+};
+const zugBauen = ({
+  t,
+  liste,
+  held,
+  art,
+  nurWerte,
+  stand,
+  vorlage,
+  richtung,
+  reihe,
+  zauberSG,
+  flaeche,
+  gemeinsam,
+  gemeinsamZusatz,
+  text,
+  lauf,
+  schonBezahlt
+}) => {
+  const {
+    gegenstand,
+    grundGrad,
+    wirkung,
+    grad,
+    wurf: wurfJetzt,
+    verknuepft,
+    waffe: mitWaffeW,
+    dazu: dazuJetzt
+  } = stand;
+  const mitRettung = !!(wirkung && wirkung.rettung);
+  const mitSchalter = zugMitSchalter({
+    nurWerte,
+    art,
+    gegenstand,
+    richtung,
+    mitRettung
+  });
+  const platzRest = l => zauberplatzFrei((held || {}).spellSlots, l);
+  const imKampf = (reihe || []).filter(z => liste.some(x => x.id === z.id));
+  const eintraege = [],
+    treffer = [];
+  let verbrauch = null,
+    ressource = null;
+  if ((text || '').trim()) eintraege.push({
+    art: 'frei',
+    wer: t.name,
+    text: text.trim()
+  });
+  let platz = null;
+  const ohneZiel = art === 'merkmal' || art === 'zauber' || art === 'gegenstand';
+  if (gegenstand && (reihe.length || (text || '').trim() || ohneZiel)) {
+    eintraege.push({
+      art: 'aktion',
+      wer: t.name,
+      was: gegenstand.name,
+      modus: art,
+      grad: art === 'zauber' && grad > grundGrad ? grad : 0,
+      zauber: verknuepft ? verknuepft.name : undefined,
+      waffe: mitWaffeW ? mitWaffeW.name || '' : undefined,
+      wurf: wurfJetzt || ''
+    });
+    const kostet = held && art === 'merkmal' ? merkmalRessource(held, gegenstand) : null;
+    if (kostet) {
+      if (kostet.reicht) ressource = {
+        charId: held.id,
+        resId: kostet.r.id,
+        kosten: kostet.kosten
+      };
+      eintraege.push({
+        art: 'ressource',
+        wer: t.name,
+        was: kostet.r.name,
+        kosten: kostet.kosten,
+        rest: kostet.reicht ? kostet.rest - kostet.kosten : kostet.rest,
+        leer: !kostet.reicht
+      });
+    }
+    if (held && art === 'zauber' && grundGrad > 0 && (schonBezahlt || platzRest(grad) > 0)) {
+      if (!schonBezahlt) platz = {
+        charId: held.id,
+        grad
+      };
+      eintraege.push({
+        art: 'platz',
+        wer: t.name,
+        grad
+      });
+    }
+    if (held && art === 'gegenstand' && gegenstandNutzung(gegenstand) && gegenstandVorrat(gegenstand) > 0) {
+      const ladung = gegenstandNutzung(gegenstand) === 'ladung';
+      const rest = gegenstandVorrat(gegenstand) - 1;
+      verbrauch = {
+        charId: held.id,
+        itemId: gegenstand.id,
+        name: gegenstand.name,
+        rest
+      };
+      eintraege.push({
+        art: 'verbrauch',
+        wer: t.name,
+        was: gegenstand.name,
+        rest,
+        ...(ladung ? {
+          ladung: true
+        } : {})
+      });
+    }
+  }
+  const plaetze = [],
+    ressourcen = [];
+  const getroffen = imKampf.some(z => !mitSchalter || z.treffer);
+  if (held && gegenstand && getroffen) {
+    const genutzt = {};
+    if (platz) genutzt[platz.grad] = 1;
+    (dazuJetzt || []).forEach(d => {
+      eintraege.push({
+        art: 'dazu',
+        wer: t.name,
+        was: d.was,
+        grad: d.grad,
+        wurf: d.wurf
+      });
+      if (d.platz && d.grad > 0 && platzRest(d.grad) - (genutzt[d.grad] || 0) > 0) {
+        genutzt[d.grad] = (genutzt[d.grad] || 0) + 1;
+        plaetze.push({
+          charId: held.id,
+          grad: d.grad
+        });
+        eintraege.push({
+          art: 'platz',
+          wer: t.name,
+          grad: d.grad
+        });
+      }
+      const kr = merkmalRessource(held, d.f);
+      if (kr) {
+        if (kr.reicht) ressourcen.push({
+          charId: held.id,
+          resId: kr.r.id,
+          kosten: kr.kosten
+        });
+        eintraege.push({
+          art: 'ressource',
+          wer: t.name,
+          was: kr.r.name,
+          kosten: kr.kosten,
+          rest: kr.reicht ? kr.rest - kr.kosten : kr.rest,
+          leer: !kr.reicht
+        });
+      }
+    });
+  }
+  imKampf.forEach(z => {
+    const id = z.id;
+    const ziel = liste.find(x => x.id === id);
+    if (!flaeche && richtung === 'schaden') {
+      const tl = zugTeile(vorlage, z, ziel).filter(p => Math.round(+p.wert || 0) > 0);
+      let halb = false,
+        nichts = false;
+      if (mitRettung) {
+        eintraege.push({
+          art: 'rettung',
+          was: gegenstand ? gegenstand.name : '',
+          ziel: ziel.name,
+          rw: RETTUNG_KURZ[wirkung.rettung] || '',
+          wurf: z.wurf,
+          sg: zauberSG,
+          bestanden: !!z.bestanden
+        });
+        if (z.bestanden) {
+          if (wirkung.halb) halb = true;else nichts = true;
+        }
+      } else if (mitSchalter) {
+        eintraege.push({
+          art: 'wurf',
+          was: gegenstand ? gegenstand.name : '',
+          ziel: ziel.name,
+          wurf: z.wurf,
+          ac: ziel.ac,
+          treffer: !!z.treffer,
+          ...(z.treffer && z.krit ? {
+            krit: true
+          } : {})
+        });
+        if (!z.treffer) nichts = true;
+      }
+      const r = schadenRechnen(tl, {
+        halb,
+        nichts
+      });
+      if (!nichts && tl.length && tl.every(p => p.mind === 'immun')) {
+        eintraege.push({
+          art: 'immun',
+          wer: ziel.name,
+          was: [...new Set(tl.map(p => (p.art || '').trim()).filter(Boolean))].join(', ')
+        });
+      }
+      const teile = tl.length > 1 || tl.some(p => p.mind) ? r.teile.map(p => ({
+        wert: p.n,
+        art: (p.art || '').trim(),
+        ...(p.mind ? {
+          mind: p.mind
+        } : {})
+      })) : null;
+      if (r.summe > 0) treffer.push({
+        id,
+        modus: 'schaden',
+        n: r.summe,
+        ziel,
+        minderung: '',
+        teile
+      });
+      return;
+    }
+    const basis = flaeche ? Math.max(0, Math.round(+gemeinsam || 0)) : Math.max(0, Math.round(+z.wert || 0));
+    const extra = (flaeche ? gemeinsamZusatz : z.zusatz || []).map(x => ({
+      wert: Math.max(0, Math.round(+x.wert || 0)),
+      art: (x.art || '').trim()
+    })).filter(x => x.wert > 0);
+    const voll = basis + extra.reduce((sum, x) => sum + x.wert, 0);
+    const grundArt = wirkung && wirkung.schadensart || gegenstand && gegenstand.damageType || '';
+    const teile = extra.length ? [{
+      wert: basis,
+      art: grundArt
+    }, ...extra] : null;
+    let n = voll;
+    if (mitRettung) {
+      eintraege.push({
+        art: 'rettung',
+        was: gegenstand ? gegenstand.name : '',
+        ziel: ziel.name,
+        rw: RETTUNG_KURZ[wirkung.rettung] || '',
+        wurf: z.wurf,
+        sg: zauberSG,
+        bestanden: !!z.bestanden
+      });
+      if (z.bestanden) n = wirkung.halb ? Math.floor(voll / 2) : 0;
+    } else if (mitSchalter) {
+      eintraege.push({
+        art: 'wurf',
+        was: gegenstand ? gegenstand.name : '',
+        ziel: ziel.name,
+        wurf: z.wurf,
+        ac: ziel.ac,
+        treffer: !!z.treffer,
+        ...(z.treffer && z.krit ? {
+          krit: true
+        } : {})
+      });
+      if (!z.treffer) n = 0;
+    }
+    const mind = richtung === 'schaden' ? z.minderung || '' : '';
+    if (mind === 'immun') {
+      eintraege.push({
+        art: 'immun',
+        wer: ziel.name,
+        was: grundArt
+      });
+      n = 0;
+    } else if (mind === 'res') {
+      n = Math.floor(n / 2);
+    } else if (mind === 'verw') {
+      n = n * 2;
+    }
+    if (n > 0) treffer.push({
+      id,
+      modus: richtung === 'heilung' && wirkung && wirkung.art === 'temp' ? 'temp' : richtung,
+      n,
+      ziel,
+      minderung: mind,
+      teile: n === voll && richtung === 'schaden' ? teile : null
+    });
+  });
+  let konz = null;
+  const gehalten = art === 'zauber' ? gegenstand : art === 'merkmal' ? verknuepft : null;
+  if (held && gegenstand && gehalten && brauchtKonzentration(gehalten) && eintraege.some(e => e.art === 'aktion')) {
+    const alt = held.konzentration;
+    if (alt && alt.name && alt.name !== gehalten.name) eintraege.push({
+      art: 'konzAus',
+      wer: t.name,
+      was: alt.name
+    });
+    konz = {
+      charId: held.id,
+      wert: {
+        id: gehalten.id,
+        name: gehalten.name
+      }
+    };
+    eintraege.push({
+      art: 'konzAn',
+      wer: t.name,
+      was: gehalten.name
+    });
+  }
+  let laufend = null;
+  const geschieht = eintraege.some(e => e.art === 'aktion') || nurWerte || art === 'frei';
+  if (lauf && lauf.an && (lauf.name || '').trim() && geschieht) {
+    const runden = lauf.runden === '' || lauf.runden == null ? null : Math.max(1, Math.round(+lauf.runden || 1));
+    const zielIds = [...new Set(imKampf.filter(z => mitRettung ? !z.bestanden : !mitSchalter || z.treffer).map(z => z.id))];
+    const zielNamen = zielIds.map(id => (liste.find(x => x.id === id) || {}).name || '');
+    laufend = {
+      vonId: t.id,
+      von: t.name,
+      seite: t.art === 'held' && t.lager !== 'feind' ? 'held' : 'gegner',
+      name: lauf.name.trim(),
+      konz: !!lauf.konz,
+      runden,
+      zielIds,
+      ziele: zielNamen
+    };
+    eintraege.push({
+      art: 'wirkungAn',
+      wer: t.name,
+      was: laufend.name,
+      runden,
+      ziele: zielNamen
+    });
+  }
+  const jeZiel = {};
+  imKampf.forEach(z => {
+    const a = jeZiel[z.id];
+    jeZiel[z.id] = !a ? z : {
+      ...a,
+      treffer: a.treffer || z.treffer,
+      bestanden: a.bestanden && z.bestanden,
+      zustand: [...(a.zustand || []), ...(z.zustand || [])],
+      ohne: [...(a.ohne || []), ...(z.ohne || [])]
+    };
+  });
+  const zustaende = zustandsWechsel(jeZiel, liste, id => zustaendeVonWirkung(wirkung, jeZiel[id], mitRettung, mitSchalter));
+  return {
+    eintraege,
+    treffer: trefferZusammen(treffer),
+    platz,
+    plaetze,
+    verbrauch,
+    konz,
+    zustaende,
+    ressource,
+    ressourcen,
+    laufend
+  };
+};
+const urteilVorschlag = (w, ziel) => {
+  if (+w.nat === 20) return 'krit';
+  if (+w.nat === 1) return 'daneben';
+  if (w.wurf === null || w.wurf === undefined || w.wurf === '' || !ziel || ziel.ac == null) return '';
+  return +w.wurf >= +ziel.ac ? 'treffer' : 'daneben';
+};
+const wuerfeVon = a => (a.wuerfe || []).length ? a.wuerfe : (a.zielIds || []).map((id, i) => ({
+  id,
+  ziel: (a.ziele || [])[i] || '',
+  wurf: null,
+  nat: 0,
+  u: ''
+}));
+const teileVonWurf = (a, w) => (w && w.teile || []).length ? w.teile : a.teile || [];
+const sitzt = (a, w, halb) => w.u === 'treffer' || w.u === 'krit' || w.u === 'misslungen' || w.u === 'bestanden' && !!halb || !a.pruef;
+const reiheAusAnsage = (a, liste, vorlage, grundArt) => wuerfeVon(a).filter(w => (liste || []).some(x => x.id === w.id)).map(w => {
+  const ziel = liste.find(x => x.id === w.id);
+  const u = w.u || urteilVorschlag(w, ziel);
+  const z = {
+    id: w.id,
+    treffer: u !== 'daneben',
+    krit: u === 'krit',
+    bestanden: u === 'bestanden',
+    wurf: w.wurf == null ? '' : w.wurf,
+    wert: 0,
+    teilWert: {},
+    teilArt: {},
+    eigene: [],
+    minderung: minderungFuer(ziel, grundArt)
+  };
+  teileVonWurf(a, w).forEach(p => {
+    z.wert += zahlRund(p.wert);
+    if ((vorlage || []).some(v => v.k === p.k)) {
+      z.teilWert[p.k] = (z.teilWert[p.k] || 0) + zahlRund(p.wert);
+      if (p.art) z.teilArt[p.k] = p.art;
+    } else z.eigene.push({
+      art: p.art || '',
+      wert: zahlRund(p.wert)
+    });
+  });
+  return z;
+});
+const ansageVorgabe = (a, held, liste, setDefs) => {
+  const stand = aktionsStand(held, wahlAus(held, a));
+  const vorlage = schadensVorlage(stand, a.art, charWerte(held, setDefs));
+  const ziele = {};
+  reiheAusAnsage(a, liste, vorlage, (vorlage[0] || {}).art).forEach(({
+    id,
+    ...z
+  }) => {
+    const da = ziele[id];
+    if (!da) {
+      ziele[id] = z;
+      return;
+    }
+    if (!z.treffer) return;
+    if (!da.treffer) {
+      ziele[id] = z;
+      return;
+    }
+    const teilWert = {
+      ...da.teilWert
+    };
+    Object.keys(z.teilWert).forEach(k => {
+      teilWert[k] = (teilWert[k] || 0) + z.teilWert[k];
+    });
+    ziele[id] = {
+      ...da,
+      krit: da.krit || z.krit,
+      wert: da.wert + z.wert,
+      teilWert,
+      eigene: [...da.eigene, ...z.eigene]
+    };
+  });
+  const alle = a.teile || [];
+  return {
+    ziele,
+    gemeinsam: alle.length ? zahlRund(alle[0].wert) : 0,
+    gemeinsamZusatz: alle.slice(1).map(p => ({
+      art: p.art || '',
+      wert: zahlRund(p.wert)
+    }))
+  };
+};
+const zugAusAnsage = (a, {
+  t,
+  liste,
+  held,
+  setDefs,
+  klassen
+}) => {
+  const stand = aktionsStand(held, wahlAus(held, a));
+  const werte = held ? charWerte(held, setDefs) : null;
+  const {
+    gegenstand,
+    wirkung,
+    verknuepft,
+    grad,
+    grundGrad
+  } = stand;
+  const richtung = wirkung && (wirkung.art === 'heilung' || wirkung.art === 'temp') ? 'heilung' : 'schaden';
+  const vorlage = schadensVorlage(stand, a.art, werte);
+  const reihe = reiheAusAnsage(a, liste, vorlage, (vorlage[0] || {}).art);
+  const mitRettung = !!(wirkung && wirkung.rettung);
+  const mitSchalter = zugMitSchalter({
+    art: a.art,
+    gegenstand,
+    richtung,
+    mitRettung
+  });
+  const lauf = laufVorgabe(a.art, gegenstand, verknuepft);
+  const wirkt = !reihe.length || reihe.some(z => mitRettung ? !z.bestanden : !mitSchalter || z.treffer);
+  const schonBezahlt = ansageBezahlt(a, a.art, gegenstand);
+  const gebaut = zugBauen({
+    t,
+    liste,
+    held,
+    art: a.art,
+    nurWerte: false,
+    stand,
+    vorlage,
+    richtung,
+    reihe,
+    zauberSG: zauberWerte(held, werte, klassen).sg,
+    flaeche: false,
+    gemeinsam: 0,
+    gemeinsamZusatz: [],
+    text: a.text || '',
+    lauf: {
+      ...lauf,
+      an: lauf.an && wirkt
+    },
+    schonBezahlt
+  });
+  const hinweise = [];
+  if (a.was && !gegenstand) hinweise.push('„' + a.was + '“ steht nicht mehr im Bogen.');
+  if (a.art === 'zauber' && gegenstand && grundGrad > 0 && !schonBezahlt && !(zauberplatzFrei((held || {}).spellSlots, grad) > 0)) hinweise.push('Kein Zauberplatz vom ' + grad + '. Grad mehr frei.');
+  const kostet = a.art === 'merkmal' && gegenstand ? merkmalRessource(held, gegenstand) : null;
+  if (kostet && !kostet.reicht) hinweise.push('„' + kostet.r.name + '“ ist aufgebraucht.');
+  const alt = held && held.konzentration && held.konzentration.name;
+  if (gebaut.konz && alt && alt !== gebaut.konz.wert.name) hinweise.push('„' + alt + '“ wird dafür fallen gelassen.');
+  return {
+    gebaut,
+    hinweise,
+    stand,
+    halb: !!(wirkung && wirkung.halb)
+  };
+};
+const phaseNachUrteil = (a, halb) => {
+  const w = wuerfeVon(a);
+  const trifft = w.filter(x => sitzt(a, x, halb));
+  if (!trifft.length || !a.wert) return 'bereit';
+  return trifft.every(x => teileVonWurf(a, x).length) ? 'bereit' : 'schaden';
+};
+const URTEIL_WORT = {
+  treffer: 'Treffer',
+  krit: 'Krit!',
+  daneben: 'daneben',
+  misslungen: 'misslungen',
+  bestanden: 'bestanden'
+};
+const URTEIL_GUT = {
+  treffer: true,
+  krit: true,
+  misslungen: true
+};
+const teileSumme = teile => (teile || []).reduce((s, p) => s + zahlRund(p.wert), 0);
+const ansageSumme = a => teileSumme(a.teile) + (a.wuerfe || []).reduce((s, w) => s + teileSumme(w.teile), 0);
+const brauchtSchaden = a => a.phase === 'schaden' || a.phase === 'offen' && a.pruef === 'rettung' && !!a.wert && !(a.teile || []).length;
+const ansageStandWort = a => {
+  if (a.phase === 'fertig') return '✓ eingetragen';
+  if (a.phase === 'schaden') return a.pruef ? 'Schaden fehlt noch' : 'Wurf fehlt noch';
+  if (a.phase === 'offen') return 'wartet auf die Spielleitung';
+  return 'wird eingetragen';
+};
+const AnsageZeile = ({
+  a,
+  wer,
+  stand,
+  karte
+}) => {
+  const wuerfe = (a.wuerfe || []).filter(w => w.wurf != null || w.u);
+  const summe = ansageSumme(a);
+  return React.createElement("div", {
+    className: 'an-zeile phase-' + (a.phase || 'bereit')
+  }, React.createElement("span", {
+    className: 'an-typ ' + (a.typ || 'aktion'),
+    title: ansageTyp(a).l
+  }, ansageTyp(a).kurz), React.createElement("span", {
+    className: "an-was"
+  }, a.geheim ? React.createElement("span", {
+    title: "Nur f\xFCr die Spielleitung"
+  }, "\uD83D\uDD12 ") : null, wer ? React.createElement("b", {
+    className: "an-wer"
+  }, wer) : null, a.was ? React.createElement("span", {
+    className: "an-tat"
+  }, a.was, a.waffe ? ' mit ' + a.waffe : '', a.grad ? ' · ' + a.grad + '. Grad' : '') : null, ansageDazuText(a) ? React.createElement("span", {
+    className: "an-dazu"
+  }, " ", ansageDazuText(a)) : null, wuerfe.length ? wuerfe.map((w, i) => React.createElement("span", {
+    key: i,
+    className: 'an-wurf ' + (w.u || 'offen')
+  }, w.ziel ? nameMitKuerzel(w.ziel, karte, w.id) : 'Ziel', w.wurf != null ? React.createElement("b", null, w.wurf) : null, w.u ? React.createElement("em", null, URTEIL_WORT[w.u]) : null)) : (a.ziele || []).length ? React.createElement("span", {
+    className: "an-ziele"
+  }, " \u2192 ", a.ziele.join(', ')) : null, summe ? React.createElement("span", {
+    className: "an-summe"
+  }, summe, " gew\xFCrfelt") : null, a.text ? React.createElement("i", null, "\u201E", a.text, "\u201C") : null, stand ? React.createElement("em", {
+    className: "an-stand"
+  }, ansageStandWort(a)) : null));
+};
+const AnsageKarte = ({
+  a,
+  held,
+  t,
+  liste,
+  karte,
+  setDefs,
+  klassen,
+  onUrteil,
+  onEintragen,
+  onOeffnen,
+  onWeg
+}) => {
+  const wuerfe = wuerfeVon(a);
+  const ziel = w => liste.find(x => x.id === w.id);
+  const [wahl, setWahl] = React.useState({});
+  const rettung = a.pruef === 'rettung';
+  const da = wuerfe.filter(ziel);
+  const uVon = (w, i) => wahl[i] || w.u || (rettung ? '' : urteilVorschlag(w, ziel(w)));
+  const zug = React.useMemo(() => held && t ? zugAusAnsage(a, {
+    t,
+    liste,
+    held,
+    setDefs,
+    klassen
+  }) : null, [a, held, t, liste, setDefs, klassen]);
+  if (!held || !t || !zug) {
+    return React.createElement("div", {
+      className: "ansage-karte"
+    }, React.createElement("div", {
+      className: "ak-kopf"
+    }, React.createElement(AnsageZeile, {
+      a: a,
+      wer: held ? held.name : 'Jemand',
+      karte: karte
+    }), React.createElement("button", {
+      type: "button",
+      className: "fx-del",
+      title: "Weg damit",
+      onClick: () => onWeg(a)
+    }, "\u2715")));
+  }
+  const mitUrteil = us => ({
+    ...a,
+    wuerfe: wuerfe.map((w, i) => ({
+      ...w,
+      u: us[i] || w.u || ''
+    }))
+  });
+  const eintragen = (b, us) => onEintragen(b, zugAusAnsage(b, {
+    t,
+    liste,
+    held,
+    setDefs,
+    klassen
+  }).gebaut, us);
+  const urteilen = us => {
+    const b = mitUrteil(us);
+    if (phaseNachUrteil(b, zug.halb) === 'bereit') eintragen(b, us);else onUrteil(a, {
+      urteile: us,
+      phase: 'schaden'
+    });
+  };
+  const taste = (w, i, u, wort, art) => React.createElement("button", {
+    type: "button",
+    key: u,
+    className: 'ak-taste ' + art + (uVon(w, i) === u ? ' rat' : ''),
+    "aria-pressed": wuerfe.length > 1 ? uVon(w, i) === u : undefined,
+    onClick: () => da.length > 1 ? setWahl(x => ({
+      ...x,
+      [i]: u
+    })) : urteilen({
+      [i]: u
+    })
+  }, wort);
+  const rk = rettung && zug.stand.wirkung ? RETTUNG_KURZ[zug.stand.wirkung.rettung] || '' : '';
+  const sg = zauberWerte(held, charWerte(held, setDefs), klassen).sg;
+  const urteile = {};
+  wuerfe.forEach((w, i) => {
+    if (ziel(w)) urteile[i] = uVon(w, i);
+  });
+  const alleDa = Object.values(urteile).every(Boolean);
+  const gutZahl = Object.values(urteile).filter(u => URTEIL_GUT[u]).length;
+  const offen = a.phase === 'offen';
+  const schonSchaden = teileSumme(a.teile);
+  return React.createElement("div", {
+    className: 'ansage-karte phase-' + (a.phase || 'bereit')
+  }, React.createElement("div", {
+    className: "ak-kopf"
+  }, React.createElement(AnsageZeile, {
+    a: offen ? {
+      ...a,
+      wuerfe: [],
+      ziele: da.length ? [] : a.ziele
+    } : a,
+    wer: held.name,
+    karte: karte
+  }), React.createElement("button", {
+    type: "button",
+    className: "btn-icon ak-stift",
+    onClick: () => onOeffnen(a),
+    title: "Im Zugfenster \xF6ffnen \u2014 vorausgef\xFCllt, alles \xE4nderbar"
+  }, "\u270E"), React.createElement("button", {
+    type: "button",
+    className: "fx-del",
+    title: "Verwerfen, ohne einzutragen",
+    onClick: () => onWeg(a)
+  }, "\u2715")), offen && da.length === 0 && React.createElement("div", {
+    className: "ak-fuss"
+  }, React.createElement("span", {
+    className: "ak-hinweis"
+  }, "Kein Ziel genannt."), React.createElement("button", {
+    type: "button",
+    className: "ak-taste ja rat",
+    onClick: () => onOeffnen(a)
+  }, "\u270E Ziel w\xE4hlen")), offen && da.length > 0 && React.createElement("div", {
+    className: "ak-wuerfe"
+  }, rettung && React.createElement("div", {
+    className: "ak-hinweis"
+  }, "Rettungswurf ", rk, sg != null ? ' gegen SG ' + sg : '', zug.halb ? ' · bestanden halbiert' : ''), wuerfe.map((w, i) => {
+    const z = ziel(w);
+    if (!z) return null;
+    return React.createElement("div", {
+      className: "ak-wurf",
+      key: i
+    }, React.createElement("span", {
+      className: "ak-ziel"
+    }, z.name, React.createElement(NameKuerzel, {
+      karte: karte,
+      id: z.id
+    })), !rettung && React.createElement("span", {
+      className: "ak-gegen"
+    }, w.wurf != null ? React.createElement("b", {
+      className: +w.nat === 20 ? 'zwanzig' : +w.nat === 1 ? 'eins' : ''
+    }, w.wurf) : React.createElement("b", null, "?"), React.createElement("i", null, "gegen RK ", z.ac), +w.nat === 20 ? React.createElement("em", null, "nat\xFCrliche 20") : +w.nat === 1 ? React.createElement("em", null, "nat\xFCrliche 1") : null), React.createElement("span", {
+      className: "ak-tasten"
+    }, rettung ? [taste(w, i, 'misslungen', 'Misslungen', 'ja'), taste(w, i, 'bestanden', 'Bestanden', 'nein')] : [taste(w, i, 'treffer', 'Treffer', 'ja'), taste(w, i, 'daneben', 'Daneben', 'nein'), !+w.nat || +w.nat >= 18 ? taste(w, i, 'krit', 'Krit', 'krit') : null]));
+  }), da.length > 1 && React.createElement("div", {
+    className: "ak-fuss"
+  }, React.createElement("button", {
+    type: "button",
+    className: "ak-taste ja gross",
+    disabled: !alleDa,
+    onClick: () => urteilen(urteile)
+  }, !alleDa ? rettung ? 'Wer hat bestanden?' : 'Trifft was?' : rettung ? '✓ ' + gutZahl + ' misslungen, ' + (da.length - gutZahl) + ' bestanden' : '✓ ' + gutZahl + ' Treffer, ' + (da.length - gutZahl) + ' daneben')), schonSchaden > 0 && React.createElement("div", {
+    className: "ak-hinweis"
+  }, schonSchaden, " Schaden sind schon gew\xFCrfelt \u2014 das Urteil tr\xE4gt gleich ein.")), a.phase === 'schaden' && React.createElement("div", {
+    className: "ak-fuss"
+  }, React.createElement("span", {
+    className: "ak-hinweis warten"
+  }, held.name, " w\xFCrfelt \u2026")), a.phase !== 'offen' && a.phase !== 'schaden' && React.createElement("div", {
+    className: "ak-fuss"
+  }, React.createElement("span", {
+    className: "ak-folgen"
+  }, zug.gebaut.treffer.map(x => React.createElement("span", {
+    className: 'ak-folge ' + x.modus,
+    key: x.id + x.modus
+  }, x.ziel.name, " ", React.createElement("b", null, (x.modus === 'schaden' ? '−' : '+') + x.n), x.teile && (x.teile.length > 1 || x.teile.some(p => p.mind)) ? React.createElement("i", null, x.teile.map(p => p.wert + (p.art ? ' ' + p.art : '') + (p.mind === 'res' ? ' ½' : p.mind === 'verw' ? ' ×2' : p.mind === 'immun' ? ' immun' : '')).join(' + ')) : null)), !zug.gebaut.treffer.length && React.createElement("span", {
+    className: "ak-hinweis"
+  }, "Geht nur ins Protokoll.")), React.createElement("button", {
+    type: "button",
+    className: "ak-taste ja rat",
+    onClick: () => eintragen(a, null)
+  }, "\u2713 Eintragen")), zug.hinweise.map((h, i) => React.createElement("div", {
+    className: "ak-hinweis warnt",
+    key: i
+  }, "\u26A0 ", h)));
 };
 
 // ==== js/src/2d-chronik.jsx ====
@@ -16288,594 +16764,6 @@ const KampfSichtZeile = ({
     }
   }))));
 };
-const ANSAGE_SCHRITTE = [{
-  k: 'typ',
-  titel: 'Handlung'
-}, {
-  k: 'art',
-  titel: 'Was'
-}, {
-  k: 'wahl',
-  titel: 'Auswahl'
-}, {
-  k: 'ziel',
-  titel: 'Ziel'
-}, {
-  k: 'senden',
-  titel: 'Abschicken'
-}];
-const ANSAGE_TYP_TEXT = {
-  aktion: 'Das Hauptding deines Zuges — Angriff, Zauber, Trank, Spurt.',
-  bonus: 'Das Kleine nebenher — Zweitwaffe, Heilendes Wort, Gerissene Aktion.',
-  reaktion: 'Außerhalb deines Zuges — Gelegenheitsangriff, Schild, Gegenzauber.'
-};
-const ANSAGE_ARTEN = [{
-  k: 'angriff',
-  sym: '⚔',
-  l: 'Angriff',
-  wort: n => n + (n === 1 ? ' Waffe' : ' Waffen')
-}, {
-  k: 'zauber',
-  sym: '✨',
-  l: 'Zauber',
-  wort: n => n + ' Zauber'
-}, {
-  k: 'gegenstand',
-  sym: '🧪',
-  l: 'Gegenstand',
-  wort: n => n + ' zur Hand'
-}, {
-  k: 'merkmal',
-  sym: '⭐',
-  l: 'Merkmal',
-  wort: n => n + (n === 1 ? ' Merkmal' : ' Merkmale')
-}, {
-  k: 'frei',
-  sym: '✍',
-  l: 'Nur beschreiben',
-  wort: () => 'in eigenen Worten'
-}];
-const ANSAGE_VORRAT = 'hb_ansage_vorrat';
-const ansageVorratLesen = () => {
-  try {
-    const d = JSON.parse(localStorage.getItem(ANSAGE_VORRAT) || '{}');
-    return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
-  } catch {
-    return {};
-  }
-};
-const ansageVorratSchreiben = v => {
-  try {
-    localStorage.setItem(ANSAGE_VORRAT, JSON.stringify(v));
-  } catch {}
-};
-const ansageZielName = (t, helden) => !t ? '' : t.art === 'held' ? ((helden || []).find(h => h.id === t.charId) || {}).name || 'Held' : t.name || 'Gegner';
-const entwurfWahl = (held, e) => {
-  const q = aktionsQuelle(held, e.art);
-  const i = e.was ? q.findIndex(g => (g.name || '') === e.was) : -1;
-  return {
-    art: e.art || 'frei',
-    i: i >= 0 ? i : null,
-    grad: +e.grad || 0,
-    suche: '',
-    waffe: e.waffe || '',
-    dazu: e.dazu || []
-  };
-};
-const ansageBauen = (held, {
-  typ,
-  wahl,
-  zielIds,
-  text,
-  geheim
-}, liste, helden) => {
-  const {
-    gegenstand,
-    grundGrad,
-    grad,
-    waffe,
-    dazu
-  } = aktionsStand(held, wahl);
-  const ids = (zielIds || []).filter(id => (liste || []).some(t => t.id === id));
-  const zauberGrad = wahl.art === 'zauber' && gegenstand ? grad : 0;
-  return {
-    typ: typ || 'aktion',
-    art: wahl.art,
-    was: gegenstand ? gegenstand.name || '' : '',
-    grad: wahl.art === 'zauber' && grad > grundGrad ? grad : 0,
-    waffe: waffe ? waffe.name || '' : '',
-    dazu: (dazu || []).map(d => ({
-      was: d.was,
-      grad: d.grad
-    })),
-    bezahlt: zauberGrad > 0 ? zauberplatzWahl((held || {}).spellSlots, zauberGrad, typ === 'reaktion') || 0 : 0,
-    ziele: ids.map(id => ansageZielName(liste.find(t => t.id === id), helden)),
-    zielIds: ids,
-    text: (text || '').trim(),
-    stufe: zauberGrad,
-    geheim: !!geheim
-  };
-};
-const entwurfStand = (held, e, liste) => {
-  const wahl = entwurfWahl(held, e);
-  const {
-    gegenstand,
-    mitWaffe,
-    waffe
-  } = aktionsStand(held, wahl);
-  const fehlt = e.art !== 'frei' && e.was && !gegenstand ? e.was + ' steht nicht mehr im Bogen' : mitWaffe && !waffe ? 'die Waffe dazu fehlt' : '';
-  const ids = e.zielIds || [];
-  const weg = ids.filter(id => !(liste || []).some(t => t.id === id)).length;
-  const etwas = !!gegenstand || !!(e.text || '').trim() || ids.length - weg > 0;
-  return {
-    wahl,
-    fehlt,
-    weg,
-    fertig: (+e.weit || 0) >= 4 && !fehlt && etwas
-  };
-};
-const AnsageVorrat = ({
-  held,
-  vorrat,
-  liste,
-  onSenden,
-  onWeiter,
-  onWeg
-}) => React.createElement("div", {
-  className: "an-liste av-liste"
-}, (vorrat || []).map(e => {
-  const st = entwurfStand(held, e, liste);
-  const artL = (ANSAGE_ARTEN.find(x => x.k === e.art) || {}).l || '';
-  const stand = st.fehlt ? '⚠ ' + st.fehlt : st.fertig ? 'bereit' + (st.weg ? ' · ' + st.weg + (st.weg === 1 ? ' Ziel ist' : ' Ziele sind') + ' nicht mehr im Kampf' : '') : 'angefangen — weiter bei „' + ((ANSAGE_SCHRITTE[+e.schritt || 0] || {}).titel || 'Handlung') + '“';
-  return React.createElement("div", {
-    className: 'an-zeile av-zeile' + (st.fertig ? ' bereit' : '') + (st.fehlt ? ' fehlt' : ''),
-    key: e.id
-  }, React.createElement("span", {
-    className: 'an-typ ' + (e.typ || 'aktion')
-  }, ansageTyp(e).kurz), React.createElement("span", {
-    className: "an-was"
-  }, e.geheim ? React.createElement("span", {
-    title: "Nur f\xFCr die Spielleitung"
-  }, "\uD83D\uDD12 ") : null, e.was ? React.createElement("b", null, (AKTION_WORT[e.art] || artL) + ': ', e.was, e.waffe ? ' mit ' + e.waffe : '', e.art === 'zauber' && +e.grad > 0 ? ' · ' + e.grad + '. Grad' : '') : React.createElement("b", null, artL || 'Ansage'), ansageDazuText(e) ? React.createElement("span", null, " ", ansageDazuText(e)) : null, (e.zielNamen || []).length ? React.createElement("span", null, " \u2192 ", e.zielNamen.join(', ')) : null, e.text ? React.createElement("i", null, "\u201E", e.text, "\u201C") : null, React.createElement("em", {
-    className: "av-stand"
-  }, stand)), React.createElement("span", {
-    className: "av-knoepfe"
-  }, onSenden && st.fertig && React.createElement("button", {
-    type: "button",
-    className: "av-senden",
-    onClick: () => onSenden(e),
-    title: "So, wie es vorbereitet ist, an die Spielleitung"
-  }, "\uD83D\uDCE3 Abschicken"), React.createElement("button", {
-    type: "button",
-    className: "btn-icon",
-    onClick: () => onWeiter(e),
-    title: "Im Ansagefenster \xF6ffnen \u2014 dort, wo du aufgeh\xF6rt hast"
-  }, st.fertig && onSenden ? '✎' : '✎ Weiter'), onWeg && React.createElement("button", {
-    type: "button",
-    className: "fx-del",
-    title: "Wegwerfen",
-    onClick: () => onWeg(e.id)
-  }, "\u2715")));
-}));
-const AnsageFenster = ({
-  held,
-  kampf,
-  helden,
-  runde,
-  setDefs,
-  onAbbrechen,
-  onSenden,
-  onPlatz,
-  entwurf,
-  vorrat,
-  onParken,
-  onLaden,
-  onEntwurfWeg,
-  eingebettet,
-  onVorratSenden
-}) => {
-  const waffen = held && held.weapons || [];
-  const sprueche = sortierteSprueche(held);
-  const liste = kampf && kampf.teilnehmer || [];
-  const [wahl, setWahl] = React.useState(() => entwurf ? entwurfWahl(held, entwurf) : {
-    art: waffen.length ? 'angriff' : sprueche.length ? 'zauber' : 'frei',
-    i: null,
-    grad: 0,
-    suche: ''
-  });
-  const [ziele, setZiele] = React.useState(() => {
-    const z = {};
-    (entwurf && entwurf.zielIds || []).forEach(id => {
-      if (liste.some(t => t.id === id)) z[id] = true;
-    });
-    return z;
-  });
-  const [text, setText] = React.useState(entwurf ? entwurf.text || '' : '');
-  const [laeuft, setLaeuft] = React.useState(false);
-  const [typ, setTyp] = React.useState(entwurf ? entwurf.typ || 'aktion' : 'aktion');
-  const [geheim, setGeheim] = React.useState(!!(entwurf && entwurf.geheim));
-  const [entwurfId, setEntwurfId] = React.useState(entwurf ? entwurf.id : null);
-  const [eigene, setEigene] = React.useState([]);
-  const [platz, setPlatz] = React.useState(null);
-  const startSchritt = (() => {
-    if (!entwurf) return 0;
-    let s = Math.max(0, Math.min(4, +entwurf.schritt || 0));
-    const st = aktionsStand(held, entwurfWahl(held, entwurf));
-    if (entwurf.art !== 'frei' && s > 2 && (!st.gegenstand || st.mitWaffe && !st.waffe)) s = 2;
-    if (entwurf.art === 'frei' && s === 2) s = 3;
-    return s;
-  })();
-  const [schritt, setSchritt] = React.useState(startSchritt);
-  const [weit, setWeit] = React.useState(entwurf ? Math.max(startSchritt, Math.min(4, +entwurf.weit || 0)) : 0);
-  const [gesendet, setGesendet] = React.useState(false);
-  const gehe = n => {
-    setSchritt(n);
-    setWeit(w => Math.max(w, n));
-  };
-  const {
-    gegenstand,
-    grundGrad,
-    grad,
-    wurf,
-    mitWaffe,
-    waffe,
-    dazu
-  } = aktionsStand(held, wahl);
-  const zielUm = id => setZiele(z => {
-    if (z[id]) {
-      const k = {
-        ...z
-      };
-      delete k[id];
-      return k;
-    }
-    return {
-      ...z,
-      [id]: true
-    };
-  });
-  const zielName = t => nameMitKuerzel(ansageZielName(t, helden), kampf && kampf.karte, t && t.id);
-  const angesagt = (() => {
-    const vomServer = (kampf && kampf.ansagen || []).filter(a => held && a.charId === held.id);
-    const drin = new Set(vomServer.map(a => a.id));
-    return [...vomServer, ...eigene.filter(a => !drin.has(a.id))];
-  })();
-  const anzahl = {
-    angriff: waffen.length,
-    zauber: sprueche.length,
-    gegenstand: kampfGegenstaende(held).length,
-    merkmal: kampfMerkmale(held).length,
-    frei: 1
-  };
-  const etwasDa = !!gegenstand || !!text.trim() || Object.keys(ziele).length > 0;
-  const zielZahl = Object.keys(ziele).length;
-  const senden = async () => {
-    setLaeuft(true);
-    const raus = await onSenden(ansageBauen(held, {
-      typ,
-      wahl,
-      zielIds: Object.keys(ziele),
-      text,
-      geheim
-    }, liste, helden));
-    if (raus) setEigene(e => [...e, raus]);
-    if (raus && entwurfId) {
-      if (onEntwurfWeg) onEntwurfWeg(entwurfId);
-      setEntwurfId(null);
-    }
-    if (raus && onPlatz && wahl.art === 'zauber' && gegenstand && grad > 0) {
-      setPlatz(onPlatz(grad, typ === 'reaktion'));
-    } else if (raus) {
-      setPlatz(null);
-    }
-    if (raus) setGesendet(true);
-    setLaeuft(false);
-  };
-  const nochEine = () => {
-    setZiele({});
-    setText('');
-    setGeheim(false);
-    setGesendet(false);
-    setWahl(w => ({
-      ...w,
-      i: null,
-      grad: 0,
-      suche: '',
-      waffe: '',
-      dazu: []
-    }));
-    setSchritt(0);
-    setWeit(0);
-  };
-  const parken = () => {
-    if (!onParken) return;
-    const ids = Object.keys(ziele);
-    onParken({
-      id: entwurfId || 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      typ,
-      art: wahl.art,
-      was: gegenstand ? gegenstand.name || '' : '',
-      grad: wahl.art === 'zauber' && gegenstand ? wahl.grad || 0 : 0,
-      waffe: waffe ? waffe.name || '' : '',
-      dazu: (dazu || []).map(d => ({
-        was: d.was,
-        grad: d.grad
-      })),
-      zielIds: ids,
-      zielNamen: ids.map(id => zielName(liste.find(x => x.id === id))),
-      text,
-      geheim,
-      schritt,
-      weit,
-      runde,
-      zeit: Date.now()
-    });
-    onAbbrechen();
-  };
-  const andereEntwuerfe = (vorrat || []).filter(e => e.id !== entwurfId);
-  const wertVon = k => k === 'typ' ? (ANSAGE_TYPEN.find(x => x.k === typ) || {}).l : k === 'art' ? (ANSAGE_ARTEN.find(x => x.k === wahl.art) || {}).l : k === 'wahl' ? gegenstand ? gegenstand.name + (waffe ? ' mit ' + waffe.name : '') + (wahl.art === 'zauber' && grad > grundGrad ? ' · ' + grad + '. Grad' : '') + ((dazu || []).length ? ' + ' + dazu.map(d => d.was).join(', ') : '') : '—' : k === 'ziel' ? zielZahl ? Object.keys(ziele).map(id => zielName(liste.find(x => x.id === id) || {})).join(', ') : 'kein Ziel' : gesendet ? 'gesendet' : '';
-  const ohneWahl = wahl.art === 'frei';
-  const sichtbar = ANSAGE_SCHRITTE.map((s, n) => ({
-    ...s,
-    n
-  })).filter(s => s.n <= weit && !(ohneWahl && s.k === 'wahl'));
-  const weiter = () => gehe(schritt === 1 && ohneWahl ? 3 : schritt + 1);
-  const zurueck = () => setSchritt(s => s === 3 && ohneWahl ? 1 : Math.max(0, s - 1));
-  const duDran = (() => {
-    if (!kampf || kampf.phase === 'vorbereitung' || !held) return false;
-    const i = kampf.zwischen ? liste.findIndex(t => t.id === kampf.zwischen) : +kampf.zug || 0;
-    const a = liste[i];
-    return !!(a && a.art === 'held' && a.charId === held.id);
-  })();
-  const vorschau = React.createElement("div", {
-    className: "zug-vorschau"
-  }, React.createElement("div", {
-    className: "pr-zeile zug"
-  }, "\u25B8 ", held ? held.name : 'Du', " sagt an \xB7 ", (ANSAGE_TYPEN.find(x => x.k === typ) || {}).l), gegenstand && React.createElement("div", {
-    className: "pr-zeile"
-  }, "   ", AKTION_WORT[wahl.art] || 'Angriff', ": ", gegenstand.name, waffe ? ' mit ' + waffe.name : '', wahl.art === 'zauber' && grad > grundGrad ? ' · ' + grad + '. Grad' : '', wurf ? ' (' + wurf + ')' : ''), (dazu || []).map(d => React.createElement("div", {
-    className: "pr-zeile",
-    key: d.was
-  }, "   + ", d.was, d.grad ? ' · ' + d.grad + '. Grad' : '', d.wurf ? ' (' + d.wurf + ')' : '', " \u2014 bei Treffer")), zielZahl > 0 && React.createElement("div", {
-    className: "pr-zeile"
-  }, "   auf ", Object.keys(ziele).map(id => zielName(liste.find(x => x.id === id) || {})).join(', ')), text.trim() && React.createElement("div", {
-    className: "pr-zeile frei"
-  }, "   \u201E", text.trim(), "\u201C"), !etwasDa && React.createElement("i", null, "W\xE4hle etwas aus oder schreib einen Satz."));
-  const leib = React.createElement("div", {
-    className: 'zug-fenster ansage-schritte' + (eingebettet ? ' eingebettet' : ''),
-    onClick: e => e.stopPropagation()
-  }, !eingebettet && React.createElement("div", {
-    className: "zug-kopf"
-  }, React.createElement("span", {
-    className: "zug-titel"
-  }, "\u270D ", held ? held.name : 'Ansage'), React.createElement("span", {
-    className: "zug-wer"
-  }, "Runde ", runde, " \xB7 was hast du vor?")), React.createElement("div", {
-    className: "schritt-leiste",
-    role: "tablist",
-    "aria-label": "Schritte der Ansage"
-  }, sichtbar.map((s, idx) => React.createElement("button", {
-    type: "button",
-    key: s.k,
-    role: "tab",
-    "data-schritt": s.k,
-    "aria-selected": s.n === schritt,
-    className: 'schritt' + (s.n === schritt ? ' an' : '') + (s.n < schritt || gesendet ? ' fertig' : ''),
-    onClick: () => !gesendet && setSchritt(s.n),
-    disabled: gesendet && s.k !== 'senden'
-  }, React.createElement("span", {
-    className: "schritt-zahl"
-  }, idx + 1), React.createElement("span", {
-    className: "schritt-text"
-  }, React.createElement("b", null, s.titel), s.n !== schritt || s.k === 'senden' ? React.createElement("i", null, wertVon(s.k)) : null)))), React.createElement("div", {
-    className: eingebettet ? 'ansage-drin' : 'ansage-drin-aus'
-  }, React.createElement("div", {
-    className: "zug-leib",
-    key: schritt
-  }, schritt === 0 && React.createElement(React.Fragment, null, !eingebettet && andereEntwuerfe.length > 0 && onLaden && React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "\uD83D\uDCE5 Vorbereitet \u2014 antippen, um weiterzumachen"), React.createElement(AnsageVorrat, {
-    held: held,
-    vorrat: andereEntwuerfe,
-    liste: liste,
-    onWeiter: onLaden,
-    onWeg: onEntwurfWeg
-  })), !eingebettet && angesagt.length > 0 && React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Schon angesagt"), React.createElement(AnsageListe, {
-    angesagt: angesagt
-  })), React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Welche Handlung"), React.createElement("div", {
-    className: "schritt-kacheln drei"
-  }, ANSAGE_TYPEN.map(x => React.createElement("button", {
-    type: "button",
-    key: x.k,
-    className: 'schritt-kachel typ-' + x.k + (typ === x.k ? ' an' : ''),
-    onClick: () => {
-      setTyp(x.k);
-      gehe(1);
-    }
-  }, React.createElement("span", {
-    className: 'an-typ ' + x.k
-  }, x.kurz), React.createElement("b", null, x.l), React.createElement("i", null, ANSAGE_TYP_TEXT[x.k])))))), schritt === 1 && React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Was tust du \u2014 als ", (ANSAGE_TYPEN.find(x => x.k === typ) || {}).l), React.createElement("div", {
-    className: "schritt-kacheln"
-  }, ANSAGE_ARTEN.map(x => React.createElement("button", {
-    type: "button",
-    key: x.k,
-    disabled: !anzahl[x.k],
-    className: 'schritt-kachel' + (x.k === 'frei' ? ' schmal' : '') + (wahl.art === x.k ? ' an' : ''),
-    onClick: () => {
-      if (wahl.art !== x.k) setWahl({
-        ...wahl,
-        art: x.k,
-        i: null,
-        grad: 0,
-        suche: ''
-      });
-      gehe(x.k === 'frei' ? 3 : 2);
-    }
-  }, React.createElement("span", {
-    className: "schritt-sym"
-  }, x.sym), React.createElement("b", null, x.l), React.createElement("i", null, anzahl[x.k] ? x.wort(anzahl[x.k]) : x.k === 'gegenstand' ? 'nichts für den Kampf markiert' : 'nichts im Bogen'))))), schritt === 2 && React.createElement(AktionsWahl, {
-    held: held,
-    wahl: wahl,
-    setWahl: setWahl,
-    wer: "du",
-    setDefs: setDefs,
-    teil: "liste",
-    typ: typ
-  }), schritt === 3 && (() => {
-    const w = aktionsStand(held, wahl).wirkung || {};
-    const heilt = w.art === 'heilung' || w.art === 'temp' || /heil|segn|schutz|schild/i.test(gegenstand && gegenstand.name || '');
-    const gruppen = [{
-      k: 'feind',
-      titel: 'Gegner',
-      leute: liste.filter(t => t.art !== 'held')
-    }, {
-      k: 'freund',
-      titel: 'Verbündete',
-      leute: liste.filter(t => t.art === 'held')
-    }].filter(g => g.leute.length);
-    if (heilt) gruppen.reverse();
-    return React.createElement("div", {
-      className: "zug-block"
-    }, React.createElement("div", {
-      className: "zug-label"
-    }, "Auf wen \u2014 antippen, mehrere gehen"), gruppen.map(g => React.createElement("div", {
-      className: "ziel-gruppe",
-      key: g.k
-    }, React.createElement("div", {
-      className: "ziel-gruppe-titel"
-    }, g.titel), React.createElement("div", {
-      className: "zug-ziele frei"
-    }, g.leute.map(t => React.createElement("button", {
-      type: "button",
-      key: t.id,
-      className: 'zug-ziel' + (ziele[t.id] ? ' an' : '') + (t.art === 'held' ? ' held' : ''),
-      onClick: () => zielUm(t.id)
-    }, React.createElement("span", {
-      className: "zug-ziel-kopf"
-    }, React.createElement("b", null, zielName(t))), React.createElement("span", {
-      className: "zug-ziel-tp"
-    }, t.art === 'held' ? t.charId === (held || {}).id ? 'du' : 'Held' : t.zustand || '')))))));
-  })(), schritt === 4 && !gesendet && React.createElement(React.Fragment, null, React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Beschreibung \u2014 was du tust (freiwillig)"), React.createElement("textarea", {
-    className: "zug-frei",
-    value: text,
-    onChange: e => setText(e.target.value),
-    maxLength: 500,
-    "aria-label": "Beschreibung deiner Aktion",
-    autoFocus: ohneWahl,
-    placeholder: "Ich springe hinter den Karren und schleudere Feuer \xFCber die Lichtung."
-  })), React.createElement("label", {
-    className: "zug-lauf-an an-geheim"
-  }, React.createElement("input", {
-    type: "checkbox",
-    checked: geheim,
-    onChange: e => setGeheim(e.target.checked)
-  }), React.createElement("span", null, "\uD83D\uDD12 Nur f\xFCr die Spielleitung \u2014 die anderen sehen diese Ansage nicht")), !eingebettet && React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Das geht so an die Spielleitung"), vorschau)), schritt === 4 && gesendet && React.createElement(React.Fragment, null, React.createElement("div", {
-    className: "ansage-gesendet"
-  }, React.createElement("span", {
-    className: "ansage-haken"
-  }, "\u2713"), React.createElement("span", null, "An die Spielleitung gegangen. Noch eine \u2014 eine Bonusaktion, eine Reaktion?")), !eingebettet && React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Schon angesagt"), React.createElement(AnsageListe, {
-    angesagt: angesagt
-  })), platz && React.createElement("div", {
-    className: 'zug-platz' + (platz.gestrichen ? '' : ' leer')
-  }, platz.gestrichen ? platz.statt ? '◈ Der ' + platz.statt + '. Grad war leer — Platz vom ' + platz.grad + '. Grad gestrichen, noch ' + platz.frei + '.' : '◈ Zauberplatz gestrichen — noch ' + platz.frei + ' vom ' + platz.grad + '. Grad.' : platz.hat ? '◈ Kein Platz vom ' + platz.grad + '. Grad mehr frei — nichts gestrichen.' : '◈ Für den ' + platz.grad + '. Grad steht im Bogen kein Platz.'))), eingebettet && React.createElement("aside", {
-    className: "ansage-seite",
-    "aria-label": "\xDCberblick zur Ansage"
-  }, andereEntwuerfe.length > 0 && React.createElement("div", {
-    className: 'zug-block ks-vorrat' + (duDran ? ' dran' : '')
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "\uD83D\uDCE5 Vorbereitet", duDran ? ' — du bist dran' : ''), React.createElement(AnsageVorrat, {
-    held: held,
-    vorrat: andereEntwuerfe,
-    liste: liste,
-    onSenden: onVorratSenden,
-    onWeiter: onLaden,
-    onWeg: onEntwurfWeg
-  })), !gesendet && React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "So geht es hinaus"), vorschau), React.createElement("div", {
-    className: "zug-block"
-  }, React.createElement("div", {
-    className: "zug-label"
-  }, "Schon angesagt"), angesagt.length > 0 ? React.createElement(AnsageListe, {
-    angesagt: angesagt
-  }) : React.createElement("div", {
-    className: "ansage-seite-leer"
-  }, "Noch nichts in dieser Runde.")))), React.createElement("div", {
-    className: "zug-fuss"
-  }, schritt > 0 && !gesendet && React.createElement("button", {
-    className: "btn-icon",
-    onClick: zurueck
-  }, "\u2190 Zur\xFCck"), React.createElement("span", {
-    className: "zug-hinweis"
-  }, gesendet ? angesagt.length + (angesagt.length === 1 ? ' Ansage steht' : ' Ansagen stehen') : schritt === 2 && !gegenstand ? 'Tipp an, was du nimmst.' : schritt === 2 && mitWaffe && !waffe ? 'Wähle die Waffe dazu.' : schritt === 3 ? zielZahl ? zielZahl + (zielZahl === 1 ? ' Ziel' : ' Ziele') : 'Ohne Ziel geht auch.' : schritt === 4 ? 'Wie viel ankommt, trägt die Spielleitung ein.' : 'Schritt ' + (sichtbar.findIndex(s => s.n === schritt) + 1) + ' von ' + (ohneWahl ? 4 : 5)), onParken && !gesendet && weit > 0 && React.createElement("button", {
-    className: "btn-icon an-parken",
-    onClick: parken,
-    title: "In den Vorrat legen \u2014 im Kampffenster abschicken, wenn du dran bist, oder hier weitermachen"
-  }, "\uD83D\uDCE5 F\xFCr sp\xE4ter"), eingebettet ? weit > 0 && !gesendet && React.createElement("button", {
-    className: "btn-cancel",
-    onClick: onAbbrechen
-  }, "Verwerfen") : React.createElement("button", {
-    className: "btn-cancel",
-    onClick: onAbbrechen
-  }, angesagt.length > 0 ? 'Fertig' : 'Abbrechen'), gesendet ? React.createElement("button", {
-    className: "btn-save",
-    onClick: nochEine
-  }, "\uD83D\uDCE3 Noch eine Ansage") : schritt === 4 ? React.createElement("button", {
-    className: "btn-save",
-    disabled: !etwasDa || laeuft,
-    onClick: senden
-  }, laeuft ? 'Wird gesendet…' : '📣 An die Spielleitung') : schritt === 2 || schritt === 3 ? React.createElement("button", {
-    className: "btn-save",
-    disabled: schritt === 2 && (!gegenstand || mitWaffe && !waffe),
-    onClick: weiter
-  }, schritt === 3 && !zielZahl ? 'Ohne Ziel weiter →' : 'Weiter →') : null));
-  return eingebettet ? leib : React.createElement(Fenster, {
-    onClick: onAbbrechen
-  }, leib);
-};
-const AnsageListe = ({
-  angesagt
-}) => React.createElement("div", {
-  className: "an-liste"
-}, angesagt.map(a => React.createElement("div", {
-  className: "an-zeile",
-  key: a.id
-}, React.createElement("span", {
-  className: 'an-typ ' + (a.typ || 'aktion')
-}, ansageTyp(a).kurz), React.createElement("span", {
-  className: "an-was"
-}, a.geheim ? React.createElement("span", {
-  title: "Nur f\xFCr die Spielleitung"
-}, "\uD83D\uDD12 ") : null, a.was ? React.createElement("b", null, a.was, a.waffe ? ' mit ' + a.waffe : '', a.grad ? ' · ' + a.grad + '. Grad' : '') : null, ansageDazuText(a) ? React.createElement("span", null, " ", ansageDazuText(a)) : null, (a.ziele || []).length ? React.createElement("span", null, " \u2192 ", (a.ziele || []).join(', ')) : null, a.text ? React.createElement("i", null, "\u201E", a.text, "\u201C") : null))));
 const KS_SPEICHER = 'hb_kampfsicht_fenster';
 const KS_BREITE = 460;
 const IST_REAKTION = /reaktion/i;
@@ -16968,6 +16856,8 @@ const KampfSicht = ({
   onVorratSenden,
   onVorratWeiter,
   onVorratWeg,
+  onFolge,
+  onZurueck,
   voll,
   onVoll,
   ansageInhalt
@@ -17046,17 +16936,30 @@ const KampfSicht = ({
     className: "ks-ansagen"
   }, React.createElement("div", {
     className: "ks-ansagen-titel"
-  }, "\uD83D\uDCE3 Angesagt"), (kampf.ansagen || []).slice(-6).map(a => React.createElement("div", {
-    className: "ks-ansage",
-    key: a.id
-  }, React.createElement("span", {
-    className: 'an-typ ' + (a.typ || 'aktion')
-  }, ansageTyp(a).kurz), React.createElement("b", null, a.geheim ? '🔒 ' : '', ((helden || []).find(h => h.id === a.charId) || {}).name || 'Jemand'), a.was ? React.createElement("span", null, ' · ' + (AKTION_WORT[a.art] || 'Angriff') + ': ', a.was, a.waffe ? ' mit ' + a.waffe : '', a.grad ? ' · ' + a.grad + '. Grad' : '') : null, ansageDazuText(a) ? React.createElement("span", null, " ", ansageDazuText(a)) : null, (a.ziele || []).length ? React.createElement("span", null, " \u2192 ", (a.ziele || []).join(', ')) : null, a.text ? React.createElement("i", null, "\u201E", a.text, "\u201C") : null))), React.createElement("div", {
+  }, "\uD83D\uDCE3 Angesagt"), React.createElement("div", {
+    className: "an-liste"
+  }, (kampf.ansagen || []).slice(-8).map(a => React.createElement(AnsageZeile, {
+    key: a.id,
+    a: a,
+    karte: kampf.karte,
+    stand: true,
+    wer: ((helden || []).find(h => h.id === a.charId) || {}).name || 'Jemand'
+  })))), React.createElement("div", {
     className: "ks-erklaerung"
   }, "Was die Spielleitung notiert, steht hier nicht \u2014 und die Trefferpunkte der Gegner bleiben ihre Sache. Was du hier siehst, siehst du auch am Tisch."));
+  const wartend = (kampf.ansagen || []).filter(a => (eigeneIds || []).includes(a.charId) && brauchtSchaden(a));
   const fuss = onAnsage ? React.createElement("div", {
     className: "ks-fuss"
-  }, (vorrat || []).length > 0 && (() => {
+  }, !voll && wartend.length > 0 && React.createElement("div", {
+    className: "laeufe"
+  }, wartend.map(a => React.createElement(AnsageLauf, {
+    key: a.id + ':' + (a.wuerfe || []).map(w => w.u).join(),
+    a: a,
+    setDefs: setDefs,
+    karte: kampf.karte,
+    held: (helden || []).find(h => h.id === a.charId),
+    onFolge: onFolge
+  }))), (vorrat || []).length > 0 && (() => {
     const a = liste[aktivIdx];
     const duDran = !!(a && a.art === 'held' && eigenerHeld && a.charId === eigenerHeld.id);
     return React.createElement("div", {
@@ -17123,7 +17026,10 @@ const KampfSicht = ({
     "aria-selected": zeige === r.k,
     className: 'ks-reiter-knopf' + (zeige === r.k ? ' an' : ''),
     onClick: () => setRechts(r.k)
-  }, r.l))), React.createElement("div", {
+  }, r.l, r.k === 'ansage' && wartend.length > 0 && React.createElement("span", {
+    className: "ks-reiter-ruf",
+    title: "Schaden fehlt noch"
+  }, wartend.length)))), React.createElement("div", {
     className: "ks-rechts-inhalt"
   }, zeige === 'ansage' && (ansageInhalt || React.createElement("div", {
     className: "ks-ansage-ruhe"
@@ -17148,6 +17054,1074 @@ const KampfSicht = ({
       art: t.art
     }]))
   })));
+};
+
+// ==== js/src/2g2-ansage.jsx ====
+const ANSAGE_SCHRITTE = [{
+  k: 'was',
+  titel: 'Was'
+}, {
+  k: 'womit',
+  titel: 'Womit'
+}, {
+  k: 'ziel',
+  titel: 'Ziel & Wurf'
+}];
+const ANSAGE_ARTEN = [{
+  k: 'angriff',
+  sym: '⚔',
+  l: 'Angriff',
+  wort: n => n + (n === 1 ? ' Waffe' : ' Waffen')
+}, {
+  k: 'zauber',
+  sym: '✨',
+  l: 'Zauber',
+  wort: n => n + ' Zauber'
+}, {
+  k: 'gegenstand',
+  sym: '🧪',
+  l: 'Gegenstand',
+  wort: n => n + ' zur Hand'
+}, {
+  k: 'merkmal',
+  sym: '⭐',
+  l: 'Merkmal',
+  wort: n => n + (n === 1 ? ' Merkmal' : ' Merkmale')
+}, {
+  k: 'frei',
+  sym: '✍',
+  l: 'Nur beschreiben',
+  wort: () => 'in eigenen Worten'
+}];
+const speicherLesen = k => {
+  try {
+    const d = JSON.parse(localStorage.getItem(k) || '{}');
+    return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+  } catch {
+    return {};
+  }
+};
+const speicherSchreiben = (k, v) => {
+  try {
+    localStorage.setItem(k, JSON.stringify(v));
+  } catch {}
+};
+const ANSAGE_VORRAT = 'hb_ansage_vorrat';
+const ansageVorratLesen = () => speicherLesen(ANSAGE_VORRAT);
+const ansageVorratSchreiben = v => speicherSchreiben(ANSAGE_VORRAT, v);
+const ANSAGE_ZULETZT = 'hb_ansage_zuletzt';
+const ansageMerken = (charId, a) => {
+  if (!charId || !a.was) return;
+  const alle = speicherLesen(ANSAGE_ZULETZT);
+  const neu = {
+    typ: a.typ,
+    art: a.art,
+    was: a.was,
+    grad: a.grad || 0,
+    waffe: a.waffe || '',
+    zielIds: a.zielIds || []
+  };
+  const gleich = x => x.art === neu.art && x.was === neu.was && (x.waffe || '') === neu.waffe;
+  speicherSchreiben(ANSAGE_ZULETZT, {
+    ...alle,
+    [charId]: [neu, ...(alle[charId] || []).filter(x => !gleich(x))].slice(0, 4)
+  });
+};
+const ansageZielName = (t, helden) => !t ? '' : t.art === 'held' ? ((helden || []).find(h => h.id === t.charId) || {}).name || 'Held' : t.name || 'Gegner';
+const ansageBauen = (held, {
+  typ,
+  wahl,
+  reihe,
+  text,
+  geheim,
+  teile,
+  ohneWurf
+}, liste, helden) => {
+  const stand = aktionsStand(held, wahl);
+  const {
+    gegenstand,
+    grundGrad,
+    grad,
+    waffe,
+    dazu
+  } = stand;
+  const drin = (reihe || []).filter(r => (liste || []).some(t => t.id === r.id));
+  const ids = [...new Set(drin.map(r => r.id))];
+  const name = id => ansageZielName(liste.find(t => t.id === id), helden);
+  const zauberGrad = wahl.art === 'zauber' && gegenstand ? grad : 0;
+  const p = ansagePruefung(stand, wahl.art, null, null);
+  const pruef = ohneWurf && p.pruef === 'wurf' ? '' : p.pruef;
+  return {
+    typ: typ || 'aktion',
+    art: wahl.art,
+    was: gegenstand ? gegenstand.name || '' : '',
+    grad: wahl.art === 'zauber' && grad > grundGrad ? grad : 0,
+    waffe: waffe ? waffe.name || '' : '',
+    dazu: (dazu || []).map(d => ({
+      was: d.was,
+      grad: d.grad
+    })),
+    bezahlt: zauberGrad > 0 ? zauberplatzWahl((held || {}).spellSlots, zauberGrad, typ === 'reaktion') || 0 : 0,
+    ziele: ids.map(name),
+    zielIds: ids,
+    text: (text || '').trim(),
+    stufe: zauberGrad,
+    geheim: !!geheim,
+    pruef,
+    wert: p.wert,
+    wuerfe: !pruef ? [] : drin.map(r => ({
+      id: r.id,
+      ziel: name(r.id),
+      wurf: pruef === 'wurf' && r.wurf != null ? r.wurf : null,
+      nat: pruef === 'wurf' ? r.nat || 0 : 0
+    })),
+    teile: pruef === 'wurf' ? [] : teile || []
+  };
+};
+const entwurfSchritt = (e, n) => (+e.v || 0) >= 2 ? Math.max(0, Math.min(2, +n || 0)) : [0, 0, 1, 2, 2][Math.max(0, Math.min(4, +n || 0))];
+const entwurfReihe = (e, liste) => (e.reihe || (e.zielIds || []).map(id => ({
+  id,
+  nat: 0,
+  wurf: null
+}))).filter(r => (liste || []).some(t => t.id === r.id));
+const entwurfStand = (held, e, liste) => {
+  const wahl = wahlAus(held, e);
+  const stand = aktionsStand(held, wahl);
+  const {
+    gegenstand,
+    mitWaffe,
+    waffe
+  } = stand;
+  const fehlt = e.art !== 'frei' && e.was && !gegenstand ? e.was + ' steht nicht mehr im Bogen' : mitWaffe && !waffe ? 'die Waffe dazu fehlt' : '';
+  const ids = e.zielIds || [];
+  const weg = ids.filter(id => !(liste || []).some(t => t.id === id)).length;
+  const etwas = !!gegenstand || !!(e.text || '').trim() || ids.length - weg > 0;
+  return {
+    wahl,
+    fehlt,
+    weg,
+    reihe: entwurfReihe(e, liste),
+    wuerfeln: !e.ohneWurf && ansagePruefung(stand, e.art, null, null).pruef === 'wurf',
+    fertig: entwurfSchritt(e, e.weit) >= 2 && !fehlt && etwas
+  };
+};
+const AnsageVorrat = ({
+  held,
+  vorrat,
+  liste,
+  onSenden,
+  onWeiter,
+  onWeg
+}) => React.createElement("div", {
+  className: "an-liste av-liste"
+}, (vorrat || []).map(e => {
+  const st = entwurfStand(held, e, liste);
+  const artL = (ANSAGE_ARTEN.find(x => x.k === e.art) || {}).l || '';
+  const stand = st.fehlt ? '⚠ ' + st.fehlt : st.fertig ? 'bereit' + (st.weg ? ' · ' + st.weg + (st.weg === 1 ? ' Ziel ist' : ' Ziele sind') + ' nicht mehr im Kampf' : '') : 'angefangen — weiter bei „' + ANSAGE_SCHRITTE[entwurfSchritt(e, e.schritt)].titel + '“';
+  return React.createElement("div", {
+    className: 'av-zeile' + (st.fertig ? ' bereit' : '') + (st.fehlt ? ' fehlt' : ''),
+    key: e.id
+  }, React.createElement(AnsageZeile, {
+    a: {
+      ...e,
+      was: e.was || artL,
+      phase: 'entwurf',
+      wuerfe: [],
+      teile: [],
+      grad: e.art === 'zauber' ? e.grad : 0,
+      ziele: e.zielNamen
+    }
+  }), React.createElement("em", {
+    className: "av-stand"
+  }, stand), React.createElement("span", {
+    className: "av-knoepfe"
+  }, onSenden && st.fertig && React.createElement("button", {
+    type: "button",
+    className: "av-senden",
+    onClick: () => onSenden(e),
+    title: st.wuerfeln ? 'Würfle, und tipp den Wurf ein' : 'So, wie es vorbereitet ist, an die Spielleitung'
+  }, st.wuerfeln ? '🎲 Würfeln' : '📣 Abschicken'), !(onSenden && st.fertig && st.wuerfeln) && React.createElement("button", {
+    type: "button",
+    className: "btn-icon",
+    onClick: () => onWeiter(e),
+    title: "Im Ansagefenster \xF6ffnen \u2014 dort, wo du aufgeh\xF6rt hast"
+  }, st.fertig && onSenden ? '✎' : '✎ Weiter'), onWeg && React.createElement("button", {
+    type: "button",
+    className: "fx-del",
+    title: "Wegwerfen",
+    onClick: () => onWeg(e.id)
+  }, "\u2715")));
+}));
+const SCHADEN_LEER = {
+  zahl: {},
+  eigene: [],
+  dazu: []
+};
+const schadenStand = (held, a, s, setDefs) => {
+  const stand = aktionsStand(held, {
+    ...wahlAus(held, a),
+    dazu: s.dazu
+  });
+  return {
+    stand,
+    vorlage: schadensVorlage(stand, a.art, charWerte(held, setDefs))
+  };
+};
+const schadenTeile = (vorlage, s) => [...vorlage.map(p => ({
+  k: p.k,
+  quelle: p.quelle || '',
+  art: p.art || '',
+  wert: zahlRund(s.zahl[p.k])
+})), ...s.eigene.map((x, i) => ({
+  k: 'eigen:' + i,
+  quelle: '',
+  art: x.art || '',
+  wert: zahlRund(x.wert)
+}))].filter(p => p.wert > 0);
+const SchadenFelder = ({
+  held,
+  a,
+  s,
+  setS,
+  setDefs,
+  krit,
+  mitDazu,
+  verbraucht
+}) => {
+  const {
+    stand,
+    vorlage
+  } = schadenStand(held, a, s, setDefs);
+  const heilt = !!(stand.wirkung && (stand.wirkung.art === 'heilung' || stand.wirkung.art === 'temp'));
+  const moeglich = mitDazu && stand.mitTreffer ? trefferDazu(held) : [];
+  const frei = g => zauberplatzFrei(held.spellSlots, g) - [...(verbraucht || []), ...s.dazu].filter(d => d.grad === g).length;
+  const zahl = (k, v) => setS({
+    ...s,
+    zahl: {
+      ...s.zahl,
+      [k]: v
+    }
+  });
+  const feld = (wert, setzen, name) => React.createElement(ZahlFeld, {
+    className: "sf-zahl",
+    sofort: true,
+    min: 0,
+    max: 999,
+    inputMode: "numeric",
+    wert: wert || '',
+    leerWert: 0,
+    placeholder: "?",
+    "aria-label": name,
+    onWert: setzen
+  });
+  return React.createElement("div", {
+    className: "sf"
+  }, vorlage.map(p => {
+    const d = p.k.startsWith('dazu:') ? s.dazu.findIndex((x, i) => dazuPlatz(s.dazu, i) === p.k) : -1;
+    const m = d >= 0 ? moeglich.find(x => x.was === s.dazu[d].was) : null;
+    return React.createElement("div", {
+      className: 'sf-teil' + (d >= 0 ? ' dazu' : ''),
+      key: p.k
+    }, React.createElement("span", {
+      className: "sf-name"
+    }, React.createElement("b", null, (p.quelle || 'Schaden').replace(/ · \d\. Grad$/, '')), React.createElement("i", null, [krit ? wuerfelDoppelt(p.wurf) : p.wurf, p.art].filter(Boolean).join(' '))), m && m.platz && React.createElement("span", {
+      className: "sf-grade",
+      role: "group",
+      "aria-label": "Zauberplatz"
+    }, dazuGrade(held, m).map(g => React.createElement("button", {
+      type: "button",
+      key: g,
+      className: 'zug-grad-taste' + (s.dazu[d].grad === g ? ' an' : ''),
+      title: frei(g) + ' frei — ' + m.wurf(g),
+      disabled: s.dazu[d].grad !== g && frei(g) < 1,
+      onClick: () => setS({
+        ...s,
+        dazu: s.dazu.map((x, i) => i === d ? {
+          ...x,
+          grad: g
+        } : x)
+      })
+    }, g, React.createElement("i", null, Math.max(0, frei(g)))))), feld(s.zahl[p.k], v => zahl(p.k, v), p.quelle || 'Schaden'), d >= 0 && React.createElement("button", {
+      type: "button",
+      className: "fx-del",
+      title: "Doch nicht",
+      onClick: () => {
+        const {
+          [p.k]: _,
+          ...rest
+        } = s.zahl;
+        setS({
+          ...s,
+          zahl: rest,
+          dazu: s.dazu.filter((x, i) => i !== d)
+        });
+      }
+    }, "\u2715"));
+  }), s.eigene.map((x, i) => React.createElement("div", {
+    className: "sf-teil",
+    key: i
+  }, React.createElement("select", {
+    className: "zug-art",
+    value: x.art,
+    "aria-label": "Schadensart",
+    onChange: e => setS({
+      ...s,
+      eigene: s.eigene.map((y, j) => j === i ? {
+        ...y,
+        art: e.target.value
+      } : y)
+    })
+  }, React.createElement("option", {
+    value: ""
+  }, "Welche Art?"), SCHADENSARTEN.map(y => React.createElement("option", {
+    key: y
+  }, y))), feld(x.wert, v => setS({
+    ...s,
+    eigene: s.eigene.map((y, j) => j === i ? {
+      ...y,
+      wert: v
+    } : y)
+  }), 'Weiterer Schaden'), React.createElement("button", {
+    type: "button",
+    className: "fx-del",
+    title: "Weg",
+    onClick: () => setS({
+      ...s,
+      eigene: s.eigene.filter((_, j) => j !== i)
+    })
+  }, "\u2715"))), !heilt && React.createElement("div", {
+    className: "sf-mehr"
+  }, moeglich.filter(m => !s.dazu.some(d => d.was === m.was)).map(m => {
+    const mr = merkmalRessource(held, m.f);
+    const g = m.platz ? dazuGrade(held, m).find(x => frei(x) > 0) || 0 : 0;
+    const leer = m.platz && !g || mr && !mr.reicht;
+    return React.createElement("button", {
+      type: "button",
+      className: "sf-dazu",
+      key: m.was,
+      disabled: leer,
+      title: leer ? 'Dafür ist nichts mehr übrig' : 'Bei diesem Treffer dazu',
+      onClick: () => setS({
+        ...s,
+        dazu: [...s.dazu, {
+          was: m.was,
+          grad: g
+        }]
+      })
+    }, React.createElement("b", null, "\uFF0B ", m.was), React.createElement("i", null, leer ? 'nichts mehr frei' : [m.wurf(g || m.abGrad), m.art].filter(Boolean).join(' ')));
+  }), React.createElement("button", {
+    type: "button",
+    className: "sf-dazu schlicht",
+    onClick: () => setS({
+      ...s,
+      eigene: [...s.eigene, {
+        art: '',
+        wert: 0
+      }]
+    })
+  }, "\uFF0B anderer Schaden")));
+};
+const AnsageLauf = ({
+  a,
+  held,
+  setDefs,
+  karte,
+  onFolge,
+  onZurueck,
+  onWeg
+}) => {
+  const {
+    pruef,
+    wuerfe = []
+  } = a;
+  const felder = pruef === 'wurf' ? wuerfe.map((w, i) => ({
+    w,
+    i
+  })).filter(x => x.w.u === 'treffer' || x.w.u === 'krit') : [{
+    w: null,
+    i: 'alle'
+  }];
+  const [s, setS] = React.useState(() => ({
+    [felder.length ? felder[0].i : 'alle']: {
+      ...SCHADEN_LEER,
+      dazu: a.dazu || []
+    }
+  }));
+  const [laeuft, setLaeuft] = React.useState(false);
+  const von = i => s[i] || SCHADEN_LEER;
+  const fragt = brauchtSchaden(a) && !!held;
+  const teileJe = !fragt ? [] : felder.map(f => ({
+    ...f,
+    teile: schadenTeile(schadenStand(held, a, von(f.i), setDefs).vorlage, von(f.i))
+  }));
+  const summe = teileJe.reduce((x, f) => x + teileSumme(f.teile), 0);
+  const w = held && fragt ? aktionsStand(held, wahlAus(held, a)).wirkung : null;
+  const heilt = !!w && (w.art === 'heilung' || w.art === 'temp');
+  const melden = async () => {
+    const alle = [],
+      wuerfeRaus = {};
+    let teile = [];
+    teileJe.forEach(f => {
+      const eigen = von(f.i).dazu,
+        ab = alle.length;
+      alle.push(...eigen);
+      const t = f.teile.map(p => {
+        const j = eigen.findIndex((_, n) => dazuPlatz(eigen, n) === p.k);
+        return j < 0 ? p : {
+          ...p,
+          k: dazuPlatz(alle, ab + j)
+        };
+      });
+      if (f.i === 'alle') teile = t;else wuerfeRaus[f.i] = {
+        teile: t
+      };
+    });
+    setLaeuft(true);
+    await onFolge(a, pruef === 'wurf' ? {
+      dazu: alle,
+      wuerfe: wuerfeRaus
+    } : {
+      dazu: alle,
+      teile
+    });
+    setLaeuft(false);
+  };
+  const urteile = wuerfe.filter(x => x.u);
+  const trafen = urteile.filter(x => URTEIL_GUT[x.u]).length;
+  const krit = urteile.some(x => x.u === 'krit');
+  const vorbei = urteile.length > 0 && !trafen;
+  const titel = a.phase === 'offen' ? fragt ? 'Würfle den Schaden' : 'Trifft das?' : vorbei ? pruef === 'rettung' ? 'Alle haben bestanden' : 'Daneben' : ansageSumme(a) > 0 && a.phase !== 'schaden' ? a.phase === 'fertig' ? 'Eingetragen' : heilt ? 'Heilung gemeldet' : 'Schaden gemeldet' : pruef === 'wurf' && urteile.length ? urteile.length > 1 ? trafen + ' von ' + urteile.length + ' treffen' : krit ? 'Kritischer Treffer!' : 'Treffer!' : a.phase === 'schaden' ? heilt ? 'Würfle die Heilung' : 'Würfle den Schaden' : a.phase === 'fertig' ? 'Eingetragen' : 'Gemeldet';
+  const farbe = vorbei ? 'daneben' : krit ? 'krit' : trafen || a.phase === 'schaden' || a.phase === 'fertig' ? 'treffer' : 'offen';
+  return React.createElement("div", {
+    className: 'lauf ' + farbe + (fragt ? ' fragt' : ''),
+    role: "status"
+  }, React.createElement("div", {
+    className: "lauf-kopf"
+  }, React.createElement("span", {
+    className: "lauf-titel",
+    key: titel
+  }, titel), a.phase === 'offen' && !fragt && React.createElement("span", {
+    className: "lauf-warten"
+  }, "Die Spielleitung schaut \u2026"), a.phase === 'offen' && !urteile.length && onZurueck && React.createElement("button", {
+    type: "button",
+    className: "btn-icon",
+    onClick: () => onZurueck(a),
+    title: "Die Ansage zur\xFCcknehmen \u2014 ein gestrichener Zauberplatz kommt zur\xFCck"
+  }, "\u21A9 Zur\xFCcknehmen"), a.phase === 'fertig' && onWeg && React.createElement("button", {
+    type: "button",
+    className: "fx-del",
+    title: "Ausblenden",
+    onClick: () => onWeg(a)
+  }, "\u2715")), React.createElement(AnsageZeile, {
+    a: a,
+    karte: karte
+  }), fragt && React.createElement(React.Fragment, null, teileJe.map(f => React.createElement("div", {
+    className: "lauf-feld",
+    key: f.i
+  }, felder.length > 1 && React.createElement("div", {
+    className: "zug-label"
+  }, (f.w.u === 'krit' ? 'Krit → ' : 'Treffer → ') + nameMitKuerzel(f.w.ziel, karte, f.w.id)), React.createElement(SchadenFelder, {
+    held: held,
+    a: a,
+    s: von(f.i),
+    setS: n => setS(x => ({
+      ...x,
+      [f.i]: n
+    })),
+    setDefs: setDefs,
+    krit: !!f.w && f.w.u === 'krit',
+    mitDazu: pruef === 'wurf',
+    verbraucht: felder.filter(x => x.i !== f.i).flatMap(x => von(x.i).dazu)
+  }))), React.createElement("button", {
+    type: "button",
+    className: "btn-save lauf-melden",
+    disabled: !summe || laeuft,
+    onClick: melden
+  }, laeuft ? 'Wird gesendet…' : summe ? '📣 ' + summe + (heilt ? ' Heilung' : ' Schaden') + ' melden' : heilt ? 'Trag die Heilung ein' : 'Trag den Schaden ein')));
+};
+const W20Feld = ({
+  nat,
+  onNat
+}) => React.createElement("div", {
+  className: "w20",
+  role: "group",
+  "aria-label": "Was der W20 zeigt"
+}, Array.from({
+  length: 20
+}, (_, i) => i + 1).map(n => React.createElement("button", {
+  type: "button",
+  key: n,
+  "aria-pressed": nat === n,
+  className: 'w20-n' + (nat === n ? ' an' : '') + (n === 20 ? ' zwanzig' : n === 1 ? ' eins' : ''),
+  onClick: () => onNat(n)
+}, n)));
+const AnsageFenster = ({
+  held,
+  kampf,
+  helden,
+  runde,
+  setDefs,
+  klassen,
+  eigeneIds,
+  onAbbrechen,
+  onSenden,
+  onPlatz,
+  onFolge,
+  onZurueck,
+  entwurf,
+  vorrat,
+  onParken,
+  onLaden,
+  onEntwurfWeg,
+  eingebettet,
+  onVorratSenden
+}) => {
+  const waffen = held && held.weapons || [];
+  const liste = kampf && kampf.teilnehmer || [];
+  const karte = kampf && kampf.karte;
+  const ich = liste.find(t => t.art === 'held' && held && t.charId === held.id);
+  const gegner = liste.filter(t => t.art !== 'held' && t.lager !== 'verbuendet');
+  const lebend = gegner.filter(t => !t.tot);
+  const einziger = lebend.length === 1 ? lebend[0].id : '';
+  const werte = React.useMemo(() => held ? charWerte(held, setDefs) : null, [held, setDefs]);
+  const zw = zauberWerte(held, werte, klassen);
+  const anfang = (() => {
+    if (!entwurf) return {
+      wahl: {
+        art: waffen.length ? 'angriff' : 'zauber',
+        i: null,
+        grad: 0,
+        suche: ''
+      },
+      reihe: [],
+      schritt: 0
+    };
+    const w = wahlAus(held, entwurf);
+    const s = entwurfSchritt(entwurf, entwurf.schritt);
+    return {
+      wahl: w,
+      reihe: entwurfReihe(entwurf, liste),
+      schritt: s === 2 && entwurf.art !== 'frei' && !aktionsStand(held, w).gegenstand ? 1 : s
+    };
+  })();
+  const [wahl, setWahl] = React.useState(anfang.wahl);
+  const [reihe, setReihe] = React.useState(anfang.reihe);
+  const [aktiv, setAktiv] = React.useState(0);
+  const [text, setText] = React.useState(entwurf ? entwurf.text || '' : '');
+  const [typ, setTyp] = React.useState(entwurf ? entwurf.typ || 'aktion' : 'aktion');
+  const [geheim, setGeheim] = React.useState(!!(entwurf && entwurf.geheim));
+  const [ohneWurf, setOhneWurf] = React.useState(!!(entwurf && entwurf.ohneWurf));
+  const [vorab, setVorab] = React.useState(SCHADEN_LEER);
+  const [entwurfId, setEntwurfId] = React.useState(entwurf ? entwurf.id : null);
+  const [schritt, setSchritt] = React.useState(anfang.schritt);
+  const [weit, setWeit] = React.useState(anfang.schritt);
+  const [laeuft, setLaeuft] = React.useState(false);
+  const [eigene, setEigene] = React.useState([]);
+  const [zuletztId, setZuletztId] = React.useState(null);
+  const [platz, setPlatz] = React.useState(null);
+  const [auchFreunde, setAuchFreunde] = React.useState(false);
+  const stand = aktionsStand(held, wahl);
+  const {
+    gegenstand,
+    grundGrad,
+    grad,
+    wurf,
+    mitWaffe,
+    waffe,
+    wirkung
+  } = stand;
+  const p = ansagePruefung(stand, wahl.art, werte, zw);
+  const pruef = ohneWurf && p.pruef === 'wurf' ? '' : p.pruef;
+  const mitWurf = pruef === 'wurf';
+  const zielName = id => {
+    const t = liste.find(x => x.id === id);
+    return t ? nameMitKuerzel(ansageZielName(t, helden), karte, id) : '';
+  };
+  const gehe = n => {
+    setSchritt(n);
+    setWeit(w => Math.max(w, n));
+  };
+  const zumZiel = (w, ids) => {
+    const st = aktionsStand(held, w);
+    const q = ansagePruefung(st, w.art, null, null);
+    const alt = (ids || reihe.map(r => r.id)).filter(id => liste.some(t => t.id === id && !t.tot));
+    setWahl(w);
+    setOhneWurf(false);
+    setVorab(SCHADEN_LEER);
+    setAktiv(0);
+    setReihe(q.pruef === 'wurf' ? [{
+      id: alt[0] || einziger,
+      nat: 0,
+      wurf: null
+    }] : alt.length ? [...new Set(alt)].map(id => ({
+      id,
+      nat: 0,
+      wurf: null
+    })) : q.heilt && w.art !== 'zauber' && ich ? [{
+      id: ich.id,
+      nat: 0,
+      wurf: null
+    }] : []);
+    gehe(2);
+  };
+  const waehlen = w => {
+    if (w.i === null || w.i === undefined) {
+      if (gegenstand && w.i === null && w.suche === wahl.suche) zumZiel(wahl);else setWahl(w);
+      return;
+    }
+    if (w.i === wahl.i && w.suche !== wahl.suche) {
+      setWahl(w);
+      return;
+    }
+    zumZiel(w);
+  };
+  const wurfSetzen = (i, was) => setReihe(l => l.map((r, j) => j === i ? {
+    ...r,
+    ...was
+  } : r));
+  const natSetzen = n => {
+    wurfSetzen(aktiv, {
+      nat: n,
+      wurf: n + (p.bonus || 0)
+    });
+    const naechster = reihe.findIndex((r, j) => j !== aktiv && !r.nat && r.wurf == null);
+    if (naechster >= 0) setAktiv(naechster);
+  };
+  const zielTipp = id => {
+    if (mitWurf) {
+      wurfSetzen(aktiv, {
+        id
+      });
+      return;
+    }
+    setReihe(l => l.some(r => r.id === id) ? l.filter(r => r.id !== id) : [...l, {
+      id,
+      nat: 0,
+      wurf: null
+    }]);
+  };
+  const meine = (() => {
+    const ids = new Set([...(eigeneIds || []), held && held.id]);
+    const server = (kampf && kampf.ansagen || []).filter(a => ids.has(a.charId));
+    const drin = new Set(server.map(a => a.id));
+    return [...server, ...eigene.filter(a => !drin.has(a.id) && !(kampf && kampf.ansagen))];
+  })();
+  const laufende = meine.filter(a => a.phase !== 'fertig' || a.id === zuletztId).sort((x, y) => (brauchtSchaden(y) ? 1 : 0) - (brauchtSchaden(x) ? 1 : 0));
+  const erledigt = meine.filter(a => !laufende.includes(a));
+  const andereEntwuerfe = (vorrat || []).filter(e => e.id !== entwurfId);
+  const zuletzt = (speicherLesen(ANSAGE_ZULETZT)[(held || {}).id] || []).map(e => ({
+    e,
+    w: wahlAus(held, e)
+  })).filter(x => x.w.i !== null);
+  const teileVorab = pruef === 'wurf' || !p.wert ? [] : schadenTeile(schadenStand(held, {
+    art: wahl.art,
+    was: (gegenstand || {}).name,
+    grad: wahl.grad,
+    waffe: wahl.waffe
+  }, vorab, setDefs).vorlage, vorab);
+  const fehlt = mitWaffe && !waffe ? 'Wähle die Waffe dazu.' : mitWurf && reihe.some(r => !r.id) ? 'Tipp an, wen du angreifst.' : !gegenstand && !text.trim() ? 'Schreib, was du tust.' : '';
+  const senden = async () => {
+    setLaeuft(true);
+    const a = ansageBauen(held, {
+      typ,
+      wahl,
+      reihe,
+      text,
+      geheim,
+      teile: teileVorab,
+      ohneWurf
+    }, liste, helden);
+    const raus = await onSenden(a);
+    setLaeuft(false);
+    if (!raus) return;
+    setEigene(e => [...e, raus]);
+    setZuletztId(raus.id);
+    ansageMerken(held && held.id, a);
+    if (entwurfId) {
+      if (onEntwurfWeg) onEntwurfWeg(entwurfId);
+      setEntwurfId(null);
+    }
+    setPlatz(onPlatz && wahl.art === 'zauber' && gegenstand && grad > 0 ? onPlatz(grad, typ === 'reaktion') : null);
+    setReihe([]);
+    setText('');
+    setGeheim(false);
+    setVorab(SCHADEN_LEER);
+    setWahl(w => ({
+      ...w,
+      i: null,
+      grad: 0,
+      suche: '',
+      waffe: '',
+      dazu: []
+    }));
+    setSchritt(0);
+    setWeit(0);
+  };
+  const parken = () => {
+    const ids = [...new Set(reihe.map(r => r.id).filter(Boolean))];
+    onParken({
+      v: 2,
+      id: entwurfId || 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      typ,
+      art: wahl.art,
+      was: gegenstand ? gegenstand.name || '' : '',
+      grad: wahl.art === 'zauber' && gegenstand ? wahl.grad || 0 : 0,
+      waffe: waffe ? waffe.name || '' : '',
+      dazu: [],
+      ohneWurf,
+      reihe: reihe.filter(r => r.id).map(r => ({
+        id: r.id,
+        nat: 0,
+        wurf: null
+      })),
+      zielIds: ids,
+      zielNamen: ids.map(zielName),
+      text,
+      geheim,
+      schritt,
+      weit,
+      runde,
+      zeit: Date.now()
+    });
+    onAbbrechen();
+  };
+  const wertVon = n => n === 0 ? (ANSAGE_ARTEN.find(x => x.k === wahl.art) || {}).l : n === 1 ? gegenstand ? gegenstand.name : '' : '';
+  const sichtbar = ANSAGE_SCHRITTE.map((s, n) => ({
+    ...s,
+    n
+  })).filter(s => !(wahl.art === 'frei' && weit > 0 && s.k === 'womit'));
+  const duDran = (() => {
+    if (!kampf || kampf.phase === 'vorbereitung' || !held) return false;
+    const i = kampf.zwischen ? liste.findIndex(t => t.id === kampf.zwischen) : +kampf.zug || 0;
+    const a = liste[i];
+    return !!(a && a.art === 'held' && a.charId === held.id);
+  })();
+  const anzahl = {
+    angriff: waffen.length,
+    zauber: sortierteSprueche(held).length,
+    gegenstand: kampfGegenstaende(held).length,
+    merkmal: kampfMerkmale(held).length,
+    frei: 1
+  };
+  const zielBlock = () => {
+    const heilt = p.heilt || /heil|segn|schutz|schild/i.test(gegenstand && gegenstand.name || '');
+    const gruppen = [{
+      k: 'feind',
+      titel: 'Gegner',
+      leute: gegner
+    }, {
+      k: 'freund',
+      titel: 'Verbündete',
+      leute: liste.filter(t => !gegner.includes(t))
+    }].filter(g => g.leute.length);
+    if (heilt) gruppen.reverse();
+    const zu = mitWurf && gegner.length > 0 && !auchFreunde && !reihe.some(r => liste.some(t => t.id === r.id && !gegner.includes(t)));
+    const anZahl = id => reihe.filter(r => r.id === id).length;
+    return React.createElement("div", {
+      className: "zug-block"
+    }, React.createElement("div", {
+      className: "zug-label"
+    }, mitWurf ? 'Wen greifst du an' + (reihe.length > 1 ? ' — Angriff ' + (aktiv + 1) : '') : 'Auf wen — mehrere gehen, keiner auch'), gruppen.filter(g => !zu || g.k === 'feind').map(g => React.createElement("div", {
+      className: "ziel-gruppe",
+      key: g.k
+    }, gruppen.length > 1 && !zu && React.createElement("div", {
+      className: "ziel-gruppe-titel"
+    }, g.titel), React.createElement("div", {
+      className: "zug-ziele frei"
+    }, g.leute.map(t => React.createElement("button", {
+      type: "button",
+      key: t.id,
+      onClick: () => zielTipp(t.id),
+      "aria-pressed": anZahl(t.id) > 0,
+      className: 'zug-ziel' + (anZahl(t.id) && (!mitWurf || (reihe[aktiv] || {}).id === t.id) ? ' an' : '') + (t.art === 'held' ? ' held' : '') + (t.tot ? ' tot' : '')
+    }, React.createElement("span", {
+      className: "zug-ziel-kopf"
+    }, React.createElement("b", null, zielName(t.id)), anZahl(t.id) > 1 ? React.createElement("i", null, anZahl(t.id), "\xD7") : null), React.createElement("span", {
+      className: "zug-ziel-tp"
+    }, t.art === 'held' ? t.charId === (held || {}).id ? 'du' : 'Held' : t.zustand || '')))))), zu && gruppen.length > 1 && React.createElement("button", {
+      type: "button",
+      className: "ziel-mehr",
+      onClick: () => setAuchFreunde(true)
+    }, "Verb\xFCndete zeigen"));
+  };
+  const wurfBlock = () => {
+    const r = reihe[aktiv] || {};
+    return React.createElement("div", {
+      className: "zug-block wurf-block"
+    }, React.createElement("div", {
+      className: "zug-label"
+    }, "\uD83C\uDFB2 Zum Treffen ", p.bonus != null ? React.createElement("span", {
+      className: "wurf-bonus"
+    }, "W20 ", p.bonus >= 0 ? '+ ' + p.bonus : '− ' + Math.abs(p.bonus)) : null), reihe.length > 1 && React.createElement("div", {
+      className: "wurf-reihen"
+    }, reihe.map((x, i) => React.createElement("span", {
+      className: 'wurf-reihe' + (i === aktiv ? ' an' : ''),
+      key: i
+    }, React.createElement("button", {
+      type: "button",
+      onClick: () => setAktiv(i)
+    }, React.createElement("i", null, i + 1, "."), " ", zielName(x.id) || 'Wen?', " ", React.createElement("b", null, x.wurf != null ? x.wurf : '–')), React.createElement("button", {
+      type: "button",
+      className: "fx-del",
+      title: "Diesen Angriff weglassen",
+      onClick: () => {
+        setReihe(l => l.filter((_, j) => j !== i));
+        setAktiv(k => Math.max(0, k > i || k === reihe.length - 1 ? k - 1 : k));
+      }
+    }, "\u2715")))), React.createElement("div", {
+      className: "wurf-feld"
+    }, React.createElement(W20Feld, {
+      nat: r.nat,
+      onNat: natSetzen
+    }), React.createElement("label", {
+      className: 'wurf-summe' + (r.nat === 20 ? ' zwanzig' : r.nat === 1 ? ' eins' : '')
+    }, React.createElement("span", null, r.nat ? r.nat + (p.bonus ? (p.bonus > 0 ? ' + ' : ' − ') + Math.abs(p.bonus) : '') : 'gesamt'), React.createElement(ZahlFeld, {
+      key: aktiv + ':' + r.nat,
+      sofort: true,
+      min: -20,
+      max: 99,
+      inputMode: "numeric",
+      wert: r.wurf == null ? '' : r.wurf,
+      leerWert: null,
+      placeholder: "?",
+      "aria-label": "Gesamter Wurf zum Treffen",
+      onWert: v => wurfSetzen(aktiv, {
+        wurf: v
+      })
+    }), React.createElement("em", null, r.nat === 20 ? 'Natürliche 20!' : r.nat === 1 ? 'Natürliche 1' : 'Segen & Co. hier dazu'))), React.createElement("button", {
+      type: "button",
+      className: "sf-dazu schlicht",
+      disabled: reihe.length >= 12,
+      onClick: () => {
+        setReihe(l => [...l, {
+          id: (l[l.length - 1] || {}).id || '',
+          nat: 0,
+          wurf: null
+        }]);
+        setAktiv(reihe.length);
+      }
+    }, "\uFF0B noch ein Angriff"));
+  };
+  const womitBlock = () => React.createElement("div", {
+    className: "womit"
+  }, React.createElement("span", {
+    className: "womit-name"
+  }, (ANSAGE_ARTEN.find(x => x.k === wahl.art) || {}).sym, " ", React.createElement("b", null, gegenstand.name), wurf ? React.createElement("i", null, wurf, wirkung && wirkung.schadensart ? ' ' + wirkung.schadensart : '') : wahl.art === 'angriff' ? React.createElement("i", null, waffeWerte(gegenstand, werte).dmgStr, gegenstand.damageType ? ' ' + gegenstand.damageType : '') : null), mitWaffe && React.createElement("span", {
+    className: "womit-waffe",
+    role: "group",
+    "aria-label": "Mit welcher Waffe"
+  }, kampfWaffen(held).length ? kampfWaffen(held).map(w => React.createElement("button", {
+    type: "button",
+    key: w.id || w.name,
+    className: 'womit-taste' + (w === waffe ? ' an' : ''),
+    onClick: () => setWahl({
+      ...wahl,
+      waffe: w.name || ''
+    })
+  }, "\u2694 ", w.name)) : React.createElement("i", null, "Keine Waffe im Bogen.")), React.createElement(GradWahl, {
+    held: held,
+    wahl: wahl,
+    setWahl: setWahl
+  }), gegenstand.description && React.createElement("details", {
+    className: "zug-beschreibung"
+  }, React.createElement("summary", null, "Was es tut"), React.createElement("div", {
+    className: "zug-beschreibung-text",
+    dangerouslySetInnerHTML: {
+      __html: sanitizeHtml(gegenstand.description)
+    }
+  })));
+  const vorratBlock = andereEntwuerfe.length > 0 && React.createElement("div", {
+    className: 'zug-block ks-vorrat' + (duDran ? ' dran' : '')
+  }, React.createElement("div", {
+    className: "zug-label"
+  }, "\uD83D\uDCE5 Vorbereitet", duDran ? ' — du bist dran' : ''), React.createElement(AnsageVorrat, {
+    held: held,
+    vorrat: andereEntwuerfe,
+    liste: liste,
+    onSenden: eingebettet ? onVorratSenden : undefined,
+    onWeiter: onLaden,
+    onWeg: onEntwurfWeg
+  }));
+  const leib = React.createElement("div", {
+    className: 'zug-fenster ansage-schritte' + (eingebettet ? ' eingebettet' : ''),
+    onClick: e => e.stopPropagation()
+  }, !eingebettet && React.createElement("div", {
+    className: "zug-kopf"
+  }, React.createElement("span", {
+    className: "zug-titel"
+  }, "\u270D ", held ? held.name : 'Ansage'), React.createElement("span", {
+    className: "zug-wer"
+  }, "Runde ", runde, " \xB7 was hast du vor?")), React.createElement("div", {
+    className: "ansage-rolle"
+  }, laufende.length > 0 && React.createElement("div", {
+    className: "laeufe"
+  }, laufende.map(a => React.createElement(AnsageLauf, {
+    key: a.id + ':' + (a.wuerfe || []).map(w => w.u).join(),
+    a: a,
+    setDefs: setDefs,
+    karte: karte,
+    held: (helden || []).find(h => h.id === a.charId) || held,
+    onFolge: onFolge,
+    onZurueck: onZurueck,
+    onWeg: () => setZuletztId(null)
+  })), platz && React.createElement("div", {
+    className: 'zug-platz' + (platz.gestrichen ? '' : ' leer')
+  }, platz.gestrichen ? '◈ ' + (platz.statt ? 'Der ' + platz.statt + '. Grad war leer — ' : '') + 'Platz vom ' + platz.grad + '. Grad gestrichen, noch ' + platz.frei + '.' : '◈ Kein Platz vom ' + platz.grad + '. Grad mehr frei — nichts gestrichen.')), React.createElement("div", {
+    className: "schritt-leiste",
+    role: "tablist",
+    "aria-label": "Schritte der Ansage"
+  }, sichtbar.map((s, idx) => React.createElement("button", {
+    type: "button",
+    key: s.k,
+    role: "tab",
+    "data-schritt": s.k,
+    "aria-selected": s.n === schritt,
+    className: 'schritt' + (s.n === schritt ? ' an' : '') + (s.n < schritt ? ' fertig' : ''),
+    disabled: s.n > weit,
+    onClick: () => setSchritt(s.n)
+  }, React.createElement("span", {
+    className: "schritt-zahl"
+  }, idx + 1), React.createElement("span", {
+    className: "schritt-text"
+  }, React.createElement("b", null, s.titel), s.n < schritt && wertVon(s.n) ? React.createElement("i", null, wertVon(s.n)) : null)))), React.createElement("div", {
+    className: "zug-leib",
+    key: schritt
+  }, schritt === 0 && React.createElement(React.Fragment, null, vorratBlock, React.createElement("div", {
+    className: "typ-wahl",
+    role: "radiogroup",
+    "aria-label": "Welche Handlung"
+  }, ANSAGE_TYPEN.map(x => React.createElement("button", {
+    type: "button",
+    key: x.k,
+    role: "radio",
+    "aria-checked": typ === x.k,
+    className: 'typ-taste ' + x.k + (typ === x.k ? ' an' : ''),
+    onClick: () => setTyp(x.k)
+  }, React.createElement("span", {
+    className: 'an-typ ' + x.k
+  }, x.kurz), x.l))), zuletzt.length > 0 && React.createElement("div", {
+    className: "zug-block"
+  }, React.createElement("div", {
+    className: "zug-label"
+  }, "\u21BB Noch einmal"), React.createElement("div", {
+    className: "zuletzt"
+  }, zuletzt.map(({
+    e,
+    w
+  }, i) => React.createElement("button", {
+    type: "button",
+    key: i,
+    className: "zuletzt-taste",
+    onClick: () => {
+      zumZiel(w, e.zielIds);
+    }
+  }, (ANSAGE_ARTEN.find(x => x.k === e.art) || {}).sym, " ", e.was, e.waffe ? ' mit ' + e.waffe : '', e.grad ? ' · ' + e.grad + '. Grad' : '')))), React.createElement("div", {
+    className: "schritt-kacheln"
+  }, ANSAGE_ARTEN.map(x => React.createElement("button", {
+    type: "button",
+    key: x.k,
+    disabled: !anzahl[x.k],
+    className: 'schritt-kachel' + (x.k === 'frei' ? ' schmal' : ''),
+    onClick: () => {
+      const w = {
+        art: x.k,
+        i: null,
+        grad: 0,
+        suche: '',
+        dazu: []
+      };
+      if (x.k === 'frei') {
+        setWahl(w);
+        setReihe([]);
+        gehe(2);
+      } else {
+        setWahl(wahl.art === x.k ? {
+          ...wahl,
+          suche: ''
+        } : w);
+        gehe(1);
+      }
+    }
+  }, React.createElement("span", {
+    className: "schritt-sym"
+  }, x.sym), React.createElement("b", null, x.l), React.createElement("i", null, anzahl[x.k] ? x.wort(anzahl[x.k]) : x.k === 'gegenstand' ? 'nichts für den Kampf markiert' : 'nichts im Bogen'))))), schritt === 1 && React.createElement(AktionsWahl, {
+    held: held,
+    wahl: wahl,
+    setWahl: waehlen,
+    wer: "du",
+    setDefs: setDefs,
+    teil: "liste",
+    typ: typ
+  }), schritt === 2 && React.createElement(React.Fragment, null, gegenstand && womitBlock(), zielBlock(), mitWurf && wurfBlock(), !mitWurf && gegenstand && p.wert && React.createElement("div", {
+    className: "zug-block"
+  }, React.createElement("div", {
+    className: "zug-label"
+  }, (p.heilt ? 'Heilung' : 'Schaden') + ' — wenn du schon gewürfelt hast'), React.createElement(SchadenFelder, {
+    held: held,
+    s: vorab,
+    setS: setVorab,
+    setDefs: setDefs,
+    a: {
+      art: wahl.art,
+      was: gegenstand.name,
+      grad: wahl.grad,
+      waffe: wahl.waffe
+    }
+  })), React.createElement("div", {
+    className: "ansage-mehr"
+  }, React.createElement("textarea", {
+    className: "zug-frei",
+    value: text,
+    onChange: e => setText(e.target.value),
+    rows: wahl.art === 'frei' ? 3 : 1,
+    maxLength: 500,
+    "aria-label": "Beschreibung deiner Aktion",
+    placeholder: wahl.art === 'frei' ? 'Ich springe hinter den Karren und schneide das Seil durch.' : 'Wie sieht das aus? (freiwillig)'
+  }), React.createElement("label", {
+    className: "an-geheim"
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: geheim,
+    onChange: e => setGeheim(e.target.checked)
+  }), React.createElement("span", null, "\uD83D\uDD12 Nur f\xFCr die Spielleitung")), p.pruef === 'wurf' && wahl.art !== 'angriff' && !waffe && React.createElement("label", {
+    className: "an-geheim"
+  }, React.createElement("input", {
+    type: "checkbox",
+    checked: ohneWurf,
+    onChange: e => setOhneWurf(e.target.checked)
+  }), React.createElement("span", null, "Trifft von selbst, kein Angriffswurf")))), schritt === 0 && erledigt.length > 0 && React.createElement("div", {
+    className: "zug-block erledigt"
+  }, React.createElement("div", {
+    className: "zug-label"
+  }, "Schon geschehen"), React.createElement("div", {
+    className: "an-liste"
+  }, erledigt.slice(-5).map(a => React.createElement(AnsageZeile, {
+    key: a.id,
+    a: a,
+    karte: karte,
+    stand: true
+  })))))), (schritt > 0 || !eingebettet) && React.createElement("div", {
+    className: "zug-fuss"
+  }, schritt > 0 && React.createElement("button", {
+    className: "btn-icon",
+    onClick: () => setSchritt(schritt === 2 && wahl.art === 'frei' ? 0 : schritt - 1)
+  }, "\u2190 Zur\xFCck"), React.createElement("span", {
+    className: "zug-hinweis"
+  }, schritt === 1 ? 'Tipp an, was du nimmst.' : schritt === 2 ? fehlt || (mitWurf && reihe.some(r => r.wurf == null) ? 'Ohne Zahl geht es auch — dann sagst du sie am Tisch.' : '') : ''), onParken && schritt > 0 && React.createElement("button", {
+    className: "btn-icon an-parken",
+    onClick: parken,
+    title: "In den Vorrat legen \u2014 und abschicken, wenn du dran bist"
+  }, "\uD83D\uDCE5 F\xFCr sp\xE4ter"), eingebettet ? null : React.createElement("button", {
+    className: "btn-cancel",
+    onClick: onAbbrechen
+  }, meine.length ? 'Schließen' : 'Abbrechen'), schritt === 2 && React.createElement("button", {
+    className: "btn-save",
+    disabled: !!fehlt || laeuft,
+    onClick: senden
+  }, laeuft ? 'Wird gesendet…' : mitWurf && reihe.every(r => r.wurf != null) ? '📣 ' + reihe.map(r => r.wurf).join(' und ') + ' — trifft das?' : '📣 Ansagen')));
+  return eingebettet ? leib : React.createElement(Fenster, {
+    onClick: onAbbrechen
+  }, leib);
 };
 
 // ==== js/src/2h-proben.jsx ====
@@ -21864,7 +22838,10 @@ const ANK_DAUER = {
   probe: 2400,
   rast: 2700,
   beute: 2500,
-  laden: 2400
+  laden: 2400,
+  treffer: 1500,
+  krit: 1900,
+  daneben: 1300
 };
 const ankHoerer = new Set();
 const ankVorrat = [];
@@ -21883,6 +22860,9 @@ const ankuendigen = (art, text, unter, erzwingen) => {
   ankHoerer.forEach(f => f(a));
 };
 const ANK_RANG = {
+  krit: -1,
+  treffer: -1,
+  daneben: -1,
   kampf: 0,
   zug: 1,
   probe: 2,
@@ -21989,7 +22969,20 @@ const ANK_BILD = {
   }))),
   laden: () => React.createElement("div", {
     className: "ank-symbol ank-schwingen"
-  }, ankIcon('laden'))
+  }, ankIcon('laden')),
+  treffer: () => React.createElement("div", {
+    className: "ank-hieb"
+  }, React.createElement("div", {
+    className: "ank-symbol ank-schlag"
+  }, ankIcon('klinge'))),
+  krit: () => React.createElement("div", {
+    className: "ank-hieb doppelt"
+  }, React.createElement("div", {
+    className: "ank-symbol ank-schlag"
+  }, ankIcon('klinge'))),
+  daneben: () => React.createElement("div", {
+    className: "ank-symbol ank-vorbei"
+  }, ankIcon('klinge'))
 };
 const AnkuendigungsBuehne = () => {
   const [schlange, setSchlange] = React.useState(() => ankVorrat.splice(0));
@@ -22032,7 +23025,7 @@ const AnkuendigungsBuehne = () => {
     className: "ank-text"
   }, React.createElement("b", null, jetzt.text), jetzt.unter && React.createElement("i", null, jetzt.unter))));
 };
-const ANK_PROBEN = [['post', 'Neue Post', 'von Ilvara'], ['kampf', 'Kampf!', 'Würfelt Initiative'], ['zug', 'Du bist am Zug', 'Brunhilde'], ['probe', 'Probe', 'Wahrnehmung · SG 13'], ['rast', 'Lange Rast', 'Die Nacht im Schilf am Fluss'], ['beute', 'Beute liegt bereit', 'Truhe des Wirts'], ['laden', 'Der Laden hat geöffnet', 'Waffen und Rüstung']];
+const ANK_PROBEN = [['post', 'Neue Post', 'von Ilvara'], ['kampf', 'Kampf!', 'Würfelt Initiative'], ['zug', 'Du bist am Zug', 'Brunhilde'], ['treffer', 'Treffer!', 'Langschwert → Ork'], ['krit', 'Kritischer Treffer!', 'Langschwert → Ork'], ['daneben', 'Daneben', 'Langschwert'], ['probe', 'Probe', 'Wahrnehmung · SG 13'], ['rast', 'Lange Rast', 'Die Nacht im Schilf am Fluss'], ['beute', 'Beute liegt bereit', 'Truhe des Wirts'], ['laden', 'Der Laden hat geöffnet', 'Waffen und Rüstung']];
 
 // ==== js/src/2r-benutzen.jsx ====
 const WirkenFenster = ({
@@ -29752,6 +30745,7 @@ function App() {
     ansageVorratSchreiben(neu);
     return neu;
   });
+  const erledigteAnsagen = useRef({});
   useEffect(() => {
     const creds = serverCreds();
     setServerKampf(null);
@@ -29762,7 +30756,10 @@ function App() {
     return schleife('ansagen', async gilt => {
       const d = await apiKampfAnsagen(creds.url, creds.code, advId);
       if (!gilt()) return;
-      setAnsagen(Array.isArray(d.ansagen) ? d.ansagen : []);
+      setAnsagen((Array.isArray(d.ansagen) ? d.ansagen : []).filter(a => erledigteAnsagen.current[a.id] !== 'weg').map(a => erledigteAnsagen.current[a.id] ? {
+        ...a,
+        phase: 'fertig'
+      } : a));
       setServerKampf(d.kampf_kurz && d.kampf_kurz.zahl > 0 ? d.kampf_kurz : null);
     }, () => 5000);
   }, [isDmMode, advId, svCode, konto]);
@@ -29874,29 +30871,71 @@ function App() {
       holtSchon.current = false;
     });
   }, [showKampf, serverKampfLaeuft, kampf, advId]);
-  const ansageWeg = id => {
-    setAnsagen(a => a.filter(x => x.id !== id));
+  const ansageUrteil = (id, was) => {
+    if (was.weg || was.phase === 'fertig') erledigteAnsagen.current[id] = was.weg ? 'weg' : 'fertig';else if (was.phase) delete erledigteAnsagen.current[id];
+    setAnsagen(l => was.weg ? l.filter(x => x.id !== id) : l.map(x => x.id !== id ? x : {
+      ...x,
+      phase: was.phase || x.phase,
+      wuerfe: (x.wuerfe || []).map((w, i) => was.urteile && i in was.urteile ? {
+        ...w,
+        u: was.urteile[i]
+      } : w)
+    }));
     const creds = serverCreds();
-    if (!verbunden(creds) || !kampf || (kampf.advId || '') !== (advId || '')) return;
-    apiKampfSetzen(creds.url, creds.code, advId, {
-      name: kampf.name,
-      phase: kampf.phase || 'kampf',
-      aktiv: true,
-      runde: kampf.runde,
-      zug: kampf.zug,
-      gezeigt: !!kampf.gezeigt,
-      karte: karteFuerSpieler(kampf.karte),
-      teilnehmer: (kampf.teilnehmer || []).map(t => {
-        const {
-          bild,
-          ...r
-        } = t;
-        return r;
-      }),
-      log: kampf.log || []
-    }, {
-      ansagen_weg: [id]
-    }).catch(() => {});
+    if (!verbunden(creds)) return;
+    apiKampfUrteil(creds.url, creds.code, advId, id, was).catch(e => {
+      if (!was.weg) appAlert('Das kam beim Spieler nicht an: ' + (e.message || 'unbekannter Fehler'));
+    }).finally(() => gleichFragen('ansagen'));
+  };
+  const ansageEinsetzen = (a, id) => setKampfSichtDaten(k => {
+    if (!k) return k;
+    const kennung = id || a.id,
+      l = k.ansagen || [];
+    const neu = {
+      ...k,
+      ansagen: !a ? l.filter(x => x.id !== kennung) : l.some(x => x.id === kennung) ? l.map(x => x.id === kennung ? a : x) : [...l, a]
+    };
+    kampfSichtRef.current = neu;
+    return neu;
+  });
+  const ansageFolge = async (a, folge) => {
+    const creds = serverCreds();
+    try {
+      const d = await apiKampfFolge(creds.url, creds.code, advId, a.charId, a.id, {
+        folge
+      });
+      kampfStandRef.current = -1;
+      if (d && d.ansage) ansageEinsetzen(d.ansage);
+    } catch (e) {
+      appAlert('Der Schaden kam nicht an: ' + (e.message || 'unbekannter Fehler'));
+    }
+    gleichFragen('kampf');
+  };
+  const ansageZurueck = async a => {
+    const creds = serverCreds();
+    try {
+      await apiKampfFolge(creds.url, creds.code, advId, a.charId, a.id, {
+        zurueck: true
+      });
+      kampfStandRef.current = -1;
+      ansageEinsetzen(null, a.id);
+      const g = +a.bezahlt || 0;
+      if (g) patchCharById(a.charId, ch => {
+        const p = (ch.spellSlots || {})[g];
+        return p ? {
+          spellSlots: {
+            ...ch.spellSlots,
+            [g]: {
+              ...p,
+              used: Math.max(0, (+p.used || 0) - 1)
+            }
+          }
+        } : {};
+      });
+    } catch (e) {
+      appAlert(e.message || 'Das ließ sich nicht zurücknehmen.');
+    }
+    gleichFragen('kampf');
   };
   const ansageSenden = async (ansage, fuer) => {
     const creds = serverCreds();
@@ -29905,18 +30944,7 @@ function App() {
     try {
       const d = await apiKampfAnsage(creds.url, creds.code, advId, wer, ansage);
       kampfStandRef.current = -1;
-      if (d && d.ansage) {
-        setKampfSichtDaten(k => {
-          if (!k) return k;
-          const drin = (k.ansagen || []).some(a => a.id === d.ansage.id);
-          const neu = drin ? k : {
-            ...k,
-            ansagen: [...(k.ansagen || []), d.ansage]
-          };
-          kampfSichtRef.current = neu;
-          return neu;
-        });
-      }
+      if (d && d.ansage) ansageEinsetzen(d.ansage);
       gleichFragen('kampf');
       return d && d.ansage || null;
     } catch (e) {
@@ -29969,17 +30997,18 @@ function App() {
     const grad = +spruch.level || 0;
     const c = charsRef.current.find(x => x.id === ansageHeldId);
     const nimmt = grad > 0 ? zauberplatzWahl(c && c.spellSlots, grad, true) : 0;
-    const raus = await ansageSenden({
-      typ: 'reaktion',
+    const k = kampfSichtRef.current || kampfSichtDaten;
+    const wahl = wahlAus(c, {
       art: 'zauber',
-      was: spruch.name || '',
-      grad: nimmt > grad ? nimmt : 0,
-      stufe: grad,
-      ziele: [],
-      zielIds: [],
-      text: '',
-      bezahlt: nimmt || 0
-    }, ansageHeldId);
+      was: spruch.name,
+      grad: nimmt || grad
+    });
+    const raus = await ansageSenden(ansageBauen(c, {
+      typ: 'reaktion',
+      wahl,
+      reihe: [],
+      ohneWurf: true
+    }, k && k.teilnehmer || [], advChars), ansageHeldId);
     if (raus && nimmt > 0) zauberplatzStreichen(ansageHeldId, nimmt);
   };
   const vorratSenden = async e => {
@@ -29989,7 +31018,7 @@ function App() {
     if (!held || !k) return;
     const liste = k.teilnehmer || [];
     const st = entwurfStand(held, e, liste);
-    if (!st.fertig) {
+    if (!st.fertig || st.wuerfeln) {
       setAnsageEntwurf(e);
       setAnsageFuer(charId);
       return;
@@ -29997,12 +31026,14 @@ function App() {
     const a = ansageBauen(held, {
       typ: e.typ,
       wahl: st.wahl,
-      zielIds: e.zielIds,
+      reihe: st.reihe,
+      ohneWurf: e.ohneWurf,
       text: e.text,
       geheim: e.geheim
     }, liste, advChars);
     const raus = await ansageSenden(a, charId);
     if (!raus) return;
+    ansageMerken(charId, a);
     vorratAendern(charId, l => l.filter(x => x.id !== e.id));
     const platz = a.art === 'zauber' && a.stufe > 0 ? zauberplatzStreichen(charId, a.stufe, a.typ === 'reaktion') : null;
     setBenutztHinweis({
@@ -30056,6 +31087,30 @@ function App() {
     if (kampfStandRef.current < 0) return;
     ankMelden('zug', ankZug, 'Du bist am Zug', ankDran && ankDran.name);
   }, [ankZug]);
+  const beurteilt = isDmMode || !kampfSichtDaten ? [] : (kampfSichtDaten.ansagen || []).filter(x => x.pruef === 'wurf' && eigeneHeldenIds.includes(x.charId) && (x.wuerfe || []).some(w => w.u));
+  const ankBeurteilt = useRef(null);
+  useEffect(() => {
+    if (!kampfSichtDaten) {
+      ankBeurteilt.current = null;
+      return;
+    }
+    const vorher = ankBeurteilt.current;
+    ankBeurteilt.current = beurteilt.map(a => a.id);
+    const a = vorher && beurteilt.filter(x => !vorher.includes(x.id)).pop();
+    if (!a) return;
+    const us = a.wuerfe.map(w => w.u);
+    const art = us.includes('krit') ? 'krit' : us.includes('treffer') ? 'treffer' : 'daneben';
+    const ziel = [...new Set(a.wuerfe.filter(w => w.u !== 'daneben').map(w => w.ziel))].join(', ');
+    ankuendigen(art, {
+      krit: 'Kritischer Treffer!',
+      treffer: 'Treffer!',
+      daneben: 'Daneben'
+    }[art], a.was + (ziel ? ' → ' + ziel : ''));
+    if (art !== 'daneben') setNeuDa(n => ({
+      ...n,
+      kampf: true
+    }));
+  }, [!!kampfSichtDaten, beurteilt.map(a => a.id).join()]);
   const ankProbe = probe && !isDmMode && (!(probe.fuer || []).length || probe.fuer.some(id => eigeneHeldenIds.includes(id))) ? probe.id : null;
   useEffect(() => {
     if (probeStandRef.current < 0) return;
@@ -31676,7 +32731,11 @@ function App() {
       setAnsageEntwurf(null);
       setAnsageNeu(n => n + 1);
     },
-    onSenden: ansageSenden,
+    onSenden: a => ansageSenden(a, fuer),
+    onFolge: ansageFolge,
+    onZurueck: ansageZurueck,
+    klassen: klassen,
+    eigeneIds: eigeneHeldenIds,
     onPlatz: (grad, hoeher) => zauberplatzStreichen(fuer, grad, hoeher)
   });
   return React.createElement(FensterLeisteCtx.Provider, {
@@ -37091,6 +38150,7 @@ function App() {
     },
     onVorratWeg: id => vorratAendern(ansageHeldId, l => l.filter(x => x.id !== id)),
     onReaktion: ansageHeldId ? reaktionSenden : null,
+    onFolge: ansageFolge,
     voll: ksVoll,
     onVoll: () => setKsVoll(v => !v),
     ansageInhalt: ksVoll && kampfSichtDaten && (ansageFuer || ansageHeldId) ? ansageFensterBau(true, ansageFuer || ansageHeldId) : null,
@@ -37125,7 +38185,7 @@ function App() {
     onHeldNotiz: heldNotizSetzen,
     onHeldNotizSichern: heldNotizSichern,
     ansagen: ansagen,
-    onAnsageWeg: ansageWeg,
+    onUrteil: ansageUrteil,
     serverKampf: serverKampfLaeuft ? serverKampf : null,
     onServerUebernehmen: serverKampfUebernehmen,
     onServerBeenden: serverKampfBeenden,

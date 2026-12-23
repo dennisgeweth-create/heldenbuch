@@ -176,6 +176,8 @@
     const apiDmSaveLibrary = wbStumm;
     const apiGruppeNeu = wbStumm;
     const apiKampfAnsage = wbStumm;
+    const apiKampfFolge = wbStumm;
+    const apiKampfUrteil = (...a) => window.wbKampfUrteil ? window.wbKampfUrteil(...a) : wbStumm();
     // Einstellbar: die Pruefung „Ein Kampf beim Server“ legt hier fest,
     // was der Server zum Kampf sagt.
     const apiKampfAnsagen = (...a) => window.wbKampfAnsagen ? window.wbKampfAnsagen(...a) : wbStumm();
@@ -1531,6 +1533,43 @@
             ja('Läuft beim Server ein Kampf, holt der leere Tracker ihn', !!geholtK, titelK());
             ja('  … mit seiner Runde', /4/.test((document.querySelector('.kampf-schirm .kampf-runde') || {}).textContent || ''));
             ja('  … und ohne Hinweis, denn jetzt steht er ja hier', !document.querySelector('.kampf-server-hinweis'));
+            // Ein Spieler greift an: urteilen, Schaden abwarten, eintragen —
+            // alles im Tracker, ohne ein Fenster zu oeffnen.
+            if (geholtK) {
+              const gesagtK = [];
+              let anK = {id: 'wbk1', charId: 'wb1', typ: 'aktion', art: 'angriff', was: 'Kriegshammer', runde: 4, pruef: 'wurf',
+                wert: true, phase: 'offen', zielIds: ['g7'], ziele: ['Ork'], teile: [], dazu: [], text: '',
+                wuerfe: [{id: 'g7', ziel: 'Ork', wurf: 19, nat: 12, u: ''}]};
+              const altK = window.wbKampfAnsagen;
+              window.wbKampfAnsagen = () => altK().then(d => ({...d, ansagen: [JSON.parse(JSON.stringify(anK))]}));
+              window.wbKampfUrteil = (u, c, adv, id, was) => { gesagtK.push([id, was]); return Promise.resolve({ansage: anK}); };
+              const orkHp = () => ([...document.querySelectorAll('.kampf-zeile')].find(z => /^Ork/.test((z.querySelector('.kampf-name') || {}).textContent || '')) || {innerText: ''}).innerText;
+              const karteA = await warten(() => document.querySelector('.kampf-ansagen .ansage-karte.phase-offen'), 20000);
+              if (ja('Eine Ansage steht als Karte im Tracker', !!karteA && /19\s*gegen RK 13/.test(karteA.textContent),
+                     karteA ? karteA.textContent : 'keine Karte')) {
+                karteA.querySelector('.ak-taste.ja').click(); await ruhe(100);
+                ja('  … „Treffer“ geht zum Spieler', JSON.stringify(gesagtK) === JSON.stringify([['wbk1', {urteile: {0: 'treffer'}, phase: 'schaden'}]]),
+                   JSON.stringify(gesagtK));
+                const t = schadensVorlage(aktionsStand(WB_HELD, wahlAus(WB_HELD, anK)), 'angriff', charWerte(WB_HELD, []))[0];
+                anK = {...anK, phase: 'bereit', wuerfe: [{...anK.wuerfe[0], u: 'treffer', teile: [{k: t.k, art: t.art, wert: 6}]}]};
+                const bereitK = await warten(() => document.querySelector('.kampf-ansagen .phase-bereit .ak-fuss .ak-taste'), 20000);
+                if (ja('  … kommt der Schaden, steht „Eintragen“ da', !!bereitK)) {
+                  bereitK.click(); await ruhe(150);
+                  ja('  … ein Tipp, und der Ork steht bei 9 von 15', /\b9\b/.test(orkHp()), orkHp());
+                  ja('  … der Spieler erfährt, dass es eingetragen ist', (gesagtK[1] || [])[1] && gesagtK[1][1].phase === 'fertig', JSON.stringify(gesagtK));
+                  // Der Server kennt die Ansage noch als „bereit“.
+                  await ruhe(6000);
+                  ja('  … und eine verspätete Antwort bringt die Karte nicht zurück', !document.querySelector('.kampf-ansagen .ansage-karte'));
+                  const zurK = document.querySelector('.kampf-schirm .kampf-rueck');
+                  if (ja('  … rückgängig geht auch hier', !!zurK && !zurK.disabled)) {
+                    zurK.click(); await ruhe(200);
+                    ja('  … dann hat der Ork seine 15 wieder, und die Ansage ist wieder offen', /\b15\b/.test(orkHp())
+                       && (gesagtK[2] || [])[1] && gesagtK[2][1].phase === 'bereit', orkHp() + ' ' + JSON.stringify(gesagtK[2]));
+                  }
+                }
+              }
+              window.wbKampfUrteil = null; anK = null; window.wbKampfAnsagen = altK;
+            }
             // Eine angefangene Vorbereitung wird nicht ungefragt ersetzt.
             // Erst beginnt sie, dann erscheint der Kampf beim Server: sonst
             // holt ihn die Schleife, solange der Tracker noch leer ist.
@@ -2427,42 +2466,57 @@
           onSenden: (a) => { angesagt = a; return Promise.resolve({...a, id: 'x1'}); },
         }), buehne);
         await ruhe(100);
-        // Die Ansage geht in Schritten: Handlung, Was, Auswahl, Ziel, Abschicken.
-        const schritte = () => [...buehne.querySelectorAll('.schritt')].map(s => s.dataset.schritt);
+        // Drei Schritte: was, womit, Ziel und Wurf.
+        const schrittJetzt = () => (buehne.querySelector('.schritt.an') || {dataset: {}}).dataset.schritt || '';
         const kachel = (wort) => [...buehne.querySelectorAll('.schritt-kachel')].find(b => b.textContent.includes(wort));
         const knopfIn = (wort) => [...buehne.querySelectorAll('button')].find(b => b.textContent.toLowerCase().includes(wort.toLowerCase()));
-        ja('Die Ansage beginnt mit einem Schritt', schritte().join(',') === 'typ', schritte().join(','));
-        if (ja('  … Aktion, Bonusaktion oder Reaktion als Kacheln', !!kachel('Bonusaktion') && !!kachel('Reaktion'))) {
-          kachel('Bonusaktion').click(); await ruhe(80);
-          ja('  … ein Klick, und der zweite Schritt ploppt auf', schritte().join(',') === 'typ,art', schritte().join(','));
-          ja('  … der erste trägt, was gewählt ist', /Bonusaktion/.test(buehne.querySelector('.schritt[data-schritt="typ"]').textContent));
-          ja('  … der Zauber steht zur Wahl, weil einer im Buch steht', !!kachel('Zauber') && !kachel('Zauber').disabled);
-          kachel('Angriff').click(); await ruhe(80);
-          const waffeK = buehne.querySelector('.zk-angriff');
-          if (ja('  … dann die Waffe als Karte wie im Reiter', !!waffeK && /Kriegshammer/.test(waffeK.textContent))) {
-            ja('  … mit Angriff und Schaden', /Angriff\s*\+\d/.test(waffeK.textContent) && /Schaden\s*1W8/.test(waffeK.textContent),
-               waffeK.textContent);
-            ja('  … ohne Auswahl geht es nicht weiter', knopfIn('Weiter').disabled);
-            waffeK.click(); await ruhe(60);
-            knopfIn('Weiter').click(); await ruhe(80);
-            ja('  … dann die Ziele', schritte().join(',') === 'typ,art,wahl,ziel', schritte().join(','));
-            const ziel = buehne.querySelector('.zug-ziel');
-            if (ziel) { ziel.click(); await ruhe(40); }
-            knopfIn('Weiter').click(); await ruhe(80);
-            knopfIn('An die Spielleitung').click(); await ruhe(150);
-            ja('  … und abgeschickt geht der Angriff hinaus',
-               !!angesagt && angesagt.typ === 'bonus' && angesagt.art === 'angriff' && angesagt.was === 'Kriegshammer'
-               && (angesagt.zielIds || []).length === 1, JSON.stringify(angesagt));
-            ja('  … danach steht „Noch eine Ansage“', !!knopfIn('Noch eine Ansage'));
-            knopfIn('Noch eine Ansage').click(); await ruhe(80);
-            ja('  … und es geht von vorn los', schritte().join(',') === 'typ', schritte().join(','));
+        const w20 = async (n) => { [...buehne.querySelectorAll('.w20-n')][n - 1].click(); await ruhe(60); };
+        const senden = async () => { buehne.querySelector('.zug-fuss .btn-save').click(); await ruhe(150); };
+        ja('Die Ansage beginnt mit „Was“', schrittJetzt() === 'was', schrittJetzt());
+        ja('  … Aktion, Bonusaktion und Reaktion stehen gleich daneben', buehne.querySelectorAll('.typ-taste').length === 3
+           && /Aktion/.test(buehne.querySelector('.typ-taste.an').textContent));
+        ja('  … der Zauber steht zur Wahl, weil einer im Buch steht', !!kachel('Zauber') && !kachel('Zauber').disabled);
+        [...buehne.querySelectorAll('.typ-taste')].find(b => /Bonusaktion/.test(b.textContent)).click(); await ruhe(40);
+        kachel('Angriff').click(); await ruhe(80);
+        const waffenK = buehne.querySelector('.zk-angriff');
+        if (ja('  … dann die Waffe als Karte wie im Reiter', schrittJetzt() === 'womit' && !!waffenK && /Kriegshammer/.test(waffenK.textContent))) {
+          ja('  … mit Angriff und Schaden', /Angriff\s*\+\d/.test(waffenK.textContent) && /Schaden\s*1W8/.test(waffenK.textContent),
+             waffenK.textContent);
+          waffenK.click(); await ruhe(80);
+          ja('  … ein Tipp auf die Karte führt gleich zu Ziel und Wurf', schrittJetzt() === 'ziel', schrittJetzt());
+          const ziel = buehne.querySelector('.zug-ziel');
+          if (ziel) { ziel.click(); await ruhe(40); }
+          const bonusW = +((/([+−])\s*(\d+)/.exec(buehne.querySelector('.wurf-bonus').textContent) || [])[2] || 0);
+          await w20(12);
+          const gesamt = buehne.querySelector('.wurf-summe input');
+          ja('  … zwanzig Felder, und der Bonus kommt von selbst dazu', buehne.querySelectorAll('.w20-n').length === 20
+             && bonusW > 0 && +gesamt.value === 12 + bonusW, gesamt.value + ' bei +' + bonusW);
+          ja('  … der Knopf fragt, ob das trifft', new RegExp((12 + bonusW) + ' — trifft das\\?').test(buehne.querySelector('.zug-fuss .btn-save').textContent),
+             buehne.querySelector('.zug-fuss .btn-save').textContent);
+          knopfIn('noch ein Angriff').click(); await ruhe(60);
+          await w20(20);
+          ja('  … ein zweiter Angriff geht auf dasselbe Ziel', buehne.querySelectorAll('.wurf-reihe').length === 2
+             && /2×/.test((buehne.querySelector('.zug-ziel.an') || {}).textContent || ''), buehne.querySelector('.wurf-reihen').textContent);
+          ja('  … und die 20 fällt auf', /Natürliche 20/.test(buehne.querySelector('.wurf-summe').textContent));
+          await senden();
+          ja('  … abgeschickt gehen beide Würfe hinaus',
+             !!angesagt && angesagt.typ === 'bonus' && angesagt.art === 'angriff' && angesagt.was === 'Kriegshammer'
+             && angesagt.pruef === 'wurf' && JSON.stringify(angesagt.wuerfe.map(w => [w.nat, w.wurf])) === JSON.stringify([[12, 12 + bonusW], [20, 20 + bonusW]])
+             && (angesagt.zielIds || []).length === 1, JSON.stringify(angesagt));
+          ja('  … und es geht von vorn los', schrittJetzt() === 'was', schrittJetzt());
+          const nochmal = buehne.querySelector('.zuletzt-taste');
+          if (ja('  … „Noch einmal“ kennt den Kriegshammer', !!nochmal && /Kriegshammer/.test(nochmal.textContent))) {
+            nochmal.click(); await ruhe(80);
+            ja('  … und führt gleich zum Wurf, das Ziel steht schon', schrittJetzt() === 'ziel' && !!buehne.querySelector('.zug-ziel.an'));
+            knopfIn('Zurück').click(); await ruhe(60);
+            knopfIn('Zurück').click(); await ruhe(60);
           }
         }
-        // Heimlich und nur beschrieben: der Auswahlschritt fällt weg.
-        kachel('Aktion').click(); await ruhe(60);
+        // Heimlich und nur beschrieben: „Womit“ fällt weg.
         kachel('Nur beschreiben').click(); await ruhe(60);
-        ja('„Nur beschreiben“ überspringt die Auswahl', schritte().join(',') === 'typ,art,ziel', schritte().join(','));
-        knopfIn('Weiter').click(); await ruhe(80);
+        ja('„Nur beschreiben“ überspringt die Auswahl', schrittJetzt() === 'ziel'
+           && !buehne.querySelector('.schritt[data-schritt="womit"]') && !buehne.querySelector('.w20'));
+        ja('  … und will einen Satz', buehne.querySelector('.zug-fuss .btn-save').disabled);
         const schloss = buehne.querySelector('.an-geheim input');
         if (ja('Die Ansage hat das Schloss', !!schloss)) {
           schloss.click();
@@ -2470,8 +2524,7 @@
           setzA.call(tx, 'Ich schneide heimlich den Beutel ab.');
           tx.dispatchEvent(new Event('input', {bubbles: true}));
           await ruhe(60);
-          [...buehne.querySelectorAll('button')].find(b => /An die Spielleitung/.test(b.textContent)).click();
-          await ruhe(150);
+          await senden();
           ja('  … und die Ansage geht als geheim hinaus', !!angesagt && angesagt.geheim === true,
              JSON.stringify(angesagt));
         }
@@ -2488,25 +2541,22 @@
         }, extra)), buehne);
         ansageMit({}); await ruhe(80);
         ja('Vor der ersten Wahl gibt es nichts zu parken', !knopfIn('Für später'));
-        kachel('Aktion').click(); await ruhe(60);
         kachel('Angriff').click(); await ruhe(60);
-        buehne.querySelector('.zk-angriff').click(); await ruhe(40);
-        knopfIn('Weiter').click(); await ruhe(60);
+        buehne.querySelector('.zk-angriff').click(); await ruhe(60);
         ja('„Für später“ steht im Fuß', !!knopfIn('Für später'));
         const zielV = buehne.querySelector('.zug-ziel');
         if (zielV) { zielV.click(); await ruhe(40); }
         knopfIn('Für später').click(); await ruhe(60);
         ja('  … und legt die Ansage mit ihrem Schritt in den Vorrat',
-           !!geparkt && geparkt.was === 'Kriegshammer' && geparkt.schritt === 3
+           !!geparkt && geparkt.was === 'Kriegshammer' && geparkt.schritt === 2
            && (geparkt.zielIds || []).length === 1 && zuGemacht === 1, JSON.stringify(geparkt));
         ReactDOM.unmountComponentAtNode(buehne);
         ansageMit({entwurf: geparkt}); await ruhe(80);
         ja('Aus dem Vorrat geht es beim Ziel weiter',
-           schritte().join(',') === 'typ,art,wahl,ziel' && !!buehne.querySelector('.schritt.an[data-schritt="ziel"]'),
-           schritte().join(','));
+           schrittJetzt() === 'ziel' && !!buehne.querySelector('.w20'), schrittJetzt());
         ja('  … das Ziel ist noch angetippt', !!buehne.querySelector('.zug-ziel.an'));
-        knopfIn('Weiter').click(); await ruhe(60);
-        knopfIn('An die Spielleitung').click(); await ruhe(150);
+        await w20(7);
+        await senden();
         ja('  … und von dort abgeschickt', !!angesagt && angesagt.was === 'Kriegshammer' && angesagt.zielIds.length === 1,
            JSON.stringify(angesagt));
         ReactDOM.unmountComponentAtNode(buehne);
@@ -2519,7 +2569,7 @@
         ReactDOM.render(React.createElement(KampfSicht, {
           kampf: kampfDran, helden: [WB_HELD], eigeneIds: ['wb1'],
           tpOffen: true, eigenerHeld: WB_HELD, onAnsage: () => {}, onSchliessen: () => {},
-          vorrat: [{...geparkt, schritt: 4, weit: 4},
+          vorrat: [geparkt,
                    {id: 'e2', typ: 'bonus', art: 'gegenstand', was: 'Gibt es nicht', schritt: 4, weit: 4}],
           onVorratSenden: (e) => { ausVorrat = e; }, onVorratWeiter: (e) => { weiterVorrat = e; },
           onVorratWeg: () => {},
@@ -2528,11 +2578,11 @@
         const vz = [...buehne.querySelectorAll('.ks-vorrat .av-zeile')];
         if (ja('Das Kampffenster zeigt den Vorrat', vz.length === 2, String(vz.length))) {
           ja('  … wer dran ist, sieht es', /du bist dran/.test(buehne.querySelector('.ks-vorrat').textContent));
-          ja('  … der fertige Entwurf lässt sich abschicken', !!vz[0].querySelector('.av-senden'));
+          ja('  … der fertige Entwurf will nur noch gewürfelt werden', /Würfeln/.test((vz[0].querySelector('.av-senden') || {}).textContent || ''));
           ja('  … der verwaiste nicht, und er sagt warum',
              !vz[1].querySelector('.av-senden') && /nicht mehr im Bogen/.test(vz[1].textContent), vz[1].textContent);
           vz[0].querySelector('.av-senden').click(); await ruhe(40);
-          ja('  … „Abschicken“ gibt den Entwurf weiter', !!ausVorrat && ausVorrat.id === geparkt.id);
+          ja('  … ein Tipp darauf gibt den Entwurf weiter', !!ausVorrat && ausVorrat.id === geparkt.id);
           [...vz[1].querySelectorAll('button')].find(b => /Weiter/.test(b.textContent)).click(); await ruhe(40);
           ja('  … „Weiter“ öffnet ihn', !!weiterVorrat && weiterVorrat.id === 'e2');
         }
@@ -2543,7 +2593,7 @@
         const vollMit = (extra) => ReactDOM.render(React.createElement(KampfSicht, Object.assign({
           kampf: kampfDran, helden: [WB_HELD], eigeneIds: ['wb1'],
           tpOffen: true, eigenerHeld: WB_HELD, onAnsage: () => {}, onSchliessen: () => {},
-          vorrat: [{...geparkt, schritt: 4, weit: 4}], onVorratSenden: () => {}, onVorratWeiter: () => {},
+          vorrat: [geparkt], onVorratSenden: () => {}, onVorratWeiter: () => {},
           onVorratWeg: () => {}, voll: true, onVoll: () => {},
         }, extra || {})), buehne);
         vollMit(); await ruhe(100);
@@ -2632,11 +2682,11 @@
           ReactDOM.unmountComponentAtNode(buehne);
         }
 
-        // Eingebettet: kein Dialog, kein Kopf, und die Seitenspalte.
+        // Eingebettet: kein Dialog, kein Kopf, der Vorrat obenauf.
         let vonVorrat = null;
         ReactDOM.render(React.createElement(AnsageFenster, {
           held: WB_HELD, kampf: kampfDran, helden: [WB_HELD], runde: 2, setDefs: {},
-          eingebettet: true, vorrat: [{...geparkt, schritt: 4, weit: 4}],
+          eingebettet: true, vorrat: [geparkt],
           onAbbrechen: () => {}, onSenden: async () => null, onPlatz: () => null,
           onParken: () => {}, onLaden: () => {}, onEntwurfWeg: () => {},
           onVorratSenden: (e) => { vonVorrat = e; },
@@ -2644,15 +2694,12 @@
         await ruhe(80);
         ja('Die Ansage im Vollbild ist kein Dialog', !buehne.querySelector('.form-overlay')
            && !!buehne.querySelector('.zug-fenster.eingebettet') && !buehne.querySelector('.zug-kopf'));
-        const seite = buehne.querySelector('.ansage-seite');
-        if (ja('  … daneben die Spalte mit dem Überblick', !!seite)) {
-          ja('  … mit der Vorschau', !!seite.querySelector('.zug-vorschau'));
-          ja('  … mit dem Vorrat, der sich abschicken lässt', !!seite.querySelector('.av-zeile .av-senden'));
-          seite.querySelector('.av-zeile .av-senden').click(); await ruhe(40);
-          ja('  … und abschickt', !!vonVorrat && vonVorrat.id === geparkt.id);
-          ja('  … „Abbrechen“ gibt es dort nicht', ![...buehne.querySelectorAll('.zug-fuss button')]
-             .some(b => /Abbrechen|Fertig/.test(b.textContent)));
+        if (ja('  … mit dem Vorrat obenauf', !!buehne.querySelector('.ks-vorrat .av-senden'))) {
+          buehne.querySelector('.ks-vorrat .av-senden').click(); await ruhe(40);
+          ja('  … der sich von dort losschicken lässt', !!vonVorrat && vonVorrat.id === geparkt.id);
         }
+        ja('  … „Abbrechen“ gibt es dort nicht', ![...buehne.querySelectorAll('.zug-fuss button')]
+           .some(b => /Abbrechen|Schließen/.test(b.textContent)));
         ReactDOM.unmountComponentAtNode(buehne);
 
         // ── Ein Zauber mit Waffenangriff: Dröhnende Klinge ─────────
@@ -2661,26 +2708,20 @@
            range: 'Selbst (1,5 m)', duration: '1 Runde', prepared: true, waffenangriff: true,
            wirkung: {art: 'schaden', wuerfel: '1W8', schadensart: 'Schall', rettung: '', halb: false, zustaende: []}}]};
         ansageMit({held: heldKlinge, helden: [heldKlinge]}); await ruhe(80);
-        kachel('Aktion').click(); await ruhe(60);
         kachel('Zauber').click(); await ruhe(60);
         const klinge = [...buehne.querySelectorAll('.zk-zauber')].find(k => /Dröhnende Klinge/.test(k.textContent));
         if (ja('Die Dröhnende Klinge steht im Zauberbuch', !!klinge)) {
           klinge.click(); await ruhe(60);
-          const mw = buehne.querySelector('.zug-mitwaffe');
-          ja('  … und fragt nach der Waffe dazu', !!mw);
-          ja('  … die Waffe ist schon gewählt', !!(mw && mw.querySelector('.zk.an')));
-          ja('  … mit dem Schaden von Waffe und Zauber', !!mw && /1W8\s*\+\s*3/.test(mw.textContent) && /1W8\b/.test(mw.textContent),
-             mw && mw.textContent);
-          mw.querySelector('.zk.an').click(); await ruhe(40);
-          ja('  … ohne Waffe geht es nicht weiter', knopfIn('Weiter').disabled);
-          buehne.querySelector('.zug-mitwaffe .zk').click(); await ruhe(40);
-          knopfIn('Weiter').click(); await ruhe(60);
-          knopfIn('Weiter').click(); await ruhe(60);
-          ja('  … die Vorschau nennt die Waffe', /Dröhnende Klinge\s*mit Kriegshammer/.test(buehne.querySelector('.zug-vorschau').textContent),
-             buehne.querySelector('.zug-vorschau').textContent);
-          knopfIn('An die Spielleitung').click(); await ruhe(150);
-          ja('  … und die Ansage trägt sie', !!angesagt && angesagt.art === 'zauber'
-             && angesagt.was === 'Dröhnende Klinge' && angesagt.waffe === 'Kriegshammer', JSON.stringify(angesagt));
+          const mw = buehne.querySelector('.womit-waffe');
+          ja('  … und fragt nach der Waffe dazu', !!mw && !!mw.querySelector('.womit-taste.an')
+             && /Kriegshammer/.test(mw.textContent), mw && mw.textContent);
+          ja('  … gewürfelt wird mit ihr', !!buehne.querySelector('.w20') && /\+/.test(buehne.querySelector('.wurf-bonus').textContent));
+          buehne.querySelector('.zug-ziel').click(); await ruhe(40);
+          await senden();
+          ja('  … und die Ansage trägt sie, auch ohne Zahl', !!angesagt && angesagt.art === 'zauber'
+             && angesagt.was === 'Dröhnende Klinge' && angesagt.waffe === 'Kriegshammer'
+             && angesagt.wuerfe[0].wurf === null, JSON.stringify(angesagt));
+          ja('  … ein Zaubertrick kostet keinen Platz', !!angesagt && angesagt.bezahlt === 0);
         }
         ReactDOM.unmountComponentAtNode(buehne);
 
@@ -2691,42 +2732,80 @@
             {id: 'f9', name: 'Göttliches Niederstrecken', source: 'Paladin 2', description: 'Bei einem Treffer.',
              effects: [], effectsActive: true, beiTreffer: true, platz: true,
              wirkung: {art: 'schaden', wuerfel: '2W8', schadensart: 'Gleißend', proGrad: '1W8', hoechstens: '5W8'}}]};
-        ansageMit({held: heldPala, helden: [heldPala]}); await ruhe(80);
-        kachel('Aktion').click(); await ruhe(60);
-        kachel('Zauber').click(); await ruhe(60);
-        [...buehne.querySelectorAll('.zk-zauber')].find(k => /Dröhnende Klinge/.test(k.textContent)).click();
-        await ruhe(60);
-        const smiteK = [...buehne.querySelectorAll('.zug-dazu .dazu-knopf')].find(b => /Niederstrecken/.test(b.textContent));
+        // Getroffen: jetzt erst kommt das Niederstrecken dazu.
+        const zugListe = [{id: 'held-wb1', art: 'held', charId: 'wb1', name: heldPala.name, hp: 31, hpMax: 44, ac: 18},
+                          {id: 'g-ork', art: 'gegner', name: 'Ork', hp: 40, hpMax: 40, ac: 13, flags: ['Resistenz: Schall']}];
+        const palaOffen = {...angesagt, id: 'an-pala', charId: 'wb1', runde: 2, phase: 'offen', teile: [], dazu: [],
+          zielIds: ['g-ork'], ziele: ['Ork'], wuerfe: [{id: 'g-ork', ziel: 'Ork', wurf: 19, nat: 12, u: ''}]};
+        const setzZ = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        const tippZ = (feld, wert) => { setzZ.call(feld, String(wert)); feld.dispatchEvent(new Event('input', {bubbles: true})); };
+        let gefolgt = null, zurueckAn = null;
+        const laufMit = (a) => ReactDOM.render(React.createElement(AnsageLauf, {
+          key: a.phase, a, held: heldPala, setDefs: [], karte: null,
+          onFolge: (x, f) => { gefolgt = f; return Promise.resolve(); }, onZurueck: (x) => { zurueckAn = x; }, onWeg: () => {}}), buehne);
+        laufMit(palaOffen); await ruhe(80);
+        ja('Nach der Ansage wartet die Karte auf die Spielleitung', /Trifft das\?/.test(buehne.textContent) && !buehne.querySelector('.sf'));
+        knopfIn('Zurücknehmen').click(); await ruhe(40);
+        ja('  … bis dahin lässt sie sich zurücknehmen', !!zurueckAn && zurueckAn.id === 'an-pala');
+        laufMit({...palaOffen, phase: 'fertig', wuerfe: [{...palaOffen.wuerfe[0], u: 'daneben'}]}); await ruhe(80);
+        ja('  … daneben heißt daneben, und es fragt nach nichts', /Daneben/.test(buehne.textContent) && !buehne.querySelector('.sf'));
+        laufMit({...palaOffen, phase: 'schaden', wuerfe: [{...palaOffen.wuerfe[0], u: 'krit'}]}); await ruhe(80);
+        ja('  … ein Krit verdoppelt die Würfel', /Kritischer Treffer/.test(buehne.textContent) && /2W8/.test(buehne.querySelector('.sf').textContent),
+           buehne.textContent);
+        ReactDOM.unmountComponentAtNode(buehne);
+        laufMit({...palaOffen, phase: 'schaden', wuerfe: [{...palaOffen.wuerfe[0], u: 'treffer'}]}); await ruhe(80);
+        const smiteK = [...buehne.querySelectorAll('.sf-dazu')].find(b => /Niederstrecken/.test(b.textContent));
         if (ja('Bei Treffer steht Göttliches Niederstrecken zur Wahl', !!smiteK)) {
+          ja('  … melden geht erst mit einer Zahl', buehne.querySelector('.lauf-melden').disabled);
           smiteK.click(); await ruhe(60);
-          const g4 = [...buehne.querySelectorAll('.dazu-grade .zug-grad-taste')].find(b => b.textContent.trim().startsWith('4'));
-          ja('  … mit den Graden, für die es Plätze gibt', !!g4
-             && buehne.querySelectorAll('.dazu-grade .zug-grad-taste').length === 4);
-          g4.click(); await ruhe(60);
-          ja('  … und der Würfel steigt auf 5W8', /5W8/.test(buehne.querySelector('.dazu-zeile.an').textContent),
-             buehne.querySelector('.dazu-zeile.an').textContent);
-          knopfIn('Weiter').click(); await ruhe(60);
-          const zielP = buehne.querySelector('.zug-ziel');
-          if (zielP) { zielP.click(); await ruhe(40); }
-          knopfIn('Weiter').click(); await ruhe(60);
-          ja('  … die Vorschau nennt es', /Göttliches Niederstrecken · 4\. Grad \(5W8\) — bei Treffer/
-             .test(buehne.querySelector('.zug-vorschau').textContent), buehne.querySelector('.zug-vorschau').textContent);
-          knopfIn('An die Spielleitung').click(); await ruhe(150);
-          ja('  … und die Ansage trägt es samt Grad',
-             !!angesagt && JSON.stringify(angesagt.dazu) === JSON.stringify([{was: 'Göttliches Niederstrecken', grad: 4}]),
-             JSON.stringify(angesagt));
-          ja('  … ein Zaubertrick kostet keinen Platz', !!angesagt && angesagt.bezahlt === 0);
+          const grade = [...buehne.querySelectorAll('.sf-grade .zug-grad-taste')];
+          ja('  … mit den Graden, für die es Plätze gibt', grade.length === 4, String(grade.length));
+          grade[3].click(); await ruhe(60);
+          ja('  … und der Würfel steigt auf 5W8', /5W8/.test(buehne.querySelector('.sf-teil.dazu').textContent),
+             buehne.querySelector('.sf-teil.dazu').textContent);
+          const felder = [...buehne.querySelectorAll('.sf-zahl')];
+          ja('  … Waffe, Zauber und Niederstrecken je ein Feld', felder.length === 3, String(felder.length));
+          for (const [i, n] of [7, 5, 22].entries()) { tippZ([...buehne.querySelectorAll('.sf-zahl')][i], n); await ruhe(40); }
+          ja('  … der Knopf nennt die Summe', /34 Schaden melden/.test(buehne.querySelector('.lauf-melden').textContent),
+             buehne.querySelector('.lauf-melden').textContent);
+          buehne.querySelector('.lauf-melden').click(); await ruhe(80);
+          ja('  … und gemeldet wird je Teil, samt Grad', !!gefolgt
+             && JSON.stringify(gefolgt.dazu) === JSON.stringify([{was: 'Göttliches Niederstrecken', grad: 4}])
+             && JSON.stringify(gefolgt.wuerfe[0].teile.map(t => t.wert)) === JSON.stringify([7, 5, 22]), JSON.stringify(gefolgt));
         }
         ReactDOM.unmountComponentAtNode(buehne);
 
-        // Bei der Spielleitung: der Schaden in drei Teilen, je Art gemindert.
-        const paladinAnsage = {...angesagt, id: 'an-pala', charId: heldPala.id};
-        const zugListe = [{id: 'held-wb1', art: 'held', charId: 'wb1', name: heldPala.name, hp: 31, hpMax: 44, ac: 18},
-                          {id: 'g-ork', art: 'gegner', name: 'Ork', hp: 40, hpMax: 40, ac: 13, flags: ['Resistenz: Schall']}];
+        // Dieselbe Ansage bei der Spielleitung: ein Tipp ist das Urteil.
+        const urteile = [], eintraege = [];
+        const karteMit = (a) => ReactDOM.render(React.createElement(AnsageKarte, {
+          key: a.id + a.phase, a, held: heldPala, t: zugListe[0], liste: zugListe, karte: null, setDefs: [], klassen: [],
+          onUrteil: (x, w) => urteile.push(w), onEintragen: (x, g, us) => eintraege.push({x, g, us}),
+          onOeffnen: () => {}, onWeg: () => {}}), buehne);
+        karteMit(palaOffen); await ruhe(80);
+        ja('Die Spielleitung sieht den Wurf neben der Rüstungsklasse', /19\s*gegen RK 13/.test(buehne.textContent), buehne.textContent);
+        ja('  … und was er nahelegt, leuchtet', /Treffer/.test((buehne.querySelector('.ak-taste.rat') || {}).textContent || ''));
+        buehne.querySelector('.ak-taste.ja').click(); await ruhe(60);
+        ja('  … „Treffer“ fragt den Spieler nach dem Schaden', JSON.stringify(urteile) === JSON.stringify([{urteile: {0: 'treffer'}, phase: 'schaden'}]),
+           JSON.stringify(urteile));
+        buehne.querySelector('.ak-taste.nein').click(); await ruhe(60);
+        ja('  … „Daneben“ trägt gleich ein, ohne Schaden und ohne Platz', eintraege.length === 1 && eintraege[0].us[0] === 'daneben'
+           && !eintraege[0].g.treffer.length && !eintraege[0].g.plaetze.length, JSON.stringify(eintraege.map(e => [e.us, e.g.treffer.length])));
+        const paladinAnsage = {...palaOffen, phase: 'bereit', dazu: (gefolgt || {}).dazu || [],
+          wuerfe: [{...palaOffen.wuerfe[0], u: 'treffer', teile: (((gefolgt || {}).wuerfe || {})[0] || {}).teile || []}]};
+        karteMit(paladinAnsage); await ruhe(80);
+        ja('  … ist der Schaden da, steht fertig gerechnet da, was der Ork verliert', /Ork\s*−31/.test(buehne.querySelector('.ak-folgen').textContent),
+           buehne.querySelector('.ak-folgen').textContent);
+        knopfIn('Eintragen').click(); await ruhe(60);
+        const letzter = eintraege[eintraege.length - 1];
+        ja('  … ein Tipp trägt ein, samt dem Platz vom 4. Grad', eintraege.length === 2 && letzter.g.treffer[0].n === 31
+           && JSON.stringify(letzter.g.plaetze) === JSON.stringify([{charId: 'wb1', grad: 4}]), JSON.stringify(letzter && letzter.g.plaetze));
+        ReactDOM.unmountComponentAtNode(buehne);
+
+        // Und wer mehr ändern will, öffnet das Zugfenster — vorausgefüllt.
         let zugGebaut = null;
         ReactDOM.render(React.createElement(ZugFenster, {
           t: zugListe[0], liste: zugListe, helden: [heldPala], setDefs: [], klassen: [], runde: 2, bisher: [],
-          ansage: {...paladinAnsage, zielIds: ['g-ork'], ziele: ['Ork']}, ansagen: [],
+          ansage: paladinAnsage,
           onAbbrechen: () => {}, onAnwenden: (g) => { zugGebaut = g; },
         }), buehne);
         await ruhe(120);
@@ -2739,13 +2818,7 @@
           ja('  … die Resistenz des Orks gegen Schall ist vorgewählt',
              teilZeilen()[1].querySelector('.zug-teil-mind').value === 'res'
              && teilZeilen()[0].querySelector('.zug-teil-mind').value === '');
-          const setzI = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
-          const tippe = (feld, wert) => { setzI.call(feld, String(wert)); feld.dispatchEvent(new Event('input', {bubbles: true})); };
-          tippe(teilZeilen()[0].querySelector('.zug-zahl'), 7);
-          tippe(teilZeilen()[1].querySelector('.zug-zahl'), 5);
-          tippe(teilZeilen()[2].querySelector('.zug-zahl'), 22);
-          await ruhe(80);
-          ja('  … und rechnet: 7 + 5 ½ + 22 = 31',
+          ja('  … was der Spieler gemeldet hat, steht schon drin: 7 + 5 ½ + 22 = 31',
              (buehne.querySelector('.zug-teil-summe .zug-ergebnis') || {}).textContent === '31',
              (buehne.querySelector('.zug-teil-summe') || {}).textContent);
           ja('  … im Protokoll stehen die Teile',

@@ -48,7 +48,7 @@ const alle = fs.readdirSync(ordner).filter(f => f.endsWith('-test.js')).sort();
 // aussieht, und nicht wie das Alphabet.
 const BEREICHE = [
   {name: 'Abenteuerplaner', passt: (f) => /^planer-/.test(f) || f === 'bruecke-test.js'},
-  {name: 'Kampf und Karte', passt: (f) => /^(karte|import|kopieren|gegner|rueck)/.test(f)},
+  {name: 'Kampf und Karte', passt: (f) => /^(ansage|karte|import|kopieren|gegner|rueck|zauberplatz|zug)/.test(f)},
   {name: 'Taverne',         passt: (f) => /^(arena|auge|buch|glueck|hut|walzen)-/.test(f)},
   {name: 'Der Bogen',       passt: (f) => /^(anhang|assistent|bogentext|heldtext|laden|mensch|nsc|rast)-/.test(f)},
   {name: 'Das Gerüst',      passt: () => true},

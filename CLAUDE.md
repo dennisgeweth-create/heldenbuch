@@ -15,6 +15,7 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 | ↳ `2b-gegner.jsx` | Gegnersammlung und Begegnungen der Spielleitung |
 | ↳ `2c-kampf.jsx` | Kampftracker: Aufstellung, Runden, Todesrettungswürfe |
 | ↳ `2c2-karte.jsx` | Kampfkarte — Raster, Gelände, Figuren, Sicht, Textblock und sein Leser |
+| ↳ `2c3-ansage.jsx` | **Die Ansage**: der Weg vom Wurf bis zum Eintrag. Phasen `offen` → `schaden` → `bereit` → `fertig`; zwischen `══ Die Rechnung` und `══ Ende der Rechnung` steht reine Rechnung (`zugBauen` — auch für das Zugfenster —, `ansagePruefung`, `urteilVorschlag`, `zugAusAnsage`), darunter `AnsageZeile` (überall dieselbe) und `AnsageKarte` (Spielleitung). Server: `kampf_eintrag` (ansagen, `folge`, `zurueck`), `kampf_urteil` (nur Spielleitung). Rüstungsklasse und Resistenz gehen nie an Spieler |
 | ↳ `2d-chronik.jsx` | Kalender und Ereignisse der Spielleitung |
 | ↳ `2e-abenteuer.jsx` | Einstellungen eines Abenteuers (nur im DM-Modus) |
 | ↳ `2f-automat.jsx` | Taverne: Halle, Fenster, Beutel je Held, Automat |
@@ -28,6 +29,8 @@ D&D-5e-Charakterverwaltung. Läuft ohne Framework-Toolchain: React aus
 | ↳ `2f9-arena.jsx` | „Klinge und Hörner“ — klebende Wilds in zehn Freispielen |
 | ↳ `2fa-auge.jsx` | „Das Wachsame Auge“ — Wild füllt die Walze und veredelt die Tafel |
 | ↳ `2fb-hut.jsx` | „Der Hut des Gauklers“ — kein Freispiel; der Hut auf Walze 3 macht ein oder zwei Bilder zu Wilds |
+| ↳ `2g-kampfsicht.jsx` | Der Kampf, wie ihn die Spieler sehen: die Reihe, im Vollbild daneben Ansage und Bogen |
+| ↳ `2g2-ansage.jsx` | **Der Spieler sagt an**: Was → Womit → Ziel & Wurf (W20 zum Antippen); danach die Laufkarte mit dem Urteil und den Schadensfeldern (`AnsageLauf`, `SchadenFelder`), der Vorrat (`hb_ansage_vorrat`) und „Noch einmal“ (`hb_ansage_zuletzt`) |
 | ↳ `2h-proben.jsx` | Proben auf Ansage — Balken und Ansagefenster |
 | ↳ `2i-beute.jsx` | Beute — hinlegen, nehmen, in die Bögen eintragen |
 | ↳ `2j-laden.jsx` | Laden — Auslage (auch als Liste einfügbar), kaufen, verkaufen |

@@ -30,8 +30,15 @@ legendäre Aktionen, Reaktionen, alles, was nicht auf seinen Zug wartet;
 der Unterbrochene bleibt „am Zug" und ist danach wieder dran.
 
 Die Spieler **sagen an**, was sie vorhaben (Aktion · Bonusaktion ·
-Reaktion, mit Ziel und Zauberrang). Die Spielleitung sieht diese Ansagen
-und trägt dann ein, was daraus wurde.
+Reaktion, mit Ziel und Zauberrang) — bei einem Angriff gleich mit dem
+Wurf zum Treffen. Die Spielleitung sieht ihn neben der Rüstungsklasse und
+sagt Treffer, daneben oder kritisch. Nach einem Treffer meldet der Spieler
+den Schaden, je Art getrennt, und legt dazu, was erst dann dazukommt
+(Göttliches Niederstrecken samt Zauberplatz). Bei einem Rettungswurf
+kommt der Schaden sofort, und die Spielleitung sagt, wer bestanden hat.
+Ein letzter Griff trägt alles ein; Resistenz und halber Schaden sind dann
+schon gerechnet. Die Rüstungsklasse und was ein Gegner aushält, sehen die
+Spieler nie.
 
 **Gewürfelt wird am Tisch, nicht im Programm.** Der Tracker rechnet
 nichts aus und entscheidet nichts. Er hält fest, was passiert ist, und

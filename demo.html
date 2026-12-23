@@ -132,7 +132,7 @@
       'apiDeleteChar', 'apiDeleteItem', 'apiItemUebergeben', 'apiDmDeleteEncounter', 'apiDmDeleteEnemy',
       'apiDmImportEnemies', 'apiDmLoad', 'apiDmLoadChronik', 'apiDmLoadEncounters',
       'apiDmLoadEnemies', 'apiDmSaveChronik', 'apiDmSaveEncounter', 'apiDmSaveEnemy',
-      'apiDmSaveLibrary', 'apiGruppeNeu', 'apiKampfAnsage', 'apiKampfAnsagen',
+      'apiDmSaveLibrary', 'apiGruppeNeu', 'apiKampfAnsage', 'apiKampfFolge', 'apiKampfUrteil', 'apiKampfAnsagen',
       'apiKampfSetzen', 'apiKontoListe', 'apiKontoLoeschen', 'apiKontoNeu',
       'apiKontoReset', 'apiLoadLogs', 'apiLogFrist', 'apiBilderAufraeumen', 'apiLogin', 'apiLogout',
       'apiMeineDaten', 'apiMitglieder', 'apiPassAendern', 'apiPoll', 'apiPuls', 'apiLoadSeit', 'apiAnhangStueck',
@@ -186,18 +186,55 @@
       window.apiLoadChars = function () {
         return Promise.resolve({
           chars: d.helden, library: d.bibliothek,
-          owners: {}, adv_dms: {}, rev: 1, poll_token: null, log_tage: 30
+          owners: {'h-brunhilde': d.konto.id, 'h-alvara': d.konto.id}, adv_dms: {}, rev: 1, poll_token: null, log_tage: 30
         });
       };
       // Fund und Kampf kommen im Spiel über dieselben zwei Fragen, die
-      // die Anwendung ohnehin im Takt stellt. Hier antworten sie jedes
-      // Mal gleich — deshalb bewegt sich nichts, und genau das ist der
-      // Sinn einer Vorführung.
+      // die Anwendung ohnehin im Takt stellt. Der Fund antwortet hier jedes
+      // Mal gleich. Im Kampf sitzt eine kleine Spielleitung: wer ansagt,
+      // bekommt nach einem Augenblick sein Urteil (ab 13 trifft es) und
+      // sieht den gemeldeten Schaden eingetragen.
       window.apiBeuteStand = function () {
         return Promise.resolve({beute: d.beute, stand: 1});
       };
       window.apiKampfStand = function () {
-        return Promise.resolve({kampf: d.kampf, stand: 1});
+        return Promise.resolve({kampf: JSON.parse(JSON.stringify(d.kampf)), stand: kampfStand});
+      };
+      var kampfStand = 1;
+      // Der Puls meldet, dass sich im Kampf etwas getan hat — sonst sähe
+      // man es erst mit dem langsamen Takt.
+      window.apiPuls = function () { return Promise.resolve({staende: {kampf: kampfStand}}); };
+      d.kampf.ansagen = d.kampf.ansagen || [];
+      var spaeter = function (a, f) { setTimeout(function () { f(a); kampfStand++; }, 1400); };
+      var hatWert = function (a) { return a.teile.length || a.wuerfe.some(function (w) { return (w.teile || []).length; }); };
+      var urteilen = function (a) {
+        a.wuerfe.forEach(function (w) {
+          w.u = a.pruef === 'rettung' ? (Math.random() < 0.6 ? 'misslungen' : 'bestanden')
+            : w.nat === 20 ? 'krit' : w.nat === 1 || (w.wurf !== null && w.wurf < 13) ? 'daneben' : 'treffer';
+        });
+        var trifft = a.wuerfe.some(function (w) { return w.u !== 'daneben' && w.u !== 'bestanden'; });
+        a.phase = trifft && a.wert && !hatWert(a) ? 'schaden' : 'fertig';
+      };
+      window.apiKampfAnsage = function (url, code, adv, charId, ansage) {
+        var a = JSON.parse(JSON.stringify(ansage));
+        a.id = 'demo' + (++kampfStand); a.charId = charId; a.runde = d.kampf.runde;
+        a.wuerfe.forEach(function (w) { w.u = ''; });
+        a.phase = a.pruef ? 'offen' : a.wert && !a.teile.length ? 'schaden' : 'bereit';
+        d.kampf.ansagen.push(a);
+        if (a.phase === 'offen') spaeter(a, urteilen);
+        if (a.phase === 'bereit') spaeter(a, function () { a.phase = 'fertig'; });
+        return Promise.resolve({ansage: JSON.parse(JSON.stringify(a))});
+      };
+      window.apiKampfFolge = function (url, code, adv, charId, id, was) {
+        var l = d.kampf.ansagen, a = l.find(function (x) { return x.id === id; });
+        kampfStand++;
+        if (!a) return Promise.reject(new Error('Diese Ansage gibt es nicht mehr.'));
+        if (was.zurueck) { l.splice(l.indexOf(a), 1); return Promise.resolve({ansage: a}); }
+        if (was.folge.teile) a.teile = was.folge.teile;
+        a.dazu = was.folge.dazu || a.dazu;
+        Object.keys(was.folge.wuerfe || {}).forEach(function (i) { a.wuerfe[i].teile = was.folge.wuerfe[i].teile; });
+        if (a.phase === 'schaden') { a.phase = 'bereit'; spaeter(a, function () { a.phase = 'fertig'; }); }
+        return Promise.resolve({ansage: JSON.parse(JSON.stringify(a))});
       };
 
       // ── Der erste Blick auf dem Telefon ──

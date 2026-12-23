@@ -146,9 +146,14 @@
     // Spielleitung schreibt ihn, alle anderen lesen die Fassung, aus der
     // die Zahlen der Gegner heraus sind. "seit" spart die Antwort, wenn
     // sich seit dem letzten Blick nichts getan hat.
-    const apiKampfSetzen = (url, code, advId, kampf, dazu) => apiRequest(url, 'kampf_setzen', { code, adv_id: advId, kampf, ...(dazu || {}) });
+    const apiKampfSetzen = (url, code, advId, kampf) => apiRequest(url, 'kampf_setzen', { code, adv_id: advId, kampf });
     const apiKampfStand  = (url, code, advId, seit)       => apiRequest(url, 'kampf_stand',  { code, adv_id: advId, seit });
     const apiKampfAnsage  = (url, code, advId, charId, ansage) => apiRequest(url, 'kampf_eintrag', { code, adv_id: advId, char_id: charId, ansage });
+    // Zu einer Ansage, die schon da ist: der Spieler reicht den Schaden nach
+    // ({folge: {teile, wuerfe, dazu}}) oder nimmt sie zurück ({zurueck: true}),
+    // die Spielleitung spricht ihr Urteil ({urteile, phase} oder {weg: true}).
+    const apiKampfFolge  = (url, code, advId, charId, ansageId, was) => apiRequest(url, 'kampf_eintrag', { code, adv_id: advId, char_id: charId, ansage_id: ansageId, ...was });
+    const apiKampfUrteil = (url, code, advId, ansageId, was) => apiRequest(url, 'kampf_urteil', { code, adv_id: advId, ansage_id: ansageId, ...was });
     const apiKampfAnsagen = (url, code, advId)                 => apiRequest(url, 'kampf_stand',   { code, adv_id: advId, nur: 'ansagen' });
     // ── Die Beute ───────────────────────────────────────────────
     const apiBeuteSetzen = (url, code, pass, advId, beute) =>

@@ -17,7 +17,8 @@ const ankAn = () => { try { return localStorage.getItem(ANK_MERKER) !== 'aus'; }
 const ankSetzen = (an) => { try { localStorage.setItem(ANK_MERKER, an ? 'an' : 'aus'); } catch (e) {} };
 
 // Wie lange jede läuft — so lange wie ihre Animation im Stylesheet.
-const ANK_DAUER = {post: 2700, kampf: 2500, zug: 2300, probe: 2400, rast: 2700, beute: 2500, laden: 2400};
+const ANK_DAUER = {post: 2700, kampf: 2500, zug: 2300, probe: 2400, rast: 2700, beute: 2500, laden: 2400,
+  treffer: 1500, krit: 1900, daneben: 1300};
 
 // Wer zuhört: die Bühne. Ein kleiner Verteiler statt eines Zustands in
 // der App, damit jede Stelle ankündigen kann, ohne etwas durchzureichen.
@@ -31,7 +32,7 @@ const ankuendigen = (art, text, unter, erzwingen) => {
   ankHoerer.forEach(f => f(a));
 };
 // Wichtiges zuerst: der Kampf vor dem Zug, der Zug vor der Probe …
-const ANK_RANG = {kampf: 0, zug: 1, probe: 2, rast: 3, post: 4, beute: 5, laden: 6};
+const ANK_RANG = {krit: -1, treffer: -1, daneben: -1, kampf: 0, zug: 1, probe: 2, rast: 3, post: 4, beute: 5, laden: 6};
 
 // ── Die Bilder ──────────────────────────────────────────────────
 const ankIcon = (name) => (window.HB_IKONEN ? window.HB_IKONEN.react(name) : null);
@@ -83,6 +84,10 @@ const ANK_BILD = {
     </div>
   ),
   laden: () => <div className="ank-symbol ank-schwingen">{ankIcon('laden')}</div>,
+  // Das Urteil der Spielleitung: kurz, damit gleich gewürfelt wird.
+  treffer: () => <div className="ank-hieb"><div className="ank-symbol ank-schlag">{ankIcon('klinge')}</div></div>,
+  krit: () => <div className="ank-hieb doppelt"><div className="ank-symbol ank-schlag">{ankIcon('klinge')}</div></div>,
+  daneben: () => <div className="ank-symbol ank-vorbei">{ankIcon('klinge')}</div>,
 };
 
 // ── Die Bühne ───────────────────────────────────────────────────
@@ -134,6 +139,9 @@ const ANK_PROBEN = [
   ['post', 'Neue Post', 'von Ilvara'],
   ['kampf', 'Kampf!', 'Würfelt Initiative'],
   ['zug', 'Du bist am Zug', 'Brunhilde'],
+  ['treffer', 'Treffer!', 'Langschwert → Ork'],
+  ['krit', 'Kritischer Treffer!', 'Langschwert → Ork'],
+  ['daneben', 'Daneben', 'Langschwert'],
   ['probe', 'Probe', 'Wahrnehmung · SG 13'],
   ['rast', 'Lange Rast', 'Die Nacht im Schilf am Fluss'],
   ['beute', 'Beute liegt bereit', 'Truhe des Wirts'],

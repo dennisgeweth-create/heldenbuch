@@ -216,7 +216,7 @@ const protokollZeile = (e, mitZahlen) => {
     case 'verbrauch': return '   ' + e.was + (e.ladung ? ': eine Ladung verbraucht' : ' verbraucht')
                             + (e.rest === undefined || e.rest === null ? '' : ' · noch ' + e.rest);
     case 'wurf':     return '   ' + (e.was ? e.was + ' → ' : '') + e.ziel + ': '
-                            + (e.treffer ? 'Treffer' : 'daneben')
+                            + (e.treffer ? (e.krit ? 'kritischer Treffer' : 'Treffer') : 'daneben')
                             + (e.wurf !== '' && e.wurf != null ? ' (' + e.wurf + ' gegen RK ' + e.ac + ')' : '');
     // Die Teile stehen da, sobald es mehr als einen gibt oder einer
     // gemindert ist: „31 Schaden (7 Wucht + 2 Schall ½ + 22 Gleißend)“.
@@ -666,7 +666,13 @@ const aktionsStand = (held, wahl) => {
   // Feldern — ohne Grad, der Wurf bleibt, wie er dasteht.
   const mitWirkung = wahl.art === 'zauber' || wahl.art === 'gegenstand' || wahl.art === 'merkmal';
   const verknuepft = wahl.art === 'merkmal' ? merkmalZauber(held, gegenstand) : null;
-  const quelleWirkung = verknuepft ? verknuepft.wirkung : (gegenstand && gegenstand.wirkung);
+  // Traegt der Zauber keine eingetragene Wirkung, wird sie aus seinem Text
+  // gelesen — Wuerfel, Schadensart, Rettungswurf. Die Zustaende nicht: die
+  // haengten sich sonst ungefragt an die Ziele.
+  const traegt = verknuepft || gegenstand;
+  const quelleWirkung = !traegt ? null : hatWirkung(traegt.wirkung) ? traegt.wirkung
+    : ((wahl.art === 'zauber' || verknuepft) && traegt.description)
+      ? {...wirkungAusText(traegt.description, traegt.damageTags), zustaende: []} : null;
   const wirkung = (mitWirkung && gegenstand && hatWirkung(quelleWirkung))
     ? quelleWirkung : null;
   const grad = wahl.grad || grundGrad;
@@ -682,11 +688,12 @@ const aktionsStand = (held, wahl) => {
   // auch dem, der zu einem Zauber gehoert. Gefunden ueber den Namen, wie
   // alles in der Wahl.
   const mitTreffer = (wahl.art === 'angriff' && !!gegenstand) || (mitWaffe && !!waffe);
-  const dazu = !mitTreffer ? [] : (wahl.dazu || []).map(d => {
-    const f = ((held && held.features) || []).find(x => (x.name || '') === (d && d.was) && merkmalBeiTreffer(x));
-    if (!f) return null;
-    const g = f.platz ? Math.max(1, Math.min(9, Math.round(+d.grad || 1))) : 0;
-    return {f, was: f.name, grad: g, wurf: merkmalWurf(f, g), art: (f.wirkung || {}).schadensart || ''};
+  const moeglich = mitTreffer && (wahl.dazu || []).length ? trefferDazu(held) : [];
+  const dazu = (mitTreffer ? wahl.dazu || [] : []).map(d => {
+    const m = moeglich.find(x => x.was === (d && d.was));
+    if (!m) return null;
+    const g = m.platz ? Math.max(m.abGrad, Math.min(9, Math.round(+d.grad || m.abGrad))) : 0;
+    return {f: m.f, platz: m.platz, was: m.was, grad: g, wurf: m.wurf(g), art: m.art};
   }).filter(Boolean);
   return {quelle, gegenstand, grundGrad: ohneGrad ? 0 : grundGrad, wirkung,
           grad: ohneGrad ? 0 : grad, verknuepft, mitWaffe, waffe, mitTreffer, dazu,
@@ -698,6 +705,10 @@ const aktionsStand = (held, wahl) => {
 // gewaehlt ist: die Waffe, der Wurf des Zaubers oder Merkmals, und was bei
 // Treffer dazukommt. Die Art steht schon da, den Wert traegt die
 // Spielleitung ein. Ohne alles bleibt ein Teil ohne Namen.
+const dazuPlatz = (dazu, i) => {
+  const n = dazu.slice(0, i).filter(x => x.was === dazu[i].was).length;
+  return 'dazu:' + dazu[i].was + (n ? ':' + n : '');
+};
 const schadensVorlage = (stand, art, werte) => {
   const {gegenstand, wirkung, wurf, waffe, mitWaffe, dazu, verknuepft} = stand || {};
   const teile = [];
@@ -708,7 +719,9 @@ const schadensVorlage = (stand, art, werte) => {
     teile.push({k: 'wirkung', quelle: (verknuepft || gegenstand || {}).name || '',
       art: wirkung.schadensart || '', wurf: wurf || wirkung.wuerfel});
   }
-  (dazu || []).forEach(d => teile.push({k: 'dazu:' + d.was,
+  // Dasselbe zweimal — beide Hiebe sitzen, beide mit Niederstrecken —
+  // braucht zwei Plaetze: dazu:Name und dazu:Name:1.
+  (dazu || []).forEach((d, i) => teile.push({k: dazuPlatz(dazu, i),
     quelle: d.was + (d.grad ? ' · ' + d.grad + '. Grad' : ''), art: d.art, wurf: d.wurf}));
   if (!teile.length) teile.push({k: 'grund', quelle: gegenstand ? (gegenstand.name || '') : '',
     art: (wirkung && wirkung.schadensart) || (gegenstand && gegenstand.damageType) || '', wurf: wurf || ''});
@@ -1017,8 +1030,57 @@ const ZugKarte = ({ art, g, held, werte, an, abseits, onWaehlen }) => {
   );
 };
 
-// teil: 'alles' — Art, Auswahl, Grad (das Zugfenster der Spielleitung);
-// 'liste' — nur Auswahl und Grad (der dritte Schritt der Ansage).
+// Die Grade, auf denen etwas bei Treffer dazukommen kann, und der, mit
+// dem es anfaengt: der kleinste, fuer den noch ein Platz frei ist.
+const dazuGrade = (held, m) => {
+  if (!m.platz) return [];
+  const slots = (held && held.spellSlots) || {};
+  const l = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(g => g >= m.abGrad
+    && (+(slots[g] || slots[String(g)] || {}).max || 0) > 0);
+  return l.length ? l : [m.abGrad];
+};
+const dazuStartGrad = (held, m) => {
+  const l = dazuGrade(held, m);
+  return l.find(g => zauberplatzFrei((held || {}).spellSlots, g) > 0) || l[0] || 0;
+};
+
+// Der Gradwaehler: er rechnet den Wurf hoch und sagt, welcher Platz
+// abgehakt wird. Nur bei Zaubern, die ueberhaupt einen kosten.
+const GradWahl = ({ held, wahl, setWahl }) => {
+  const {gegenstand, grundGrad, grad, wurf} = aktionsStand(held, wahl);
+  if (wahl.art !== 'zauber' || !gegenstand || !grundGrad) return null;
+  const plaetze = (held && held.spellSlots) || {};
+  const platzMax = (l) => +((plaetze[l] || plaetze[String(l)] || {}).max) || 0;
+  const platzRest = (l) => zauberplatzFrei(plaetze, l);
+  // Nur Grade, fuer die es Plaetze gibt — und der eigene Grad des
+  // Zaubers, damit immer etwas dasteht.
+  const grade = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(l => l >= grundGrad && (l === grundGrad || platzMax(l) > 0));
+  return (
+    <div className="zug-grad">
+      <span className="zug-grad-label">Zauberplatz</span>
+      <span className="zug-reihe">
+        {grade.map(l => (
+          <button type="button" key={l}
+            className={'zug-grad-taste' + (l === grad ? ' an' : '')}
+            title={platzRest(l) + ' von ' + platzMax(l) + ' frei'}
+            onClick={()=>setWahl({...wahl, grad: l})}>
+            {l}<i>{platzRest(l)}</i>
+          </button>
+        ))}
+      </span>
+      <span className="zug-grad-erg">
+        {wurf ? <b>{wurf}</b> : <i>kein Würfel am Zauber</i>}
+        {grad > grundGrad && <span> · {grad - grundGrad} Grad höher</span>}
+        {platzRest(grad) > 0
+          ? <span> · Platz {grad}. Grad wird abgehakt</span>
+          : <span> · kein Platz mehr frei</span>}
+      </span>
+    </div>
+  );
+};
+
+// teil: 'alles' — Art, Auswahl, Waffe, Grad (das Zugfenster der
+// Spielleitung); 'liste' — nur die Karten (der zweite Schritt der Ansage).
 // Die Spielleitung behaelt die schlichte Liste von vor v6.5 — eine Zeile
 // je Eintrag, Wurf rechts. Sie traegt ein, was angesagt wurde, und
 // braucht keinen Bogen in Kartenform dafuer; die Karten hat der Spieler.
@@ -1030,7 +1092,7 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
   const sachen   = kampfGegenstaende(held);
   const merkmale = kampfMerkmale(held);
   const ansicht  = ART_ANSICHT[wahl.art] || ART_ANSICHT.angriff;
-  const {quelle, gegenstand, grundGrad, wirkung, grad, wurf, mitWaffe, waffe, mitTreffer} = aktionsStand(held, wahl);
+  const {quelle, gegenstand, wurf, mitWaffe, waffe, mitTreffer} = aktionsStand(held, wahl);
   const werte = React.useMemo(() => held ? charWerte(held, setDefs) : null, [held, setDefs]);
   const [passivAuf, setPassivAuf] = useState(false);
 
@@ -1099,33 +1161,17 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
     );
   };
 
-  // Die Plaetze des Helden: nur Grade, fuer die er welche hat — und der
-  // eigene Grad des Zaubers, damit immer etwas dasteht.
-  const plaetze = (held && held.spellSlots) || {};
-  const grade = [];
-  for (let l = Math.max(1, grundGrad); l <= 9; l++) {
-    const p = plaetze[l] || plaetze[String(l)];
-    if (l === grundGrad || (p && (+p.max || 0) > 0)) grade.push(l);
-  }
-  const platzRest = (l) => {
-    const p = plaetze[l] || plaetze[String(l)];
-    return p ? Math.max(0, (+p.max || 0) - (+p.used || 0)) : 0;
-  };
+  const platzRest = (l) => zauberplatzFrei((held || {}).spellSlots, l);
   // Bei Treffer dazu: die Merkmale, die das koennen, und der Grad, wenn
   // sie einen Zauberplatz nehmen — vorgewaehlt der kleinste mit Platz.
-  const trefferMerkmale = ((held && held.features) || []).filter(merkmalBeiTreffer);
-  const platzGrade = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter(l => {
-    const p = plaetze[l] || plaetze[String(l)];
-    return p && (+p.max || 0) > 0;
-  });
+  const trefferMerkmale = mitTreffer ? trefferDazu(held) : [];
   const dazuUm = (f) => {
-    const hat = (wahl.dazu || []).some(d => d.was === f.name);
-    setWahl({...wahl, dazu: hat ? (wahl.dazu || []).filter(d => d.was !== f.name)
-      : [...(wahl.dazu || []), {was: f.name,
-          grad: f.platz ? (platzGrade.find(l => platzRest(l) > 0) || platzGrade[0] || 1) : 0}]});
+    const hat = (wahl.dazu || []).some(d => d.was === f.was);
+    setWahl({...wahl, dazu: hat ? (wahl.dazu || []).filter(d => d.was !== f.was)
+      : [...(wahl.dazu || []), {was: f.was, grad: dazuStartGrad(held, f)}]});
   };
   const dazuGrad = (f, l) => setWahl({...wahl,
-    dazu: (wahl.dazu || []).map(d => d.was === f.name ? {...d, grad: l} : d)});
+    dazu: (wahl.dazu || []).map(d => d.was === f.was ? {...d, grad: l} : d)});
 
   const waehlen = (i) => {
     const neu = i === wahl.i ? null : i;
@@ -1193,7 +1239,7 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
           {/* Was das Gewaehlte eigentlich kann. Am Tisch schlug man dafuer
               den Bogen auf — bei einem Merkmal oft das Einzige, was es gibt,
               denn Wuerfel oder Wirkung traegt es selten. */}
-          {gegenstand && gegenstand.description && (
+          {schlicht && gegenstand && gegenstand.description && (
             <details className="zug-beschreibung">
               <summary>Beschreibung — {gegenstand.name || 'Ohne Namen'}</summary>
               <div className="zug-beschreibung-text"
@@ -1203,15 +1249,14 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
         </div>
       )}
 
-      {/* Der Zauber mit Waffenangriff: dazu die Waffe, als Karte wie im
-          Reiter Aktionen — Angriff und Schaden der Waffe, der Wurf des
-          Zaubers kommt obendrauf. */}
-      {mitWaffe && (
+      {/* Der Zauber mit Waffenangriff: dazu die Waffe — ihr Angriff, ihr
+          Schaden, der Wurf des Zaubers kommt obendrauf. */}
+      {schlicht && mitWaffe && (
         <div className="zug-block zug-mitwaffe">
           <div className="zug-label">⚔ Mit welcher Waffe — {gegenstand.name} gehört zu einem Waffenangriff</div>
           {kampfWaffen(held).length === 0 ? (
             <div className="zug-leer">Keine Waffen im Bogen.</div>
-          ) : schlicht ? (
+          ) : (
             <div className="zug-liste">
               {kampfWaffen(held).map((w, i) => {
                 const ww = waffeWerte(w, werte);
@@ -1229,14 +1274,6 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
                 );
               })}
             </div>
-          ) : (
-            <div className={'zug-karten' + (teil === 'liste' ? ' frei' : '')}>
-              {kampfWaffen(held).map((w, i) => (
-                <ZugKarte key={w.id || i} art="angriff" g={w} held={held} werte={werte}
-                  an={w === waffe}
-                  onWaehlen={() => setWahl({...wahl, waffe: w === waffe ? '' : (w.name || '')})} />
-              ))}
-            </div>
           )}
           {waffe && wurf && (
             <div className="zug-mitwaffe-summe">
@@ -1247,35 +1284,34 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
         </div>
       )}
 
-      {/* Bei Treffer dazu: Niederstrecken, Hinterhältiger Angriff. Angesagt
-          wird es mit dem Angriff; zaehlen und kosten tut es erst, wenn die
-          Spielleitung einen Treffer eintraegt. */}
-      {mitTreffer && trefferMerkmale.length > 0 && (
+      {/* Bei Treffer dazu: Niederstrecken, Hinterhältiger Angriff. Zaehlen
+          und kosten tut es erst, wenn ein Treffer eingetragen wird. */}
+      {schlicht && mitTreffer && trefferMerkmale.length > 0 && (
         <div className="zug-block zug-dazu">
           <div className="zug-label">💥 Bei Treffer dazu</div>
           {trefferMerkmale.map(f => {
-            const d = (wahl.dazu || []).find(x => x.was === f.name);
-            const mr = merkmalRessource(held, f);
+            const d = (wahl.dazu || []).find(x => x.was === f.was);
+            const mr = merkmalRessource(held, f.f);
             return (
-              <div className={'dazu-zeile' + (d ? ' an' : '')} key={f.id || f.name}>
+              <div className={'dazu-zeile' + (d ? ' an' : '')} key={f.was}>
                 <button type="button" className="zug-zeile arkan dazu-knopf" aria-pressed={!!d}
                   onClick={() => dazuUm(f)}>
                   <span className="zug-sym">{d ? '✓' : '＋'}</span>
                   <span className="zug-text">
-                    <b>{f.name}</b>
-                    <i>{[(f.wirkung || {}).schadensart, f.platz ? 'nimmt einen Zauberplatz' : '',
+                    <b>{f.was}</b>
+                    <i>{[f.art, f.platz ? 'nimmt einen Zauberplatz' : '',
                          mr ? mr.r.name + ' ' + mr.rest + '/' + (+mr.r.max || 0) : ''].filter(Boolean).join(' · ')
                         || 'bei einem Treffer'}</i>
                   </span>
-                  <span className="zug-wirkt">{merkmalWurf(f, d ? d.grad : 1)}</span>
+                  <span className="zug-wirkt">{f.wurf(d ? d.grad : f.abGrad)}</span>
                 </button>
                 {d && f.platz && (
                   <span className="zug-reihe dazu-grade">
                     <span className="zug-grad-label">Platz</span>
-                    {(platzGrade.length ? platzGrade : [1]).map(l => (
+                    {dazuGrade(held, f).map(l => (
                       <button type="button" key={l}
                         className={'zug-grad-taste' + (l === d.grad ? ' an' : '')}
-                        title={platzRest(l) + ' frei — ' + merkmalWurf(f, l)}
+                        title={platzRest(l) + ' frei — ' + f.wurf(l)}
                         onClick={() => dazuGrad(f, l)}>
                         {l}<i>{platzRest(l)}</i>
                       </button>
@@ -1288,30 +1324,7 @@ const AktionsWahl = ({ held, wahl, setWahl, wer, setDefs, teil = 'alles', typ })
         </div>
       )}
 
-      {/* Der Gradwaehler: er rechnet den Wurf hoch und sagt, welcher Platz
-          abgehakt wird. Nur bei Zaubern, die ueberhaupt einen kosten. */}
-      {wahl.art === 'zauber' && gegenstand && grundGrad > 0 && (
-        <div className="zug-grad">
-          <span className="zug-grad-label">Zauberplatz</span>
-          <span className="zug-reihe">
-            {grade.map(l => (
-              <button type="button" key={l}
-                className={'zug-grad-taste' + (l === grad ? ' an' : '')}
-                title={platzRest(l) + ' von ' + ((plaetze[l]||plaetze[String(l)]||{}).max || 0) + ' frei'}
-                onClick={()=>setWahl({...wahl, grad: l})}>
-                {l}<i>{platzRest(l)}</i>
-              </button>
-            ))}
-          </span>
-          <span className="zug-grad-erg">
-            {wurf ? <b>{wurf}</b> : <i>kein Würfel am Zauber</i>}
-            {grad > grundGrad && <span> · {grad - grundGrad} Grad höher</span>}
-            {platzRest(grad) > 0
-              ? <span> · Platz {grad}. Grad wird abgehakt</span>
-              : <span> · kein Platz mehr frei</span>}
-          </span>
-        </div>
-      )}
+      {schlicht && <GradWahl held={held} wahl={wahl} setWahl={setWahl} />}
     </>
   );
 };
@@ -1418,8 +1431,7 @@ const NameKuerzel = ({ karte, id }) => {
 };
 
 const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage, karte,
-                      schlangeRest, onSchlange,
-                      ansagen, onAnsageWeg, onAbbrechen, onAnwenden }) => {
+                      onAbbrechen, onAnwenden }) => {
   const held   = t.art === 'held' ? (helden || []).find(h => h.id === t.charId) : null;
   const waffen = (held && held.weapons) || [];
   const sprueche = sortierteSprueche(held);
@@ -1427,66 +1439,27 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
   // Der Zauber-SG steht im Bogen — daran haengt, ob ein Rettungswurf
   // gelingt. Er wird hier nur gezeigt; entschieden wird am Tisch.
   const werte = held ? charWerte(held, setDefs) : null;
-  const zAttr = held ? klassenAttr(held.charClass, klassen) : null;
-  const zauberSG = (werte && zAttr)
-    ? 8 + (+werte.eff.profBonus || 0) + mod(werte.eff[zAttr]) : null;
+  const zauberSG = zauberWerte(held, werte, klassen).sg;
 
   // Die Auswahl teilt sich dieses Fenster mit dem des Spielers. Kommt es
   // aus einer Ansage, steht schon drin, was der Spieler gesagt hat — die
   // Spielleitung ergaenzt nur noch die Zahlen.
-  const [wahl, setWahl] = React.useState(() => {
-    if (ansage && held) {
-      const q = aktionsQuelle(held, ansage.art);
-      const i = q.findIndex(g => (g.name || '') === (ansage.was || ''));
-      return {art: ansage.art || 'frei', i: i >= 0 ? i : null,
-              grad: +ansage.grad || 0, suche: '', waffe: ansage.waffe || '', dazu: ansage.dazu || []};
-    }
-    return {art: waffen.length ? 'angriff' : (sprueche.length ? 'zauber' : 'frei'),
-            i: null, grad: 0, suche: ''};
-  });
+  const [wahl, setWahl] = React.useState(() => (ansage && held) ? wahlAus(held, ansage)
+    : {art: waffen.length ? 'angriff' : (sprueche.length ? 'zauber' : 'frei'), i: null, grad: 0, suche: ''});
+  // Was aus der Ansage schon feststeht: Ziele, Wuerfe, Urteile, Zahlen.
+  const vorgabe = React.useMemo(() => (ansage && held)
+    ? ansageVorgabe(ansage, held, liste, setDefs) : null, []);
   const [richtung, setRichtung] = React.useState('schaden');
   // Was nach dem Zug weiterwirkt. Vorbelegt aus der Dauer des Gewaehlten,
   // aenderbar — und beim Gegner von Hand, der hat keine Zauberliste.
   const [lauf, setLauf] = React.useState({an: false, name: '', runden: '', konz: false});
   // Kommt das Fenster aus einer Ansage, sind die Ziele des Spielers
   // schon angekreuzt — was inzwischen aus dem Kampf ist, faellt weg.
-  const [ziele, setZiele]       = React.useState(() => {
-    const z = {};
-    ((ansage && ansage.zielIds) || []).forEach(id => {
-      if ((liste || []).some(x => x.id === id)) z[id] = {treffer: true, bestanden: false, wurf: '', wert: 0};
-    });
-    return z;
-  });
+  const [ziele, setZiele]       = React.useState(() => (vorgabe ? vorgabe.ziele : {}));
   const [text, setText]         = React.useState(ansage ? (ansage.text || '') : '');
   // Welche Ansage gerade in den Feldern steht — sie ist erledigt, sobald
   // uebernommen wird.
   const [genommen, setGenommen]  = React.useState(ansage ? ansage.id : null);
-
-  // Eine Ansage in die Felder holen. Dasselbe, was beim Aufmachen ueber
-  // "Eintragen" passiert — nur ohne das Fenster zu schliessen.
-  // Mehrere auswählen und nacheinander abarbeiten. Die Reihe selbst
-  // führt der Tracker: dieses Fenster wird für jede Ansage neu
-  // aufgebaut — daran hängt das Vorausfüllen —, und was hier steht,
-  // wäre danach weg.
-  const [gewaehlt, setGewaehlt] = React.useState([]);
-  const waehlenUm = (id) => setGewaehlt(g =>
-    g.includes(id) ? g.filter(x => x !== id) : [...g, id]);
-
-  const ansageNehmen = (a) => {
-    const q = aktionsQuelle(held, a.art);
-    const i = q.findIndex(g => (g.name || '') === (a.was || ''));
-    setWahl({art: a.art || 'frei', i: i >= 0 ? i : null, grad: +a.grad || 0, suche: '',
-             waffe: a.waffe || '', dazu: a.dazu || []});
-    const z = {};
-    ((a.zielIds) || []).forEach(id => {
-      if ((liste || []).some(x => x.id === id)) z[id] = {treffer: true, bestanden: false, wurf: '', wert: 0};
-    });
-    setZiele(z);
-    setText(a.text || '');
-    setGenommen(a.id);
-  };
-  const meineAnsagen  = (ansagen || []).filter(a => held && a.charId === held.id);
-  const andereAnsagen = (ansagen || []).filter(a => !held || a.charId !== held.id);
 
   // Beim Gegner gibt es nichts zu waehlen — nur wem wie viel.
   const nurWerte = t.art !== 'held';
@@ -1511,20 +1484,13 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
   }, [wahl.art, wahl.i]);
   React.useEffect(() => {
     if (nurWerte) return;
-    // Beim Merkmal zaehlt der Zauber, den es ausloest — sonst seine
-    // eigene Dauer.
-    const q = art === 'zauber' ? gegenstand
-      : art === 'merkmal' ? (verknuepft || gegenstand) : null;
-    const text = q ? (q.duration || q.dauer || '') : '';
-    const r = q ? dauerRunden(text) : 0;
-    setLauf({an: !!q && r !== 0, name: q ? (q.name || '') : '',
-             runden: r == null || r === 0 ? '' : r, konz: /konzentration/i.test(text)});
+    setLauf(laufVorgabe(art, gegenstand, verknuepft));
   }, [wahl.art, wahl.i]);
   // Flaechenzauber: ein Wurf fuer alle. Der Schaden steht dann einmal
   // oben, und bei jedem Ziel nur noch, ob der Rettungswurf gelang.
   const flaeche = !!(wirkung && wirkung.flaeche);
-  const [gemeinsam, setGemeinsam] = React.useState(0);
-  const [gemeinsamZusatz, setGemeinsamZusatz] = React.useState([]);
+  const [gemeinsam, setGemeinsam] = React.useState(vorgabe ? vorgabe.gemeinsam : 0);
+  const [gemeinsamZusatz, setGemeinsamZusatz] = React.useState(vorgabe ? vorgabe.gemeinsamZusatz : []);
   // Treffer oder daneben gibt es nur, wenn womit feststeht. Ein Ziel allein
   // — etwa weil ihm nur ein Zustand angehaengt wird — ist kein Angriff und
   // soll im Protokoll auch nicht „Goblin: Treffer" heissen.
@@ -1553,21 +1519,7 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
   // gegen diese Art hat. Die Teile kommen aus der Vorlage; dazu, was die
   // Spielleitung von Hand anhaengt — eine brennende Klinge, geweihtes Öl.
   // Im Protokoll steht dann „31 Schaden (7 Wucht + 2 Schall ½ + 22 Gleißend)“.
-  const teileVon = (id) => {
-    const z = ziele[id] || {};
-    const ziel = liste.find(x => x.id === id);
-    const aus = (feld, k) => (z[feld] || {})[k];
-    return [
-      ...vorlage.map(p => {
-        const a = aus('teilArt', p.k) !== undefined ? aus('teilArt', p.k) : p.art;
-        return {...p, art: a, wert: aus('teilWert', p.k) || 0,
-                mind: aus('teilMind', p.k) !== undefined ? aus('teilMind', p.k) : minderungFuer(ziel, a)};
-      }),
-      ...(z.eigene || []).map((x, i) => ({k: 'eigen:' + i, i, eigen: true, quelle: '', wurf: '',
-        art: x.art || '', wert: x.wert || 0,
-        mind: x.mind !== undefined ? x.mind : minderungFuer(ziel, x.art)})),
-    ];
-  };
+  const teileVon = (id) => zugTeile(vorlage, ziele[id] || {}, liste.find(x => x.id === id));
   const teilSetzen = (id, p, feld, wert) => setZiele(zs => {
     const z = zs[id] || {};
     if (p.eigen) return {...zs, [id]: {...z, eigene: (z.eigene || []).map((x, j) =>
@@ -1581,9 +1533,8 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
     [id]: {...z[id], eigene: ((z[id] || {}).eigene || []).filter((_, j) => j !== i)}}));
   // Was die Ansage schon bezahlt hat: der Spieler streicht den Platz beim
   // Ansagen. Hier noch einmal abzuhaken hiesse, ihn zweimal zu bezahlen.
-  const genommenA = [ansage, ...(ansagen || [])].find(a => a && a.id === genommen) || null;
-  const schonBezahlt = !!(genommenA && +genommenA.bezahlt > 0 && art === 'zauber'
-    && gegenstand && (gegenstand.name || '') === (genommenA.was || ''));
+  const genommenA = genommen && ansage ? ansage : null;
+  const schonBezahlt = ansageBezahlt(genommenA, art, gegenstand);
 
   const zielUm = (id) => setZiele(z => {
     if (z[id]) { const k = {...z}; delete k[id]; return k; }
@@ -1593,175 +1544,12 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
   });
   // Einmal gebaut, zweimal genutzt: als Vorschau und als das, was beim
   // Uebernehmen wirklich geschrieben wird. So kann die Vorschau nicht von
-  // dem abweichen, was danach im Protokoll steht.
-  const bauen = () => {
-    const eintraege = [], treffer = [];
-    let verbrauch = null, ressource = null;
-    if (text.trim()) eintraege.push({art: 'frei', wer: t.name, text: text.trim()});
-    let platz = null;
-    // Die Waffe bleibt nach "und weiter" stehen — ohne Ziel und ohne Text
-    // waere "Angriff: Langschwert" allein aber eine leere Zeile.
-    // Alles andere zaehlt schon durch die Wahl: Zweiter Atem, Tatendrang,
-    // Schild oder ein Trank auf sich selbst haben kein Ziel und muessen
-    // trotzdem ins Protokoll. Damit das nach "und weiter" nicht doppelt
-    // geschieht, laesst uebernehmen() die Wahl dort los.
-    const ohneZiel = art === 'merkmal' || art === 'zauber' || art === 'gegenstand';
-    if (gegenstand && (Object.keys(ziele).length || text.trim() || ohneZiel)) {
-      eintraege.push({art: 'aktion', wer: t.name, was: gegenstand.name, modus: art,
-        grad: (art === 'zauber' && grad > grundGrad) ? grad : 0,
-        zauber: verknuepft ? verknuepft.name : undefined,
-        waffe: mitWaffeW ? (mitWaffeW.name || '') : undefined,
-        wurf: wurfJetzt || ''});
-      // Was das Merkmal kostet. Reicht es nicht, steht das im Protokoll —
-      // am Tisch entscheidet die Spielleitung, ob es trotzdem geht.
-      const kostet = held && art === 'merkmal' ? merkmalRessource(held, gegenstand) : null;
-      if (kostet) {
-        if (kostet.reicht) ressource = {charId: held.id, resId: kostet.r.id, kosten: kostet.kosten};
-        eintraege.push({art: 'ressource', wer: t.name, was: kostet.r.name, kosten: kostet.kosten,
-          rest: kostet.reicht ? kostet.rest - kostet.kosten : kostet.rest, leer: !kostet.reicht});
-      }
-      // Der Zauberplatz gehoert zum Wirken und steht deshalb gleich
-      // darunter, nicht hinter den Rettungswuerfen.
-      if (held && art === 'zauber' && grundGrad > 0 && (schonBezahlt || platzRest(grad) > 0)) {
-        if (!schonBezahlt) platz = {charId: held.id, grad};
-        eintraege.push({art: 'platz', wer: t.name, grad});
-      }
-      // Und ebenso der Trank: benutzt ist benutzt, die Zahl im Inventar
-      // sinkt um eins — beim Zauberstab die Ladungen. Damit muss niemand
-      // daneben mitzaehlen. Was nichts verbraucht, bleibt, wie es ist.
-      if (held && art === 'gegenstand' && gegenstandNutzung(gegenstand)
-          && gegenstandVorrat(gegenstand) > 0) {
-        const ladung = gegenstandNutzung(gegenstand) === 'ladung';
-        const rest = gegenstandVorrat(gegenstand) - 1;
-        verbrauch = {charId: held.id, itemId: gegenstand.id, name: gegenstand.name, rest};
-        eintraege.push({art: 'verbrauch', wer: t.name, was: gegenstand.name, rest,
-                        ...(ladung ? {ladung: true} : {})});
-      }
-    }
-    // Was bei Treffer dazukam, zaehlt nur, wenn auch einer traf. Dann geht
-    // der Platz oder die Ressource ab — daneben kostet es nichts.
-    const plaetze = [], ressourcen = [];
-    const getroffen = Object.keys(ziele).some(id => liste.some(x => x.id === id)
-      && (!mitSchalter || (ziele[id] || {}).treffer));
-    if (held && gegenstand && getroffen) {
-      const genutzt = {};
-      if (platz) genutzt[platz.grad] = 1;
-      (dazuJetzt || []).forEach(d => {
-        eintraege.push({art: 'dazu', wer: t.name, was: d.was, grad: d.grad, wurf: d.wurf});
-        if (d.f.platz && d.grad > 0 && platzRest(d.grad) - (genutzt[d.grad] || 0) > 0) {
-          genutzt[d.grad] = (genutzt[d.grad] || 0) + 1;
-          plaetze.push({charId: held.id, grad: d.grad});
-          eintraege.push({art: 'platz', wer: t.name, grad: d.grad});
-        }
-        const kr = merkmalRessource(held, d.f);
-        if (kr) {
-          if (kr.reicht) ressourcen.push({charId: held.id, resId: kr.r.id, kosten: kr.kosten});
-          eintraege.push({art: 'ressource', wer: t.name, was: kr.r.name, kosten: kr.kosten,
-            rest: kr.reicht ? kr.rest - kr.kosten : kr.rest, leer: !kr.reicht});
-        }
-      });
-    }
-    Object.keys(ziele).forEach(id => {
-      const ziel = liste.find(x => x.id === id);
-      if (!ziel) return;
-      const z = ziele[id];
-      // Schaden an einem Ziel: in Teilen, jede Art fuer sich gemindert.
-      if (!flaeche && richtung === 'schaden') {
-        const tl = teileVon(id).filter(p => Math.round(+p.wert || 0) > 0);
-        let halb = false, nichts = false;
-        if (mitRettung) {
-          eintraege.push({art: 'rettung', was: gegenstand ? gegenstand.name : '', ziel: ziel.name,
-            rw: RETTUNG_KURZ[wirkung.rettung] || '', wurf: z.wurf, sg: zauberSG,
-            bestanden: !!z.bestanden});
-          if (z.bestanden) { if (wirkung.halb) halb = true; else nichts = true; }
-        } else if (mitSchalter) {
-          eintraege.push({art: 'wurf', was: gegenstand ? gegenstand.name : '',
-            ziel: ziel.name, wurf: z.wurf, ac: ziel.ac, treffer: !!z.treffer});
-          if (!z.treffer) nichts = true;
-        }
-        const r = schadenRechnen(tl, {halb, nichts});
-        if (!nichts && tl.length && tl.every(p => p.mind === 'immun')) {
-          eintraege.push({art: 'immun', wer: ziel.name,
-            was: [...new Set(tl.map(p => (p.art || '').trim()).filter(Boolean))].join(', ')});
-        }
-        const teile = (tl.length > 1 || tl.some(p => p.mind))
-          ? r.teile.map(p => ({wert: p.n, art: (p.art || '').trim(), ...(p.mind ? {mind: p.mind} : {})}))
-          : null;
-        if (r.summe > 0) treffer.push({id, modus: 'schaden', n: r.summe, ziel, minderung: '', teile});
-        return;
-      }
-      const basis = flaeche ? Math.max(0, Math.round(+gemeinsam || 0))
-                            : Math.max(0, Math.round(+z.wert || 0));
-      const extra = ((flaeche ? gemeinsamZusatz : (z.zusatz || []))
-        .map(x => ({wert: Math.max(0, Math.round(+x.wert || 0)), art: (x.art || '').trim()}))
-        .filter(x => x.wert > 0));
-      const voll = basis + extra.reduce((sum, x) => sum + x.wert, 0);
-      // Die Teile stehen nur dann im Protokoll, wenn es mehr als einen gibt.
-      const grundArt = (wirkung && wirkung.schadensart)
-        || (gegenstand && gegenstand.damageType) || '';
-      const teile = extra.length ? [{wert: basis, art: grundArt}, ...extra] : null;
-      let n = voll;
-      if (mitRettung) {
-        eintraege.push({art: 'rettung', was: gegenstand ? gegenstand.name : '', ziel: ziel.name,
-          rw: RETTUNG_KURZ[wirkung.rettung] || '', wurf: z.wurf, sg: zauberSG,
-          bestanden: !!z.bestanden});
-        if (z.bestanden) n = wirkung.halb ? Math.floor(voll / 2) : 0;
-      } else if (mitSchalter) {
-        eintraege.push({art: 'wurf', was: gegenstand ? gegenstand.name : '',
-          ziel: ziel.name, wurf: z.wurf, ac: ziel.ac, treffer: !!z.treffer});
-        if (!z.treffer) n = 0;
-      }
-      // Und zuletzt, was am Ziel selbst haengt: Resistenz halbiert, was
-      // uebrig ist, Immunitaet nimmt alles. Diese Reihenfolge steht so im
-      // Regelwerk — erst der Rettungswurf, dann die Minderung.
-      const mind = richtung === 'schaden' ? (z.minderung || '') : '';
-      if (mind === 'immun') {
-        eintraege.push({art: 'immun', wer: ziel.name, was: schadensArt()});
-        n = 0;
-      } else if (mind === 'res') {
-        n = Math.floor(n / 2);
-      }
-      // Halbiert der Rettungswurf oder eine Resistenz, stimmen die Teile
-      // nicht mehr — dann steht nur die Zahl da statt einer falschen
-      // Aufteilung.
-      if (n > 0) treffer.push({id, modus: richtung, n, ziel,
-        minderung: mind,
-        teile: (n === voll && richtung === 'schaden') ? teile : null});
-    });
-    // Wer einen Zauber mit Konzentration wirkt, haelt ihn ab jetzt — und
-    // laesst den vorigen fallen. Beides steht im Protokoll, damit
-    // niemand spaeter zwei gleichzeitig zu halten glaubt.
-    let konz = null;
-    // Der Zauber, der gehalten wird — gewirkt oder von einem Merkmal
-    // ausgeloest. Nur wenn er auch wirklich eingetragen wird.
-    const gehalten = art === 'zauber' ? gegenstand : (art === 'merkmal' ? verknuepft : null);
-    if (held && gegenstand && gehalten && brauchtKonzentration(gehalten)
-        && eintraege.some(e => e.art === 'aktion')) {
-      const alt = held.konzentration;
-      if (alt && alt.name && alt.name !== gehalten.name)
-        eintraege.push({art: 'konzAus', wer: t.name, was: alt.name});
-      konz = {charId: held.id, wert: {id: gehalten.id, name: gehalten.name}};
-      eintraege.push({art: 'konzAn', wer: t.name, was: gehalten.name});
-    }
-    // Was weiterwirkt. Nur wenn auch etwas geschieht — ein Haken allein,
-    // ohne dass der Zauber eingetragen wird, legt nichts in die Liste.
-    let laufend = null;
-    const geschieht = eintraege.some(e => e.art === 'aktion') || nurWerte || art === 'frei';
-    if (lauf.an && (lauf.name || '').trim() && geschieht) {
-      const runden = (lauf.runden === '' || lauf.runden == null) ? null
-        : Math.max(1, Math.round(+lauf.runden || 1));
-      const zielIds = Object.keys(ziele).filter(id => liste.some(x => x.id === id));
-      const zielNamen = zielIds.map(id => (liste.find(x => x.id === id) || {}).name || '');
-      laufend = {vonId: t.id, von: t.name, seite: t.art === 'held' && t.lager !== 'feind' ? 'held' : 'gegner',
-                 name: lauf.name.trim(), konz: !!lauf.konz, runden, zielIds, ziele: zielNamen};
-      eintraege.push({art: 'wirkungAn', wer: t.name, was: laufend.name, runden, ziele: zielNamen});
-    }
-    // Was an den Zielen haengen bleibt. Die Zeilen stehen nach dem
-    // Schaden — erst trifft der Hieb, dann liegt der Ork am Boden —,
-    // deshalb nicht in eintraege, sondern eigens.
-    const zustaende = zustandsWechsel(ziele, liste, autoZustaende);
-    return {eintraege, treffer, platz, plaetze, verbrauch, konz, zustaende, ressource, ressourcen, laufend};
-  };
+  // dem abweichen, was danach im Protokoll steht. Gerechnet wird in
+  // zugBauen — dieselbe Rechnung, die auch der Griff „Eintragen" an der
+  // Ansage benutzt (2c3-ansage.jsx).
+  const bauen = () => zugBauen({t, liste, held, art, nurWerte, stand, richtung, vorlage,
+    reihe: Object.keys(ziele).map(id => ({...ziele[id], id})), zauberSG,
+    flaeche, gemeinsam, gemeinsamZusatz, text, lauf, schonBezahlt});
 
   const {eintraege, treffer, zustaende} = bauen();
   const summe = treffer.reduce((s, x) => s + x.n, 0);
@@ -1807,11 +1595,17 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
   // die Frage steht nur, damit sie einmal gestellt wurde.
   const [pruefung, setPruefung] = React.useState(null);
 
+  // Was hier entschieden wurde, soll auch der Spieler erfahren.
+  const urteileAus = (a) => Object.fromEntries((a.wuerfe || []).map((w, i) => {
+    const z = ziele[w.id];
+    return [i, mitRettung ? (z && !z.bestanden ? 'misslungen' : 'bestanden')
+      : !z || !z.treffer ? 'daneben' : z.krit ? 'krit' : 'treffer'];
+  }));
   const uebernehmen = (weiter, trotzdem) => {
     if (!trotzdem && maengel.length) { setPruefung({weiter, maengel}); return; }
     setPruefung(null);
     const gebaut = bauen();
-    onAnwenden(gebaut, weiter, genommen);
+    onAnwenden(gebaut, weiter, genommenA && {a: genommenA, urteile: urteileAus(genommenA)});
     if (weiter) { setZiele({}); setText(''); setGenommen(null); setZustOffen(null);
                   setGemeinsam(0); setGemeinsamZusatz([]);
                   // Alles ausser der Waffe zaehlt schon durch die Wahl (siehe
@@ -1852,64 +1646,10 @@ const ZugFenster = ({ t, liste, helden, setDefs, klassen, runde, bisher, ansage,
         </div>
 
         <div className="zug-leib">
-          {(meineAnsagen.length > 0 || andereAnsagen.length > 0) && (
+          {genommenA && (
             <div className="zug-block">
               <div className="zug-label">📣 Angesagt</div>
-              {meineAnsagen.map(a => (
-                <div className={'zug-ansage' + (genommen === a.id ? ' an' : '')
-                                + (gewaehlt.includes(a.id) ? ' gewaehlt' : '')
-                                + ((schlangeRest || []).includes(a.id) ? ' wartet' : '')} key={a.id}>
-                  {/* Antippen wählt aus — mehrere gehen, und dann werden
-                      sie nacheinander abgearbeitet. */}
-                  <button type="button" className={'an-typ ' + ((a.typ) || 'aktion')}
-                    title={ansageTyp(a).l + ' — auswählen'}
-                    onClick={()=>waehlenUm(a.id)}>{ansageTyp(a).kurz}</button>
-                  <span className="za-was" onClick={()=>waehlenUm(a.id)}>
-                    {a.geheim ? <span title="Nur für die Spielleitung">🔒 </span> : null}
-                    {a.was ? <b>{(AKTION_WORT[a.art] || 'Angriff') + ': '}{a.was}
-                      {a.waffe ? ' mit ' + a.waffe : ''}
-                      {a.grad ? ' · ' + a.grad + '. Grad' : ''}</b> : null}
-                    {ansageDazuText(a) ? <span className="za-dazu"> {ansageDazuText(a)}</span> : null}
-                    {(a.ziele || []).length ? <span> → {(a.ziele || []).join(', ')}</span> : null}
-                    {a.text ? <i>„{a.text}“</i> : null}
-                  </span>
-                  <button type="button" className="btn-icon" onClick={()=>ansageNehmen(a)}
-                    title="In die Felder übernehmen">↧ übernehmen</button>
-                  <button type="button" className="fx-del" title="Erledigt"
-                    onClick={()=>onAnsageWeg && onAnsageWeg(a.id)}>✕</button>
-                </div>
-              ))}
-              {(gewaehlt.length > 1 || (schlangeRest || []).length > 0) && (
-                <div className="an-schlange">
-                  {(schlangeRest || []).length > 0 ? (
-                    <span>Noch <b>{schlangeRest.length}</b> in der Reihe — nach dem
-                      Eintragen kommt die nächste von selbst.</span>
-                  ) : (
-                    <>
-                      <span><b>{gewaehlt.length}</b> ausgewählt</span>
-                      <button type="button" className="btn-icon"
-                        onClick={()=>{ onSchlange(gewaehlt); setGewaehlt([]); }}>
-                        ↧ nacheinander abarbeiten</button>
-                      <button type="button" className="fx-del" title="Auswahl aufheben"
-                        onClick={()=>setGewaehlt([])}>✕</button>
-                    </>
-                  )}
-                </div>
-              )}
-              {andereAnsagen.map(a => {
-                const wer = (helden || []).find(h => h.id === a.charId);
-                return (
-                  <div className="zug-ansage fremd" key={a.id}>
-                    <span className={'an-typ ' + ((a.typ) || 'aktion')}>{ansageTyp(a).kurz}</span>
-                    <span className="za-was">
-                      <b>{wer ? wer.name : 'Jemand'}</b>
-                      {a.was ? <span> · {a.was}{a.waffe ? ' mit ' + a.waffe : ''}{a.grad ? ' · ' + a.grad + '. Grad' : ''}</span> : null}
-                      {(a.ziele || []).length ? <span> → {(a.ziele || []).join(', ')}</span> : null}
-                      {a.text ? <i>„{a.text}“</i> : null}
-                    </span>
-                  </div>
-                );
-              })}
+              <AnsageZeile a={genommenA} />
             </div>
           )}
 
@@ -2943,7 +2683,7 @@ const KampfSeite = ({ helden, nsc, setDefs, enemies, imKampf, ueberlagert, onZu,
 
 // ── Der Kampf ────────────────────────────────────────────────────
 const KampfAnsicht = ({ kampf, setKampf, enemies, encounters, helden: heldenRoh, nsc, setDefs,
-                        abenteuer, advId, ansagen, onAnsageWeg, onSchliessen, onGegnerBlatt, onFrage,
+                        abenteuer, advId, ansagen, onUrteil, onSchliessen, onGegnerBlatt, onFrage,
                         onHeldAendern, heldNotizen, onHeldNotiz, onHeldNotizSichern, planerBegegnung,
                         tiere, onTiereLaden, serverKampf, onServerUebernehmen, onServerBeenden }) => {
   // Ueberall, wo ein Bogen zu einem Teilnehmer gesucht wird, zaehlen
@@ -3147,6 +2887,10 @@ const KampfAnsicht = ({ kampf, setKampf, enemies, encounters, helden: heldenRoh,
         const rec = schritt.helden[id];
         if ((helden || []).some(h => h.id === id)) onHeldAendern(id, rec.alt, rec.name);
       });
+      if (schritt.ansage && onUrteil) {
+        const {id, ...war} = schritt.ansage;
+        onUrteil(id, war);
+      }
       // Wer davor dran war, steht schon im Protokoll — ohne das hier
       // schriebe der Zugwechsel ihn gleich ein zweites Mal hinein.
       const vor = schritt.kampf;
@@ -3290,24 +3034,25 @@ const KampfAnsicht = ({ kampf, setKampf, enemies, encounters, helden: heldenRoh,
     }
     if (modus === 'schaden') aendernWerte(id, t => schaden(t, n), {art:'schaden', wert:n, ...(extra||{})});
     if (modus === 'heilung') aendernWerte(id, t => heilen(t, n),  {art:'heilung', wert:n, ...(extra||{})});
+    if (modus === 'temp')    aendernWerte(id, t => temp(t, n),    {art:'temp', wert:n});
   };
 
   // Was im Zugfenster steht, geht denselben Weg wie alles andere: erst die
   // Zeilen ins Protokoll, dann die Werte durch wertDirekt in die Boegen.
   // Kein zweiter Rechenweg, der auseinanderlaufen kann.
   const zugAnwenden = ({eintraege, treffer, platz, plaetze, verbrauch, konz, zustaende, ressource,
-                        ressourcen, laufend}, weiter, ansageId) => {
+                        ressourcen, laufend}, weiter, vonAnsage) => {
     merken('Zug');
-    // Was eingetragen ist, muss nicht mehr angesagt bleiben.
-    if (ansageId && onAnsageWeg) onAnsageWeg(ansageId);
-    // Steht noch etwas in der Reihe, wird nicht zugemacht: es geht
-    // gleich mit der naechsten Ansage weiter, und die fuellt das
-    // Fenster selbst — samt Waffe, Zielen und Text.
-    const naechste = schlange.length
-      ? (ansagen || []).find(a => a.id === schlange[0]) : null;
-    if (schlange.length) setSchlange(schlange.slice(1));
-    if (naechste) zugFuerAnsage(naechste);
-    else if (!weiter) setZugFenster(null);
+    // Was eingetragen ist, ist erledigt — und der Spieler sieht, was daraus
+    // wurde. Wird der Handgriff zurueckgenommen, steht die Ansage wieder da
+    // wie zuvor (rueckgaengig).
+    if (vonAnsage && onUrteil) {
+      const {a, urteile} = vonAnsage;
+      if (rueckOffen.current) rueckOffen.current.ansage = {id: a.id, phase: a.phase || 'bereit',
+        urteile: Object.fromEntries((a.wuerfe || []).map((w, i) => [i, w.u || '']))};
+      onUrteil(a.id, {...(urteile ? {urteile} : {}), phase: 'fertig'});
+    }
+    if (!weiter) setZugFenster(null);
     else setZugFenster(z => z && ({id: z.id}));
     (eintraege || []).forEach(e => protokollieren(e));
     (treffer || []).forEach(({id, modus, n, teile, minderung}) =>
@@ -3627,21 +3372,10 @@ const KampfAnsicht = ({ kampf, setKampf, enemies, encounters, helden: heldenRoh,
 
   const ohneIni = liste.filter(t => t.ini === null).length;
   const dlgZiel = wertDlg && liste.find(t => t.id === wertDlg.id);
-  // Die Reihe der Ansagen, die noch abzuarbeiten sind. Sie steht hier
-  // und nicht im Zugfenster: das wird fuer jede Ansage neu aufgebaut,
-  // weil daran das Vorausfuellen haengt.
-  const [schlange, setSchlange] = React.useState([]);
-  const zugFuerAnsage = (a) => {
-    const ziel = (liste || []).find(x => x.art === 'held' && x.charId === a.charId);
-    if (!ziel) return;
-    setZugFenster({id: ziel.id, ansage: a});
-  };
-  const schlangeStarten = (ids) => {
-    const gewaehlt = (ansagen || []).filter(a => ids.includes(a.id));
-    if (!gewaehlt.length) return;
-    setSchlange(gewaehlt.slice(1).map(a => a.id));
-    zugFuerAnsage(gewaehlt[0]);
-  };
+  // Die Ansagen, an denen noch etwas zu tun ist. Eingetragene bleiben beim
+  // Server noch eine Runde stehen, damit der Spieler sieht, was daraus wurde.
+  const offeneAnsagen = (ansagen || []).filter(a => a.phase !== 'fertig');
+  const zeileZu = (a) => liste.find(x => x.art === 'held' && x.charId === a.charId) || null;
 
   const zugZiel = zugFenster && liste.find(t => t.id === zugFenster.id);
   // Alles, was seit dem letzten Zugwechsel im Protokoll steht — das
@@ -3771,47 +3505,24 @@ const KampfAnsicht = ({ kampf, setKampf, enemies, encounters, helden: heldenRoh,
             title="Nur schließen, der Kampf läuft weiter" aria-label="Kampftracker schließen">✕</button>
         </div>
 
-        {/* Was die Runde angesagt hat, steht offen da. Es lag bis v5.1
-            hinter einem Knopf, und damit sah die Spielleitung erst nach
-            einem Griff, dass jemand etwas vorhat — bei einer Sache, die
-            genau dann gebraucht wird, wenn man ohnehin schon zwei andere
-            im Kopf hat. Lang werden kann die Liste trotzdem: sie rollt
-            dann in sich selbst und schiebt den Tracker nicht weg. */}
-        {(ansagen || []).length > 0 && (
+        {/* Was die Runde angesagt hat, steht offen da — mit dem, was als
+            Nächstes zu tun ist. Lang werden kann die Liste: sie rollt dann
+            in sich selbst und schiebt den Tracker nicht weg. */}
+        {offeneAnsagen.length > 0 && (
           <div className="kampf-ansagen">
-            <div className="kampf-ansagen-kopf">
-              📣 Angesagt · {(ansagen || []).length} — eintragen füllt das Zugfenster schon aus
-            </div>
+            <div className="kampf-ansagen-kopf">📣 Angesagt · {offeneAnsagen.length}</div>
             <div className="kampf-ansagen-liste">
-            {(ansagen || []).map(a => {
-              const held = (helden || []).find(h => h.id === a.charId);
-              const zeile = liste.find(x => x.art === 'held' && x.charId === a.charId);
-              return (
-                <div className="kampf-ansage" key={a.id}>
-                  <span className="ka-wer">{a.geheim ? '🔒 ' : ''}{held ? held.name : 'Jemand'}</span>
-                  <span className="ka-was">
-                    {a.was ? <b>{(AKTION_WORT[a.art] || 'Angriff') + ': '}{a.was}
-                      {a.waffe ? ' mit ' + a.waffe : ''}
-                      {a.grad ? ' · ' + a.grad + '. Grad' : ''}</b> : null}
-                    {ansageDazuText(a) ? <span> {ansageDazuText(a)}</span> : null}
-                    {(a.ziele || []).length ? <span> → {(a.ziele || []).join(', ')}</span> : null}
-                    {a.text ? <i>„{a.text}“</i> : null}
-                  </span>
-                  {zeile && (
-                    <button className="btn-icon" title="Ins Zugfenster übernehmen"
-                      onClick={()=>setZugFenster({id: zeile.id, ansage: a})}>
-                      ✍ Eintragen
-                    </button>
-                  )}
-                  <button className="fx-del" title="Erledigt, weg damit"
-                    onClick={()=>onAnsageWeg && onAnsageWeg(a.id)}>✕</button>
-                </div>
-              );
-            })}
+              {offeneAnsagen.map(a => (
+                <AnsageKarte key={a.id} a={a} held={(helden || []).find(h => h.id === a.charId) || null}
+                  t={zeileZu(a)} liste={liste} karte={kampf.karte} setDefs={setDefs} klassen={advKlassen(advObj)}
+                  onUrteil={(x, was) => onUrteil && onUrteil(x.id, was)}
+                  onEintragen={(x, gebaut, urteile) => zugAnwenden(gebaut, true, {a, urteile})}
+                  onOeffnen={(x) => setZugFenster({id: zeileZu(x).id, ansage: x})}
+                  onWeg={(x) => onUrteil && onUrteil(x.id, {weg: true})} />
+              ))}
             </div>
           </div>
         )}
-
 
         {protokollOffen && (
           <div className="kampf-protokoll">
@@ -3935,8 +3646,6 @@ const KampfAnsicht = ({ kampf, setKampf, enemies, encounters, helden: heldenRoh,
           <ZugFenster t={zugZiel} liste={liste} helden={helden} setDefs={setDefs}
             klassen={advKlassen(advObj)} runde={kampf.runde} bisher={bisherImZug}
             ansage={zugFenster.ansage} key={(zugFenster.ansage || {}).id || zugFenster.id} karte={kampf.karte}
-            ansagen={ansagen} onAnsageWeg={onAnsageWeg}
-            schlangeRest={schlange} onSchlange={schlangeStarten}
             onAbbrechen={()=>setZugFenster(null)} onAnwenden={zugAnwenden} />
         )}
 

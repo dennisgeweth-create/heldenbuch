@@ -2291,6 +2291,24 @@ const merkmalWurf = (f, grad) => {
   return r;
 };
 
+// Alles, was sich bei einem Treffer dazulegen laesst: die Merkmale mit
+// diesem Haken und die Zauber, die ein Hieb erst ausloest — die
+// Niederstrecken-Zauber des Paladins. Der Zauber kostet seinen Platz und
+// steigt wie jeder andere mit dem Grad.
+const trefferDazu = (held) => [
+  ...((held && held.features) || []).filter(merkmalBeiTreffer).map(f => ({
+    was: f.name || '', f, platz: !!f.platz, abGrad: 1,
+    art: (f.wirkung || {}).schadensart || '', wurf: (g) => merkmalWurf(f, g)})),
+  ...((held && held.spells) || []).filter(z => z && z.prepared !== false && (+z.level || 0) > 0
+      && /niederstreck/i.test(z.name || '') && ((z.wirkung || {}).wuerfel)).map(z => ({
+    was: z.name || '', f: z, zauber: true, platz: true, abGrad: +z.level,
+    art: z.wirkung.schadensart || '', wurf: (g) => wuerfelAufGrad(z.wirkung, +z.level, g)})),
+];
+// Ein kritischer Treffer verdoppelt die Wuerfel, nicht den festen Teil:
+// 2W8 + 3 wird 4W8 + 3.
+const wuerfelDoppelt = (wurf) => String(wurf || '').replace(/(\d*)\s*[wWdD]\s*(\d+)/g,
+  (_, n, w) => ((+n || 1) * 2) + 'W' + w);
+
 // ── Schaden in Teilen ─────────────────────────────────────────────
 // Ein Hieb mit Dröhnender Klinge und Niederstrecken trifft dreifach:
 // Wucht von der Waffe, Schall vom Zauber, gleißend vom Merkmal. Jede Art

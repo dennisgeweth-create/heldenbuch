@@ -808,7 +808,7 @@ pruefe('ein unmoeglicher Grad wird gedeckelt', ($a['grad'] ?? -1) === 9);
 pruefe('zu viele Ziele werden gekappt', count((array)($a['ziele'] ?? [])) === 12);
 pruefe('ihre Kennungen ebenso', count((array)($a['zielIds'] ?? [])) === 12);
 pruefe('fremde Felder kommen gar nicht erst mit',
-       !array_key_exists('hp', $a) && !array_key_exists('runde', $a));
+       !array_key_exists('hp', $a) && ($a['runde'] ?? 0) === 1);
 
 abschnitt('Die Ansagen ueberleben den Spiegel');
 $r = ruf('kampf_stand', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd']);
@@ -836,6 +836,71 @@ $kampf2['ansagen'] = [];
 ruf('kampf_setzen', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd', 'kampf' => $kampf2]);
 $r = ruf('kampf_stand', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd']);
 pruefe('mitgeschickt raeumt sie ab', count((array)($r['body']['kampf']['ansagen'] ?? [])) === 0);
+
+abschnitt('Wurf, Urteil, Schaden, Eintrag');
+$sagt = fn(array $a, string $tok = '') => ruf('kampf_eintrag', ['code' => $code, 'token' => $tok ?: $tSpieler,
+    'adv_id' => 'strahd', 'char_id' => 'h1', 'ansage' => $a]);
+$folgt = fn(string $id, array $was, string $tok = '', string $held = 'h1') => ruf('kampf_eintrag',
+    ['code' => $code, 'token' => $tok ?: $tSpieler, 'adv_id' => 'strahd', 'char_id' => $held, 'ansage_id' => $id] + $was);
+$urteilt = fn(string $id, array $was, string $tok = '') => ruf('kampf_urteil',
+    ['code' => $code, 'token' => $tok ?: $tDm, 'adv_id' => 'strahd', 'ansage_id' => $id] + $was);
+$dieAnsagen = fn(string $tok = '') => (array)(ruf('kampf_stand', ['code' => $code, 'token' => $tok ?: $tDm,
+    'adv_id' => 'strahd'])['body']['kampf']['ansagen'] ?? []);
+$hieb = ['art' => 'angriff', 'was' => 'Langschwert', 'pruef' => 'wurf', 'wert' => true, 'zielIds' => ['g9'], 'ziele' => ['Ork'],
+         'wuerfe' => [['id' => 'g9', 'ziel' => 'Ork', 'wurf' => 21, 'nat' => 15, 'u' => 'krit'],
+                      ['id' => 'g9', 'ziel' => 'Ork', 'wurf' => 999, 'nat' => 77]]];
+$a = $sagt($hieb)['body']['ansage'] ?? [];
+$aid = (string)($a['id'] ?? '');
+pruefe('ein Angriff wartet auf das Urteil', ($a['phase'] ?? '') === 'offen', json_encode($a));
+pruefe('sein eigenes Urteil bringt niemand mit', ($a['wuerfe'][0]['u'] ?? '-') === '');
+pruefe('zwei Hiebe auf dasselbe Ziel bleiben zwei', count($a['wuerfe'] ?? []) === 2);
+pruefe('ein unmoeglicher Wurf wird gedeckelt', ($a['wuerfe'][1]['wurf'] ?? 0) === 99 && ($a['wuerfe'][1]['nat'] ?? 0) === 20);
+pruefe('der Spieler urteilt nicht (403)', $urteilt($aid, ['urteile' => [0 => 'treffer']], $tSpieler)['status'] === 403);
+$r = $urteilt($aid, ['urteile' => [0 => 'treffer', 1 => 'daneben', 7 => 'treffer'], 'phase' => 'schaden']);
+pruefe('die Spielleitung schon (200)', $r['status'] === 200, kurz($r));
+$s = $dieAnsagen($tSpieler)[0] ?? [];
+pruefe('der Spieler sieht Treffer und daneben', array_column($s['wuerfe'] ?? [], 'u') === ['treffer', 'daneben'], json_encode($s));
+pruefe('und dass jetzt der Schaden dran ist', ($s['phase'] ?? '') === 'schaden');
+pruefe('von der Ruestungsklasse steht da nichts', strpos(json_encode($dieAnsagen($tSpieler)), '"ac"') === false);
+pruefe('zuruecknehmen geht jetzt nicht mehr (409)', $folgt($aid, ['zurueck' => true])['status'] === 409);
+pruefe('eine leere Meldung auch nicht (400)', $folgt($aid, ['folge' => ['teile' => []]])['status'] === 400);
+pruefe('ein anderer Spieler meldet nichts (403)',
+       $folgt($aid, ['folge' => ['teile' => [['wert' => 5]]]], $tZweiter)['status'] === 403);
+$r = $folgt($aid, ['folge' => ['dazu' => [['was' => 'Niederstrecken', 'grad' => 2]],
+    'wuerfe' => [0 => ['u' => 'krit', 'teile' => [['k' => 'waffe', 'art' => 'Hieb', 'wert' => 9], ['k' => 'dazu:Niederstrecken', 'art' => 'gleißend', 'wert' => 13], ['wert' => 0]]]]]]);
+pruefe('der Schaden kommt an (200)', $r['status'] === 200, kurz($r));
+$s = $dieAnsagen()[0] ?? [];
+pruefe('in Teilen, beim richtigen Hieb', array_column($s['wuerfe'][0]['teile'] ?? [], 'wert') === [9, 13], json_encode($s));
+pruefe('das Urteil der Spielleitung bleibt dabei stehen', ($s['wuerfe'][0]['u'] ?? '') === 'treffer');
+pruefe('das Niederstrecken ist dazugekommen', ($s['dazu'][0]['grad'] ?? 0) === 2);
+pruefe('und es kann eingetragen werden', ($s['phase'] ?? '') === 'bereit');
+$urteilt($aid, ['phase' => 'fertig']);
+pruefe('eingetragen ist eingetragen (409)', $folgt($aid, ['folge' => ['teile' => [['wert' => 5]]]])['status'] === 409);
+pruefe('eine erfundene Ansage gibt es nicht (404)',
+       $folgt('gibtsnicht', ['zurueck' => true])['status'] === 404 && $urteilt('gibtsnicht', ['weg' => true])['status'] === 404);
+
+$b = $sagt(['art' => 'zauber', 'was' => 'Feuerball', 'pruef' => 'rettung', 'wert' => true,
+            'wuerfe' => [['id' => 'g9', 'ziel' => 'Ork']]])['body']['ansage'] ?? [];
+$folgt($b['id'] ?? '', ['folge' => ['teile' => [['k' => 'wirkung', 'art' => 'Feuer', 'wert' => 28]]]]);
+$s = $dieAnsagen()[1] ?? [];
+pruefe('der Feuerball darf den Schaden vor dem Urteil melden', ($s['phase'] ?? '') === 'offen' && ($s['teile'][0]['wert'] ?? 0) === 28, json_encode($s));
+$r = $urteilt($b['id'] ?? '', ['urteile' => [0 => 'misslungen'], 'phase' => 'schaden']);
+pruefe('dann fragt das Urteil nicht noch einmal danach', ($r['body']['ansage']['phase'] ?? '') === 'bereit', kurz($r));
+
+$c = $sagt(['art' => 'merkmal', 'was' => 'Zweiter Atem', 'wert' => true])['body']['ansage'] ?? [];
+pruefe('ohne Wurf fragt es gleich nach der Zahl', ($c['phase'] ?? '') === 'schaden');
+$r = $folgt($c['id'] ?? '', ['zurueck' => true]);
+pruefe('zuruecknehmen geht, solange nichts entschieden ist (200)', $r['status'] === 200 && count($dieAnsagen()) === 2, kurz($r));
+
+// Was fertig ist, bleibt noch eine Runde stehen, Offenes laenger.
+$spaeter = array_diff_key($kampf2, ['ansagen' => 1]);
+foreach ([3 => 2, 4 => 1] as $runde => $soll) {
+    $spaeter['runde'] = $runde;
+    ruf('kampf_setzen', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd', 'kampf' => $spaeter]);
+    $da = count($dieAnsagen());
+    pruefe('in Runde ' . $runde . ' stehen noch ' . $soll, $da === $soll, (string)$da);
+}
+ruf('kampf_setzen', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd', 'kampf' => $kampf2]);
 
 abschnitt('Eine geheime Ansage');
 $r = ruf('kampf_eintrag', ['code' => $code, 'token' => $tSpieler, 'adv_id' => 'strahd',
@@ -1871,9 +1936,8 @@ $a1 = ruf('kampf_eintrag', ['code' => $code, 'token' => $tSpieler, 'adv_id' => '
 $a2 = ruf('kampf_eintrag', ['code' => $code, 'token' => $tSpieler, 'adv_id' => 'strahd',
                             'char_id' => 'h1', 'ansage' => ['art' => 'frei', 'text' => 'Zweite']])['body']['ansage']['id'] ?? '';
 // Die Spielleitung kannte nur die erste und nimmt sie heraus.
-$r = ruf('kampf_setzen', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd',
-                          'kampf' => $kampf2 + ['ansagen' => []], 'ansagen_weg' => [$a1]]);
-pruefe('ansagen_weg geht durch (200)', $r['status'] === 200, kurz($r));
+$r = ruf('kampf_urteil', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd', 'ansage_id' => $a1, 'weg' => true]);
+pruefe('eine herausnehmen geht durch (200)', $r['status'] === 200, kurz($r));
 $r = ruf('kampf_stand', ['code' => $code, 'token' => $tDm, 'adv_id' => 'strahd', 'nur' => 'ansagen']);
 $rest = array_column($r['body']['ansagen'] ?? [], 'id');
 pruefe('die erste ist weg, die zweite steht noch', $rest === [$a2], json_encode($rest));

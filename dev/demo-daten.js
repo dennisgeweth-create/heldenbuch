@@ -398,7 +398,7 @@ const kampf = {
 
 const raus = {
   hinweis: 'Vorführdaten für demo.html — erfundene Helden, kein echter Spielstand.',
-  konto: {id: 'demo-spieler', name: 'Gast',
+  konto: {id: 1, name: 'Gast',
           gruppen: [{session_code: 'DEMO', rolle: 'spieler'}], ist_admin: false},
   bibliothek, helden, beute, kampf,
 };

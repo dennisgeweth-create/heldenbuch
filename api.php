@@ -840,6 +840,50 @@ function eigeneBoegen(PDO $pdo, string $code, array $z): array {
     return array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
 }
 
+// Die Teile eines Schadens (oder einer Heilung), wie der Spieler sie
+// meldet: woher, welche Art, wie viel. `k` ist der Platz im Zugfenster
+// der Spielleitung (waffe, wirkung, dazu:…), damit die Zahl dort im
+// richtigen Feld steht.
+function ansageTeile($roh): array {
+    $raus = [];
+    foreach ((array)$roh as $t) {
+        if (count($raus) >= 10 || !is_array($t)) break;
+        $wert = max(0, min(999, (int)($t['wert'] ?? 0)));
+        if ($wert <= 0) continue;
+        $raus[] = ['k'      => mb_substr(trim((string)($t['k'] ?? '')), 0, 90),
+                   'quelle' => mb_substr(trim((string)($t['quelle'] ?? '')), 0, 80),
+                   'art'    => mb_substr(trim((string)($t['art'] ?? '')), 0, 30),
+                   'wert'   => $wert];
+    }
+    return $raus;
+}
+// Was bei Treffer dazukommt — Göttliches Niederstrecken, zweimal, wenn
+// beide Hiebe sitzen.
+function ansageDazu($roh): array {
+    $raus = [];
+    foreach ((array)$roh as $d) {
+        if (count($raus) >= 6 || !is_array($d)) break;
+        $was = mb_substr(trim((string)($d['was'] ?? '')), 0, 80);
+        if ($was === '') continue;
+        $raus[] = ['was' => $was, 'grad' => max(0, min(9, (int)($d['grad'] ?? 0)))];
+    }
+    return $raus;
+}
+// Steht fuer diese Ansage schon ein Wert da — fuer alle oder bei einem Wurf?
+function ansageHatWert(array $a): bool {
+    if (!empty($a['teile'])) return true;
+    foreach ((array)($a['wuerfe'] ?? []) as $w) if (!empty($w['teile'])) return true;
+    return false;
+}
+// Hoechstens zwei Dutzend, und was eingetragen ist, geht zuerst.
+function ansagenKappen(array $liste, int $max = 24): array {
+    $liste = array_values($liste);
+    for ($i = 0; count($liste) > $max && $i < count($liste);) {
+        if (($liste[$i]['phase'] ?? '') === 'fertig') array_splice($liste, $i, 1); else $i++;
+    }
+    return count($liste) > $max ? array_slice($liste, -$max) : $liste;
+}
+
 function kampfFuerSpieler(array $k, bool $hpOffen, array $eigeneChars = []): array {
     $raus = [
         'name'   => (string)($k['name'] ?? 'Kampf'),
@@ -3215,22 +3259,20 @@ switch ($action) {
         if (!is_array($k)) respond(400, 'Kampf hat das falsche Format.');
         // Zwei schreiben an demselben Kampf: die Spielleitung den ganzen,
         // der Spieler nur seine Ansage. Die Ansagen gehoeren deshalb dem
-        // Server: wer sie nicht mitschickt, laesst sie stehen, und die
-        // Spielleitung nimmt einzelne heraus (ansagen_weg) statt die Liste
-        // zu schicken, die sie zuletzt kannte. Die schickte bis v6.7 eine
-        // Ansage, die in der Sekunde dazwischen kam, ins Leere. Alles unter
+        // Server: wer sie nicht mitschickt, laesst sie stehen, und was die
+        // Spielleitung zu einer sagt, geht ueber kampf_urteil. Alles unter
         // Sperre, damit nicht zwischen Lesen und Schreiben eine ankommt.
         $pdo->beginTransaction();
         $alt = $pdo->prepare("SELECT kampf_json FROM hb_kampf WHERE session_code=? AND adv_id=? FOR UPDATE");
         $alt->execute([$code, $advId]);
         $vorher = json_decode((string)($alt->fetchColumn() ?: ''), true);
         $bisher = (is_array($vorher) && is_array($vorher['ansagen'] ?? null)) ? $vorher['ansagen'] : [];
-        $weg = array_map('strval', (array)($body['ansagen_weg'] ?? []));
-        if ($weg) {
-            $k['ansagen'] = array_values(array_filter($bisher,
-                fn($a) => is_array($a) && !in_array((string)($a['id'] ?? ''), $weg, true)));
-        } elseif (!array_key_exists('ansagen', $k)) {
-            $k['ansagen'] = $bisher;
+        if (!array_key_exists('ansagen', $k)) {
+            // Was eingetragen ist, steht noch diese und die naechste Runde
+            // da — so sieht der Spieler, was daraus wurde.
+            $runde = (int)($k['runde'] ?? 1);
+            $k['ansagen'] = array_values(array_filter($bisher, fn($a) => is_array($a)
+                && !(($a['phase'] ?? '') === 'fertig' && (int)($a['runde'] ?? 0) + 1 < $runde)));
         }
         $json = json_encode($k, JSON_UNESCAPED_UNICODE);
         // Bilder gehoeren nicht in den Kampf: er wird waehrend eines
@@ -3252,6 +3294,15 @@ switch ($action) {
     // Der Spieler sagt an, was er tut. Die Zahlen bleiben bei der
     // Spielleitung — hier kommt nur an, WAS jemand vorhat: Waffe oder
     // Zauber, auf wen, und ein Satz dazu.
+    //
+    // Eine Ansage geht ihren Weg in Phasen:
+    //   offen    der Wurf liegt da, die Spielleitung sagt Treffer oder daneben
+    //   schaden  getroffen — der Spieler wuerfelt und meldet den Schaden
+    //   bereit   alles da, die Spielleitung traegt ein
+    //   fertig   eingetragen
+    // Das Urteil spricht kampf_urteil; hier kommen die Ansage selbst, der
+    // nachgereichte Schaden (ansage_id mit teile, wuerfe, dazu) und das
+    // Zuruecknehmen (ansage_id mit zurueck) an.
     //
     // Drei Grenzen, alle auf dem Server: es geht nur zum eigenen Bogen,
     // nur wenn dieser Held im Kampf steht, und es kann nichts anderes
@@ -3291,6 +3342,54 @@ switch ($action) {
         }
         if (!$drin) respond(403, 'Dieser Held steht nicht in diesem Kampf.');
 
+        $schreiben = function (array $k) use ($pdo, $code, $advId): void {
+            $json = json_encode($k, JSON_UNESCAPED_UNICODE);
+            if (strlen($json) > MAX_KAMPF_BYTES) respond(413, 'Kampf zu groß.');
+            $pdo->prepare("UPDATE hb_kampf SET kampf_json=?, stand=stand+1
+                           WHERE session_code=? AND adv_id=?")
+                ->execute([$json, $code, $advId]);
+            $pdo->commit();
+        };
+
+        // Etwas zu einer Ansage, die schon da ist.
+        $aid = (string)($body['ansage_id'] ?? '');
+        if ($aid !== '') {
+            $liste = array_values((array)($k['ansagen'] ?? []));
+            $stelle = null;
+            foreach ($liste as $i => $x) {
+                if (is_array($x) && (string)($x['id'] ?? '') === $aid) { $stelle = $i; break; }
+            }
+            if ($stelle === null) respond(404, 'Diese Ansage gibt es nicht mehr.');
+            $alt = $liste[$stelle];
+            if ((string)($alt['charId'] ?? '') !== $charId) respond(403, 'Das ist nicht deine Ansage.');
+            if (($alt['phase'] ?? '') === 'fertig') respond(409, 'Diese Ansage ist schon eingetragen.');
+            if (!empty($body['zurueck'])) {
+                foreach ((array)($alt['wuerfe'] ?? []) as $w) {
+                    if (!empty($w['u'])) respond(409, 'Die Spielleitung hat schon entschieden.');
+                }
+                array_splice($liste, $stelle, 1);
+                $k['ansagen'] = $liste;
+                $schreiben($k);
+                respond(200, 'Zurückgenommen.', ['ansage' => $alt]);
+            }
+            $f = $body['folge'] ?? null;
+            if (!is_array($f)) respond(400, 'Fehlende Angaben.');
+            if (array_key_exists('teile', $f)) $alt['teile'] = ansageTeile($f['teile']);
+            if (array_key_exists('dazu', $f)) $alt['dazu'] = ansageDazu($f['dazu']);
+            // Je Wurf seine eigenen Zahlen. Das Urteil der Spielleitung
+            // bleibt dabei, wie es ist — auch wenn eines mitkommt.
+            foreach ((array)($f['wuerfe'] ?? []) as $i => $w) {
+                if (!isset($alt['wuerfe'][(int)$i]) || !is_array($w)) continue;
+                $alt['wuerfe'][(int)$i]['teile'] = ansageTeile($w['teile'] ?? []);
+            }
+            if (!ansageHatWert($alt)) respond(400, 'Da steht keine Zahl drin.');
+            if (($alt['phase'] ?? '') === 'schaden') $alt['phase'] = 'bereit';
+            $liste[$stelle] = $alt;
+            $k['ansagen'] = $liste;
+            $schreiben($k);
+            respond(200, 'Gemeldet.', ['ansage' => $alt]);
+        }
+
         $a = $body['ansage'] ?? null;
         if (!is_array($a)) respond(400, 'Fehlende Ansage.');
         // Es wird genommen, was gebraucht wird — nicht, was geschickt
@@ -3317,7 +3416,7 @@ switch ($action) {
             'text'   => mb_substr(trim((string)($a['text'] ?? '')), 0, 500),
             // Was bei Treffer dazukommt (Göttliches Niederstrecken) — und
             // welcher Zauberplatz beim Ansagen schon abging.
-            'dazu'    => [],
+            'dazu'    => ansageDazu($a['dazu'] ?? []),
             'bezahlt' => max(0, min(9, (int)($a['bezahlt'] ?? 0))),
             'ziele'   => [],
             'zielIds' => [],
@@ -3325,13 +3424,31 @@ switch ($action) {
             // Nur fuer die Spielleitung. Die Runde bekommt die Ansage gar
             // nicht erst zu sehen — kampfFuerSpieler laesst sie weg.
             'geheim'  => !empty($a['geheim']),
+            'runde'   => (int)($k['runde'] ?? 1),
+            // Worueber die Spielleitung entscheidet: den Angriffswurf, den
+            // Rettungswurf der Ziele — oder gar nichts.
+            'pruef'   => in_array((string)($a['pruef'] ?? ''), ['wurf','rettung'], true)
+                         ? (string)$a['pruef'] : '',
+            // Ob eine Zahl dazugehoert, Schaden oder Heilung.
+            'wert'    => !empty($a['wert']),
+            'wuerfe'  => [],
+            'teile'   => ansageTeile($a['teile'] ?? []),
         ];
-        foreach ((array)($a['dazu'] ?? []) as $d) {
-            if (count($sauber['dazu']) >= 4 || !is_array($d)) break;
-            $was = mb_substr(trim((string)($d['was'] ?? '')), 0, 80);
-            if ($was === '') continue;
-            $sauber['dazu'][] = ['was' => $was, 'grad' => max(0, min(9, (int)($d['grad'] ?? 0)))];
+        // Je Angriff ein Wurf, je Ziel ein Rettungswurf. Dasselbe Ziel darf
+        // zweimal vorkommen: zwei Hiebe auf denselben Ork.
+        foreach ((array)($a['wuerfe'] ?? []) as $w) {
+            if (count($sauber['wuerfe']) >= 12 || !is_array($w)) break;
+            $zahl = $w['wurf'] ?? null;
+            $sauber['wuerfe'][] = [
+                'id'   => mb_substr((string)($w['id'] ?? ''), 0, 60),
+                'ziel' => mb_substr((string)($w['ziel'] ?? ''), 0, 60),
+                'wurf' => is_numeric($zahl) ? max(-20, min(99, (int)$zahl)) : null,
+                'nat'  => max(0, min(20, (int)($w['nat'] ?? 0))),
+                'u'    => '',
+            ];
         }
+        $sauber['phase'] = $sauber['pruef'] !== '' ? 'offen'
+            : (($sauber['wert'] && !$sauber['teile']) ? 'schaden' : 'bereit');
         foreach ((array)($a['ziele'] ?? []) as $zid) {
             if (count($sauber['ziele']) >= 12) break;
             $sauber['ziele'][] = mb_substr((string)$zid, 0, 60);
@@ -3348,18 +3465,54 @@ switch ($action) {
 
         $liste = (array)($k['ansagen'] ?? []);
         $liste[] = $sauber;
-        // Was aelter ist als die letzten zwei Dutzend, hat niemand mehr
-        // gelesen — und der Kampf soll klein bleiben.
-        if (count($liste) > 24) $liste = array_slice($liste, -24);
-        $k['ansagen'] = $liste;
-
-        $json = json_encode($k, JSON_UNESCAPED_UNICODE);
-        if (strlen($json) > MAX_KAMPF_BYTES) respond(413, 'Kampf zu groß.');
-        $pdo->prepare("UPDATE hb_kampf SET kampf_json=?, stand=stand+1
-                       WHERE session_code=? AND adv_id=?")
-            ->execute([$json, $code, $advId]);
-        $pdo->commit();
+        $k['ansagen'] = ansagenKappen($liste);
+        $schreiben($k);
         respond(200, 'Angesagt.', ['ansage' => $sauber]);
+    }
+
+    // Das Wort der Spielleitung zu einer Ansage: je Wurf ein Urteil, und
+    // in welcher Phase sie danach steht. Oder weg damit.
+    case 'kampf_urteil': {
+        if (!validateCode($code)) respond(400, 'Ungültiger Code.');
+        $advId = (string)($body['adv_id'] ?? '');
+        $aid   = (string)($body['ansage_id'] ?? '');
+        if ($advId === '' || $aid === '') respond(400, 'Fehlende Daten.');
+        $z = zugang($pdo, $code, $pass, $body);
+        if (!istDmVon($pdo, $z, $code, $advId)) respond(403, 'Das entscheidet die Spielleitung.');
+        $pdo->beginTransaction();
+        $st = $pdo->prepare("SELECT kampf_json FROM hb_kampf WHERE session_code=? AND adv_id=? FOR UPDATE");
+        $st->execute([$code, $advId]);
+        $k = json_decode((string)($st->fetchColumn() ?: ''), true);
+        if (!is_array($k)) respond(404, 'Hier läuft gerade kein Kampf.');
+        $liste = array_values((array)($k['ansagen'] ?? []));
+        $stelle = null;
+        foreach ($liste as $i => $x) {
+            if (is_array($x) && (string)($x['id'] ?? '') === $aid) { $stelle = $i; break; }
+        }
+        if ($stelle === null) respond(404, 'Diese Ansage gibt es nicht mehr.');
+        $a = null;
+        if (!empty($body['weg'])) {
+            array_splice($liste, $stelle, 1);
+        } else {
+            $a = $liste[$stelle];
+            foreach ((array)($body['urteile'] ?? []) as $i => $u) {
+                if (!isset($a['wuerfe'][(int)$i])) continue;
+                $a['wuerfe'][(int)$i]['u'] = in_array((string)$u,
+                    ['treffer','daneben','krit','bestanden','misslungen'], true) ? (string)$u : '';
+            }
+            $phase = (string)($body['phase'] ?? '');
+            if (in_array($phase, ['offen','schaden','bereit','fertig'], true)) {
+                // Der Spieler kann schneller gewesen sein: steht der Schaden
+                // schon da, wird nicht noch einmal danach gefragt.
+                $a['phase'] = ($phase === 'schaden' && ansageHatWert($a)) ? 'bereit' : $phase;
+            }
+            $liste[$stelle] = $a;
+        }
+        $k['ansagen'] = $liste;
+        $pdo->prepare("UPDATE hb_kampf SET kampf_json=?, stand=stand+1 WHERE session_code=? AND adv_id=?")
+            ->execute([json_encode($k, JSON_UNESCAPED_UNICODE), $code, $advId]);
+        $pdo->commit();
+        respond(200, 'OK', ['ansage' => $a]);
     }
 
     // Was ein Geraet alle paar Sekunden fragt. Die Antwort ist klein: der

@@ -89,8 +89,8 @@ Gespielt wird mit Spielmarken, nicht mit dem Gold der Helden.*
 - **Ausrüstungspuppe** mit Plätzen, und Effekte, die von dort aus in die
   Werte durchschlagen.
 - **Im Kampf ansagen**, was man vorhat — Aktion, Bonusaktion, Reaktion,
-  mit Ziel und Zaubergrad. Die Spielleitung sieht es und trägt ein, was
-  daraus wurde.
+  mit Ziel und Wurf zum Treffen. Die Spielleitung sagt Treffer oder
+  daneben, dann kommt der Schaden, und ein Tipp trägt ihn ein.
 
 **Für die Spielleitung**
 

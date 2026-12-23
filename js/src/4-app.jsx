@@ -2823,6 +2823,10 @@ function App() {
     return neu;
   });
 
+  // Was hier schon eingetragen oder verworfen ist. Eine Antwort, die noch
+  // unterwegs war, kennt das nicht — sie legte die Karte noch einmal hin,
+  // und ein zweiter Griff zoege den Schaden zweimal ab.
+  const erledigteAnsagen = useRef({});
   useEffect(() => {
     const creds = serverCreds();
     setServerKampf(null);
@@ -2830,7 +2834,8 @@ function App() {
     return schleife('ansagen', async (gilt) => {
       const d = await apiKampfAnsagen(creds.url, creds.code, advId);
       if (!gilt()) return;
-      setAnsagen(Array.isArray(d.ansagen) ? d.ansagen : []);
+      setAnsagen((Array.isArray(d.ansagen) ? d.ansagen : []).filter(a => erledigteAnsagen.current[a.id] !== 'weg')
+        .map(a => erledigteAnsagen.current[a.id] ? {...a, phase: 'fertig'} : a));
       setServerKampf(d.kampf_kurz && d.kampf_kurz.zahl > 0 ? d.kampf_kurz : null);
     }, () => 5000);
   }, [isDmMode, advId, svCode, konto]);
@@ -2945,21 +2950,57 @@ function App() {
     serverKampfHolen().finally(() => { holtSchon.current = false; });
   }, [showKampf, serverKampfLaeuft, kampf, advId]);
 
-  // Abgearbeitet ist abgearbeitet: die Spielleitung nimmt die Ansage aus
-  // der Liste — beim Server einzeln (ansagen_weg). Bis v6.7 schickte sie
-  // die Liste, die sie zuletzt kannte, und eine Ansage, die in der Sekunde
-  // dazwischen kam, war damit weg.
-  const ansageWeg = (id) => {
-    setAnsagen(a => a.filter(x => x.id !== id));
+  // Das Wort der Spielleitung zu einer Ansage: Treffer oder daneben je
+  // Wurf, eingetragen, verworfen ({urteile, phase} oder {weg: true}). Hier
+  // steht es sofort; der Server schreibt es zu der Ansage, die er hat —
+  // was der Spieler im selben Augenblick meldet, geht nicht verloren.
+  const ansageUrteil = (id, was) => {
+    if (was.weg || was.phase === 'fertig') erledigteAnsagen.current[id] = was.weg ? 'weg' : 'fertig';
+    else if (was.phase) delete erledigteAnsagen.current[id];
+    setAnsagen(l => was.weg ? l.filter(x => x.id !== id) : l.map(x => x.id !== id ? x : {...x,
+      phase: was.phase || x.phase,
+      wuerfe: (x.wuerfe || []).map((w, i) => (was.urteile && i in was.urteile) ? {...w, u: was.urteile[i]} : w)}));
     const creds = serverCreds();
-    if (!verbunden(creds) || !kampf || (kampf.advId || '') !== (advId || '')) return;
-    apiKampfSetzen(creds.url, creds.code, advId, {
-      name: kampf.name, phase: kampf.phase || 'kampf', aktiv: true,
-      runde: kampf.runde, zug: kampf.zug, gezeigt: !!kampf.gezeigt,
-      karte: karteFuerSpieler(kampf.karte),
-      teilnehmer: (kampf.teilnehmer || []).map(t => { const {bild, ...r} = t; return r; }),
-      log: kampf.log || [],
-    }, {ansagen_weg: [id]}).catch(() => {});
+    if (!verbunden(creds)) return;
+    apiKampfUrteil(creds.url, creds.code, advId, id, was)
+      .catch(e => { if (!was.weg) appAlert('Das kam beim Spieler nicht an: ' + (e.message || 'unbekannter Fehler')); })
+      .finally(() => gleichFragen('ansagen'));
+  };
+
+  // Eine Ansage in den Kampf, wie ihn der Spieler sieht — neu, geaendert
+  // oder (null) heraus.
+  const ansageEinsetzen = (a, id) => setKampfSichtDaten(k => {
+    if (!k) return k;
+    const kennung = id || a.id, l = k.ansagen || [];
+    const neu = {...k, ansagen: !a ? l.filter(x => x.id !== kennung)
+      : l.some(x => x.id === kennung) ? l.map(x => x.id === kennung ? a : x) : [...l, a]};
+    kampfSichtRef.current = neu;
+    return neu;
+  });
+  // Der Schaden nach dem Treffer, samt Niederstrecken.
+  const ansageFolge = async (a, folge) => {
+    const creds = serverCreds();
+    try {
+      const d = await apiKampfFolge(creds.url, creds.code, advId, a.charId, a.id, {folge});
+      kampfStandRef.current = -1;
+      if (d && d.ansage) ansageEinsetzen(d.ansage);
+    } catch (e) { appAlert('Der Schaden kam nicht an: ' + (e.message || 'unbekannter Fehler')); }
+    gleichFragen('kampf');
+  };
+  // Doch nicht: die Ansage verschwindet, und der Zauberplatz kommt zurueck.
+  const ansageZurueck = async (a) => {
+    const creds = serverCreds();
+    try {
+      await apiKampfFolge(creds.url, creds.code, advId, a.charId, a.id, {zurueck: true});
+      kampfStandRef.current = -1;
+      ansageEinsetzen(null, a.id);
+      const g = +a.bezahlt || 0;
+      if (g) patchCharById(a.charId, (ch) => {
+        const p = (ch.spellSlots || {})[g];
+        return p ? {spellSlots: {...ch.spellSlots, [g]: {...p, used: Math.max(0, (+p.used || 0) - 1)}}} : {};
+      });
+    } catch (e) { appAlert(e.message || 'Das ließ sich nicht zurücknehmen.'); }
+    gleichFragen('kampf');
   };
 
   // Und die andere Seite: der Spieler schickt seine Ansage ab.
@@ -2975,15 +3016,7 @@ function App() {
       // Und die eigene Ansage steht sofort in der Liste. Sie hat den
       // Server erreicht; sie erst beim naechsten Takt zu zeigen waere
       // nur Warten auf eine Zahl, die schon feststeht.
-      if (d && d.ansage) {
-        setKampfSichtDaten(k => {
-          if (!k) return k;
-          const drin = (k.ansagen || []).some(a => a.id === d.ansage.id);
-          const neu = drin ? k : {...k, ansagen: [...(k.ansagen || []), d.ansage]};
-          kampfSichtRef.current = neu;
-          return neu;
-        });
-      }
+      if (d && d.ansage) ansageEinsetzen(d.ansage);
       gleichFragen('kampf');
       return (d && d.ansage) || null;
     } catch (e) {
@@ -3032,11 +3065,10 @@ function App() {
     // im Bogen darauf stossen.
     const c = charsRef.current.find(x => x.id === ansageHeldId);
     const nimmt = grad > 0 ? zauberplatzWahl(c && c.spellSlots, grad, true) : 0;
-    const raus = await ansageSenden({
-      typ: 'reaktion', art: 'zauber', was: spruch.name || '',
-      grad: nimmt > grad ? nimmt : 0, stufe: grad, ziele: [], zielIds: [], text: '',
-      bezahlt: nimmt || 0,
-    }, ansageHeldId);
+    const k = kampfSichtRef.current || kampfSichtDaten;
+    const wahl = wahlAus(c, {art: 'zauber', was: spruch.name, grad: nimmt || grad});
+    const raus = await ansageSenden(ansageBauen(c, {typ: 'reaktion', wahl, reihe: [], ohneWurf: true},
+      (k && k.teilnehmer) || [], advChars), ansageHeldId);
     if (raus && nimmt > 0) zauberplatzStreichen(ansageHeldId, nimmt);
   };
 
@@ -3050,11 +3082,14 @@ function App() {
     if (!held || !k) return;
     const liste = k.teilnehmer || [];
     const st = entwurfStand(held, e, liste);
-    if (!st.fertig) { setAnsageEntwurf(e); setAnsageFuer(charId); return; }
-    const a = ansageBauen(held, {typ: e.typ, wahl: st.wahl, zielIds: e.zielIds,
+    // Ein Angriff will erst gewuerfelt sein: dann steht das Fenster gleich
+    // beim Wurf.
+    if (!st.fertig || st.wuerfeln) { setAnsageEntwurf(e); setAnsageFuer(charId); return; }
+    const a = ansageBauen(held, {typ: e.typ, wahl: st.wahl, reihe: st.reihe, ohneWurf: e.ohneWurf,
                                  text: e.text, geheim: e.geheim}, liste, advChars);
     const raus = await ansageSenden(a, charId);
     if (!raus) return;
+    ansageMerken(charId, a);
     vorratAendern(charId, l => l.filter(x => x.id !== e.id));
     const platz = (a.art === 'zauber' && a.stufe > 0)
       ? zauberplatzStreichen(charId, a.stufe, a.typ === 'reaktion') : null;
@@ -3115,6 +3150,24 @@ function App() {
     if (kampfStandRef.current < 0) return;
     ankMelden('zug', ankZug, 'Du bist am Zug', ankDran && ankDran.name);
   }, [ankZug]);
+  // Das Urteil zu einem eigenen Angriff: Treffer, kritisch, daneben. Je
+  // Ansage einmal; was beim ersten Blick schon entschieden war, bleibt still.
+  const beurteilt = isDmMode || !kampfSichtDaten ? [] : (kampfSichtDaten.ansagen || [])
+    .filter(x => x.pruef === 'wurf' && eigeneHeldenIds.includes(x.charId) && (x.wuerfe || []).some(w => w.u));
+  const ankBeurteilt = useRef(null);
+  useEffect(() => {
+    if (!kampfSichtDaten) { ankBeurteilt.current = null; return; }
+    const vorher = ankBeurteilt.current;
+    ankBeurteilt.current = beurteilt.map(a => a.id);
+    const a = vorher && beurteilt.filter(x => !vorher.includes(x.id)).pop();
+    if (!a) return;
+    const us = a.wuerfe.map(w => w.u);
+    const art = us.includes('krit') ? 'krit' : us.includes('treffer') ? 'treffer' : 'daneben';
+    const ziel = [...new Set(a.wuerfe.filter(w => w.u !== 'daneben').map(w => w.ziel))].join(', ');
+    ankuendigen(art, {krit: 'Kritischer Treffer!', treffer: 'Treffer!', daneben: 'Daneben'}[art],
+      a.was + (ziel ? ' → ' + ziel : ''));
+    if (art !== 'daneben') setNeuDa(n => ({...n, kampf: true}));
+  }, [!!kampfSichtDaten, beurteilt.map(a => a.id).join()]);
   // Eine Probe, nach der gefragt wird — die Spielleitung hat sie selbst angesagt.
   const ankProbe = probe && !isDmMode
     && (!(probe.fuer || []).length || probe.fuer.some(id => eigeneHeldenIds.includes(id))) ? probe.id : null;
@@ -4241,7 +4294,8 @@ function App() {
           onEntwurfWeg={(id)=>vorratAendern(fuer, l => l.filter(x => x.id !== id))}
           onVorratSenden={eingebettet ? vorratSenden : undefined}
           onAbbrechen={()=>{ setAnsageFuer(null); setAnsageEntwurf(null); setAnsageNeu(n => n + 1); }}
-          onSenden={ansageSenden}
+          onSenden={(a)=>ansageSenden(a, fuer)} onFolge={ansageFolge} onZurueck={ansageZurueck}
+          klassen={klassen} eigeneIds={eigeneHeldenIds}
           onPlatz={(grad, hoeher)=>zauberplatzStreichen(fuer, grad, hoeher)} />
   );
 
@@ -7062,7 +7116,7 @@ function App() {
           onVorratSenden={vorratSenden}
           onVorratWeiter={(e)=>{ setAnsageEntwurf(e); setAnsageFuer(ansageHeldId); }}
           onVorratWeg={(id)=>vorratAendern(ansageHeldId, l => l.filter(x => x.id !== id))}
-          onReaktion={ansageHeldId ? reaktionSenden : null}
+          onReaktion={ansageHeldId ? reaktionSenden : null} onFolge={ansageFolge}
           voll={ksVoll} onVoll={()=>setKsVoll(v => !v)}
           ansageInhalt={ksVoll && kampfSichtDaten && (ansageFuer || ansageHeldId)
             ? ansageFensterBau(true, ansageFuer || ansageHeldId) : null}
@@ -7090,7 +7144,7 @@ function App() {
           heldNotizen={dmLibrary.heldNotizen}
           onHeldNotiz={heldNotizSetzen}
           onHeldNotizSichern={heldNotizSichern}
-          ansagen={ansagen} onAnsageWeg={ansageWeg}
+          ansagen={ansagen} onUrteil={ansageUrteil}
           serverKampf={serverKampfLaeuft ? serverKampf : null}
           onServerUebernehmen={serverKampfUebernehmen} onServerBeenden={serverKampfBeenden}
           onFrage={appConfirm}
