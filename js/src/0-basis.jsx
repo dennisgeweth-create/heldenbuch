@@ -156,7 +156,7 @@ const ListeEinfuegen = ({ anweisung, platzhalter, aufschrift, onText }) => {
 // ── Die Ausgabe ─────────────────────────────────────────────────
 // Steht an einer Stelle und wird an zweien gezeigt: im Logo der
 // Heldenleiste und in der schmalen Ansicht.
-const HB_VERSION = 'v6.24.0';
+const HB_VERSION = 'v6.25.0';
 // Merkt je Tab, dass die Spielleitung ueber ihr Konto im DM-Modus war —
 // ein Neuladen bringt sie dorthin zurueck (4-app.jsx).
 const DM_MERKER = 'hb_dm_modus';
@@ -833,6 +833,21 @@ const useSchiebefenster = (schluessel, standard, breite) => {
 
 // Ob ein Fenster eingeklappt ist. Steht neben der Stelle, weil es
 // dasselbe Wesen hat: eine Kleinigkeit, die das Geraet sich merkt.
+// Trifft eine Medienabfrage gerade zu? Rendert neu, wenn sich das ändert —
+// etwa beim Drehen des Tablets.
+const useMedien = (q) => {
+  const mm = typeof window !== 'undefined' && window.matchMedia;
+  const [b, setB] = React.useState(() => !!mm && window.matchMedia(q).matches);
+  React.useEffect(() => {
+    if (!mm) return;
+    const m = window.matchMedia(q), f = () => setB(m.matches);
+    f();
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [q]);
+  return b;
+};
+
 const useEingeklappt = (schluessel, anfang) => {
   const [zu, setZu] = React.useState(() => {
     try {

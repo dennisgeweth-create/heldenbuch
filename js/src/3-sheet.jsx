@@ -28,7 +28,7 @@ const Sheet = ({ reiter } = {}) => {
   const {
     addArmorProf, addLanguage, addLog, addResource, addToolProf,
     addWeaponProf, appAlert, appConfirm, archiveChar, armorProfs, cc,
-    charMenuOpen, chars, chgMax, collapsedLevels, computedAC, cur, darfBearbeiten, bogenModus, setBogenModus,
+    charMenuOpen, chars, chgMax, collapsedLevels, computedAC, cur, darfBearbeiten, bogenModus, setBogenModus, buchHoch,
     delArmorProf, deleteChar, delFeature, delItem, delLanguage, delNote,
     delResource, delSpell, delToolProf, delWeaponProf, displayAC,
     effCur, exFeature, exItem, exNote, exSpell, fx, fxOn, fxTitle,
@@ -520,7 +520,7 @@ const Sheet = ({ reiter } = {}) => {
               <div className={"char-switch buch-name-wahl" + (buchWahlOffen ? " open" : "")}>
                 <button className="char-name-btn" title="Held oder Abenteuer wechseln"
                   aria-expanded={buchWahlOffen} onClick={()=>setBuchWahlOffen(o=>!o)}>
-                  <div className="char-name">{cur.name}</div>
+                  <Passend className="char-name" min={18}>{cur.name}</Passend>
                   <span className="char-name-caret">▾</span>
                 </button>
               </div>
@@ -555,13 +555,22 @@ const Sheet = ({ reiter } = {}) => {
                 )}
               </div>
             )}
+            {/* Im Buch stehen die Klassen als Zeile unter dem Namen: als
+                Kästchen daneben nahmen drei davon ihm den Platz. */}
+            {buchAn && (
+              <Passend className="class-badges buch-klassen" min={12}>
+                {[{charClass: cur.charClass, level: cur.level, subclass: cur.subclass}, ...(cur.multiclasses||[])].map((k, i) => (
+                  <React.Fragment key={i}>{i > 0 && " · "}<b>{k.charClass} {k.level}</b>{k.subclass ? <i> {k.subclass}</i> : null}</React.Fragment>
+                ))}
+              </Passend>
+            )}
             <div className="char-meta">
               {cur.race}
               {" · Stufe "}{(cur.level||1) + (cur.multiclasses||[]).reduce((s,m)=>s+(m.level||0),0)}
               {cur.background?" · "+cur.background:""}
             </div>
           </div>
-          <div className="sheet-header-right" style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end",flexShrink:0}}>
+          {!buchAn && <div className="sheet-header-right" style={{display:"flex",flexDirection:"column",gap:6,alignItems:"flex-end",flexShrink:0}}>
             <div className="class-badges">
               {/* Die Unterklasse steht unter der Klasse — sie gehoert
                   dorthin und nicht in eine eigene Zeile. */}
@@ -582,8 +591,8 @@ const Sheet = ({ reiter } = {}) => {
             {/* Wer den Bogen nicht aendern darf, bekommt die Knoepfe nicht
                 hingestellt. Der Server weist es ohnehin ab; eine Tuer
                 anzubieten, die zu ist, waere nur aergerlich. */}
-            {!buchAn && kopfKnoepfe}
-          </div>
+            {kopfKnoepfe}
+          </div>}
         </div>
     </>);
     const kopfTeil = (<>
@@ -2058,12 +2067,12 @@ const Sheet = ({ reiter } = {}) => {
     const farbenM = gezogenM ? MERKMAL_FARBEN[merkmalHerkunft(cur, gezogenM).art] : null;
     if (buchAn) return (
       <div className={"sheet" + (darfBearbeiten ? (bogenModus ? " sheet-bearbeiten" : " sheet-lesen") : " sheet-nur-lesen")
-                      + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")}>
+                      + (reiter ? " sheet-im-kampf" : "") + " buch-bogen" + (buchHoch ? " hochkant" : "")}>
         <div className="buch-buch">
           <span className="buch-niete lo" /><span className="buch-niete ro" />
           <span className="buch-niete lu" /><span className="buch-niete ru" />
           <div className="buch-leder-kopf">
-            <span className="buch-leder-titel">{cur.name} · {cur.charClass} · Stufe {stufe}{advName ? " · " + advName : ""}</span>
+            <Passend className="buch-leder-titel" min={11}>{cur.name} · {cur.charClass} · Stufe {stufe}{advName ? " · " + advName : ""}</Passend>
             {kopfKnoepfe}
           </div>
           <div className="buch-seiten">
@@ -2076,7 +2085,7 @@ const Sheet = ({ reiter } = {}) => {
                 </>
               )}</>}>
               {kopfTeil}
-              {buchAttribute}
+              {!buchHoch && buchAttribute}
             </BuchSeite>
             <BuchSeite className="buch-rechts" kennung={cur.id + ':' + tab} ort={ort}
               davor={ort > 0 ? {wort: BUCH_REITER[ort-1][1], tun: ()=>wechseln(BUCH_REITER[ort-1][0])} : null}
@@ -2090,6 +2099,9 @@ const Sheet = ({ reiter } = {}) => {
                   {merkmalKarte(gezogenM, {'--schule': farbenM[0], '--schule-tief': farbenM[1]})}
                 </KarteHeraus>
               ) : null}>
+              {/* Hochkant ist nur Platz für eine Seite: der Kopf bleibt oben
+                  stehen, Attribute und Fertigkeiten eröffnen den Überblick. */}
+              {buchHoch && tab === "stats" && buchAttribute}
               {inhalt}
             </BuchSeite>
           </div>

@@ -185,26 +185,25 @@ function App() {
     document.addEventListener('keydown', aufTaste);
     return () => document.removeEventListener('keydown', aufTaste);
   }, []);
+  // Das Buch-Gewand (v6.16): neben dem dunklen, je Gerät umschaltbar in
+  // „Mein Konto". Die Seitenleiste fällt dort weg, Held und Abenteuer
+  // wechselt man am Namen im Buch.
+  const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
   // Muss mit dem CSS-Breakpoint (max-width:1024px) übereinstimmen: nur der
   // aktive Bogen wird gerendert, statt beide zu bauen und einen zu verstecken.
-  const TOUCH_MQ = '(max-width:1024px)';
-  const [isTouchLayout, setIsTouchLayout] = useState(() => window.matchMedia(TOUCH_MQ).matches);
-  // Das Buch-Gewand (v6.16): neben dem dunklen, je Gerät umschaltbar in
-  // „Mein Konto". Vorerst nur am breiten Schirm — dort fällt die
-  // Seitenleiste weg, Held und Abenteuer wechselt man am Namen im Buch.
-  const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
+  // Das Buch passt auch aufs Tablet; nur am Telefon bleibt der Touch-Bogen.
+  const schirmSchmal  = useMedien('(max-width:1024px)');
+  const schirmTelefon = useMedien('(max-width:699px), (max-width:1024px) and (max-height:559px)');
+  // Hochkant hat das Buch eine Seite statt zwei (v6.25).
+  const schirmHoch    = useMedien('(max-width:1100px) and (orientation:portrait), (max-width:999px)');
+  const isTouchLayout = buchAn ? schirmTelefon : schirmSchmal;
   const buchBreit = buchAn && !isTouchLayout;
+  const buchHoch  = buchBreit && schirmHoch;
   window.HB_BUCH = buchBreit;  // fuer tinte(): schon beim Zeichnen, nicht erst danach
   useEffect(() => {
     document.body.classList.toggle('buch-an', buchBreit);
     return () => document.body.classList.remove('buch-an');
   }, [buchBreit]);
-  useEffect(() => {
-    const mq = window.matchMedia(TOUCH_MQ);
-    const onChange = e => setIsTouchLayout(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
   const [charMenuOpen, setCharMenuOpen] = useState(false);
   const [ec,     setEc]      = useState(null);
   const [wf,     setWf]      = useState(newWeapon());
@@ -212,7 +211,7 @@ function App() {
   const [sf,     setSf]      = useState(newSpell());
   const [itf,    setItf]     = useState(newItem());
   const [exSpell,setExSpell] = useState(null);
-  const [collapsedLevels, setCollapsedLevels] = useState(() => window.innerWidth < 1025 ? new Set([0,1,2,3,4,5,6,7,8,9]) : new Set());
+  const [collapsedLevels, setCollapsedLevels] = useState(() => isTouchLayout ? new Set([0,1,2,3,4,5,6,7,8,9]) : new Set());
   const [spellTagFilter, setSpellTagFilter] = useState({classes:[], dmg:[]});
   const [openUnprepared, setOpenUnprepared] = useState(new Set());
   const [exItem, setExItem]  = useState(null);
@@ -4093,7 +4092,8 @@ function App() {
               {(laden || isDmMode) && (
                 <button className={'btn-tool lz-kupfer' + (laden && neuDa.laden ? ' blinkt' : '')}
                   onClick={()=>{ gesehen('laden'); setLadenOffen(true); leiste.zeigen('laden'); }}
-                  title="Kaufen und verkaufen">🏪 {(laden && laden.name) || 'Laden'}</button>
+                  title="Kaufen und verkaufen">🏪 {buchAn ? <Passend className="lz-wort" min={10}>{(laden && laden.name) || 'Laden'}</Passend>
+                    : (laden && laden.name) || 'Laden'}</button>
               )}
               {/* Liegt ein Fund, sieht ihn jeder — sonst legt nur die
                   Spielleitung einen hin. */}
@@ -4330,7 +4330,7 @@ function App() {
     unarchiveChar, updResource, updSP, weaponProfs, weaponStats,
     wsExpand,
     zauberBenutzen, gegenstandEinsetzen, merkmalNutzen, ressourceNutzen,
-    buchAn: buchBreit, buchWahl, buchWerkzeuge, advName
+    buchAn: buchBreit, buchHoch, buchWahl, buchWerkzeuge, advName
   };
 
   // Die Ansage der Spieler: im Vollbild des Kampfes rechts im Fenster,
@@ -4565,7 +4565,7 @@ function App() {
         {isDmMode && showChronik && (
           <ChronikLeiste
             chronik={chronik} advId={advId} advName={advName} chars={chars}
-            ueberlagert={isTouchLayout}
+            ueberlagert={isTouchLayout || buchHoch}
             onZeit={()=>setZeitOffen(true)}
             onNeu={()=>setEreignisForm({e: newEreignis(advId, chronikJetzt()), neu:true})}
             onBearbeiten={(e)=>setEreignisForm({e, neu:false})}
@@ -6941,7 +6941,7 @@ function App() {
               {/* Das Buch-Gewand, vorerst als Vorschau neben dem dunklen. */}
               <label className="zug-lauf-an">
                 <input type="checkbox" checked={buchAn} onChange={e=>setBuchAn(e.target.checked)} />
-                <span>Buch-Ansicht (Vorschau) — der Bogen als aufgeschlagenes Buch, Held und Abenteuer wechselt man am Namen. Nur am breiten Schirm.</span>
+                <span>Buch-Ansicht (Vorschau) — der Bogen als aufgeschlagenes Buch, Held und Abenteuer wechselt man am Namen. Nicht am Telefon.</span>
               </label>
               <label className="zug-lauf-an">
                 <input type="checkbox" defaultChecked={ankAn()} onChange={e=>ankSetzen(e.target.checked)} />

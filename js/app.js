@@ -144,7 +144,7 @@ const ListeEinfuegen = ({
     className: "liste-meldung"
   }, meldung));
 };
-const HB_VERSION = 'v6.24.0';
+const HB_VERSION = 'v6.25.0';
 const DM_MERKER = 'hb_dm_modus';
 const gegenstandZeichen = g => {
   const ic = g && g.icon;
@@ -815,6 +815,19 @@ const useSchiebefenster = (schluessel, standard, breite) => {
       }
     }
   };
+};
+const useMedien = q => {
+  const mm = typeof window !== 'undefined' && window.matchMedia;
+  const [b, setB] = React.useState(() => !!mm && window.matchMedia(q).matches);
+  React.useEffect(() => {
+    if (!mm) return;
+    const m = window.matchMedia(q),
+      f = () => setB(m.matches);
+    f();
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [q]);
+  return b;
 };
 const useEingeklappt = (schluessel, anfang) => {
   const [zu, setZu] = React.useState(() => {
@@ -22447,6 +22460,38 @@ const BenutztHinweis = ({
 };
 
 // ==== js/src/2s-buch.jsx ====
+const Passend = ({
+  className,
+  min,
+  children
+}) => {
+  const zeile = React.useRef(null);
+  const einpassen = () => {
+    const el = zeile.current;
+    if (!el) return;
+    el.style.fontSize = '';
+    el.style.whiteSpace = 'nowrap';
+    let g = parseFloat(window.getComputedStyle(el).fontSize);
+    for (let i = 0; i < 4 && el.scrollWidth > el.clientWidth && g > min; i++) {
+      g = Math.max(min, Math.floor(Math.min(g - 0.3, g * el.clientWidth / el.scrollWidth) * 10) / 10);
+      el.style.fontSize = g + 'px';
+    }
+    if (el.scrollWidth > el.clientWidth) el.style.whiteSpace = 'normal';
+  };
+  React.useLayoutEffect(einpassen);
+  React.useEffect(() => {
+    const ro = window.ResizeObserver ? new ResizeObserver(einpassen) : null;
+    if (ro) ro.observe(zeile.current.parentElement);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(einpassen);
+    return () => {
+      if (ro) ro.disconnect();
+    };
+  }, []);
+  return React.createElement("div", {
+    className: className,
+    ref: zeile
+  }, children);
+};
 const BuchSeite = ({
   className,
   kennung,
@@ -22464,6 +22509,12 @@ const BuchSeite = ({
   const messen = () => {
     const f = fenster.current;
     if (!f) return;
+    const liste = /buch-links/.test(className || '') && satz.current.querySelector('.buch-fertigkeiten');
+    if (liste) {
+      const oben = liste.getBoundingClientRect().top - satz.current.getBoundingClientRect().top;
+      const z = Math.max(15.5, Math.min(32, Math.floor((f.clientHeight - oben - 3) / 18 * 10) / 10));
+      liste.closest('.buch-attr').style.setProperty('--zeile', z + 'px');
+    }
     setRand((f.scrollTop > 4 ? ' mehr-oben' : '') + (f.scrollTop + f.clientHeight < f.scrollHeight - 4 ? ' mehr-unten' : ''));
   };
   React.useEffect(() => {
@@ -22476,6 +22527,7 @@ const BuchSeite = ({
       if (ro) ro.disconnect();
     };
   }, []);
+  React.useLayoutEffect(messen);
   const vorher = React.useRef(null);
   React.useLayoutEffect(() => {
     const alt = vorher.current;
@@ -22708,6 +22760,7 @@ const Sheet = ({
     darfBearbeiten,
     bogenModus,
     setBogenModus,
+    buchHoch,
     delArmorProf,
     deleteChar,
     delFeature,
@@ -23478,8 +23531,9 @@ const Sheet = ({
     title: "Held oder Abenteuer wechseln",
     "aria-expanded": buchWahlOffen,
     onClick: () => setBuchWahlOffen(o => !o)
-  }, React.createElement("div", {
-    className: "char-name"
+  }, React.createElement(Passend, {
+    className: "char-name",
+    min: 18
   }, cur.name), React.createElement("span", {
     className: "char-name-caret"
   }, "\u25BE"))) : switchList.length < 2 ? React.createElement("div", {
@@ -23523,9 +23577,18 @@ const Sheet = ({
     }, c.name), React.createElement("span", {
       className: "char-switch-item-sub"
     }, "Lv ", (c.level || 1) + (c.multiclasses || []).reduce((s, m) => s + (m.level || 0), 0)));
-  })))), React.createElement("div", {
+  })))), buchAn && React.createElement(Passend, {
+    className: "class-badges buch-klassen",
+    min: 12
+  }, [{
+    charClass: cur.charClass,
+    level: cur.level,
+    subclass: cur.subclass
+  }, ...(cur.multiclasses || [])].map((k, i) => React.createElement(React.Fragment, {
+    key: i
+  }, i > 0 && " · ", React.createElement("b", null, k.charClass, " ", k.level), k.subclass ? React.createElement("i", null, " ", k.subclass) : null))), React.createElement("div", {
     className: "char-meta"
-  }, cur.race, " · Stufe ", (cur.level || 1) + (cur.multiclasses || []).reduce((s, m) => s + (m.level || 0), 0), cur.background ? " · " + cur.background : "")), React.createElement("div", {
+  }, cur.race, " · Stufe ", (cur.level || 1) + (cur.multiclasses || []).reduce((s, m) => s + (m.level || 0), 0), cur.background ? " · " + cur.background : "")), !buchAn && React.createElement("div", {
     className: "sheet-header-right",
     style: {
       display: "flex",
@@ -23558,7 +23621,7 @@ const Sheet = ({
     }, mc.charClass, " ", mc.level, mc.subclass ? React.createElement("i", {
       className: "class-badge-unter"
     }, mc.subclass) : null);
-  })), !buchAn && kopfKnoepfe)));
+  })), kopfKnoepfe)));
   const kopfTeil = React.createElement(React.Fragment, null, React.createElement("div", {
     className: "hp-bar-container"
   }, React.createElement("div", {
@@ -26008,7 +26071,7 @@ const Sheet = ({
   const gezogenM = buchAn && tab === "merkmale" && exFeature ? (cur.features || []).find(f => f.id === exFeature) : null;
   const farbenM = gezogenM ? MERKMAL_FARBEN[merkmalHerkunft(cur, gezogenM).art] : null;
   if (buchAn) return React.createElement("div", {
-    className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + (buchAn ? " buch-bogen" : "")
+    className: "sheet" + (darfBearbeiten ? bogenModus ? " sheet-bearbeiten" : " sheet-lesen" : " sheet-nur-lesen") + (reiter ? " sheet-im-kampf" : "") + " buch-bogen" + (buchHoch ? " hochkant" : "")
   }, React.createElement("div", {
     className: "buch-buch"
   }, React.createElement("span", {
@@ -26021,8 +26084,9 @@ const Sheet = ({
     className: "buch-niete ru"
   }), React.createElement("div", {
     className: "buch-leder-kopf"
-  }, React.createElement("span", {
-    className: "buch-leder-titel"
+  }, React.createElement(Passend, {
+    className: "buch-leder-titel",
+    min: 11
   }, cur.name, " \xB7 ", cur.charClass, " \xB7 Stufe ", stufe, advName ? " · " + advName : ""), kopfKnoepfe), React.createElement("div", {
     className: "buch-seiten"
   }, React.createElement(BuchSeite, {
@@ -26038,7 +26102,7 @@ const Sheet = ({
     }), React.createElement("div", {
       className: "buch-wahl-schwebe"
     }, buchWahl(() => setBuchWahlOffen(false)))))
-  }, kopfTeil, buchAttribute), React.createElement(BuchSeite, {
+  }, kopfTeil, !buchHoch && buchAttribute), React.createElement(BuchSeite, {
     className: "buch-rechts",
     kennung: cur.id + ':' + tab,
     ort: ort,
@@ -26064,7 +26128,7 @@ const Sheet = ({
       '--schule': farbenM[0],
       '--schule-tief': farbenM[1]
     })) : null
-  }, inhalt))), React.createElement("nav", {
+  }, buchHoch && tab === "stats" && buchAttribute, inhalt))), React.createElement("nav", {
     className: "buch-lesezeichen",
     "aria-label": "Lesezeichen"
   }, BUCH_REITER.map(([k, l, farbe, bild]) => React.createElement("button", {
@@ -27389,21 +27453,18 @@ function App() {
     document.addEventListener('keydown', aufTaste);
     return () => document.removeEventListener('keydown', aufTaste);
   }, []);
-  const TOUCH_MQ = '(max-width:1024px)';
-  const [isTouchLayout, setIsTouchLayout] = useState(() => window.matchMedia(TOUCH_MQ).matches);
   const [buchAn, setBuchAn] = useEingeklappt('hb_buch', false);
+  const schirmSchmal = useMedien('(max-width:1024px)');
+  const schirmTelefon = useMedien('(max-width:699px), (max-width:1024px) and (max-height:559px)');
+  const schirmHoch = useMedien('(max-width:1100px) and (orientation:portrait), (max-width:999px)');
+  const isTouchLayout = buchAn ? schirmTelefon : schirmSchmal;
   const buchBreit = buchAn && !isTouchLayout;
+  const buchHoch = buchBreit && schirmHoch;
   window.HB_BUCH = buchBreit;
   useEffect(() => {
     document.body.classList.toggle('buch-an', buchBreit);
     return () => document.body.classList.remove('buch-an');
   }, [buchBreit]);
-  useEffect(() => {
-    const mq = window.matchMedia(TOUCH_MQ);
-    const onChange = e => setIsTouchLayout(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
   const [charMenuOpen, setCharMenuOpen] = useState(false);
   const [ec, setEc] = useState(null);
   const [wf, setWf] = useState(newWeapon());
@@ -27411,7 +27472,7 @@ function App() {
   const [sf, setSf] = useState(newSpell());
   const [itf, setItf] = useState(newItem());
   const [exSpell, setExSpell] = useState(null);
-  const [collapsedLevels, setCollapsedLevels] = useState(() => window.innerWidth < 1025 ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) : new Set());
+  const [collapsedLevels, setCollapsedLevels] = useState(() => isTouchLayout ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) : new Set());
   const [spellTagFilter, setSpellTagFilter] = useState({
     classes: [],
     dmg: []
@@ -31762,7 +31823,10 @@ function App() {
       leiste.zeigen('laden');
     },
     title: "Kaufen und verkaufen"
-  }, "\uD83C\uDFEA ", laden && laden.name || 'Laden'), beute ? React.createElement("button", {
+  }, "\uD83C\uDFEA ", buchAn ? React.createElement(Passend, {
+    className: "lz-wort",
+    min: 10
+  }, laden && laden.name || 'Laden') : laden && laden.name || 'Laden'), beute ? React.createElement("button", {
     className: 'btn-tool lz-gold beute-knopf' + (neuDa.beute || !isDmMode && (beute.stuecke || []).some(s => !s.an) ? ' blinkt' : ''),
     onClick: () => {
       gesehen('beute');
@@ -32201,6 +32265,7 @@ function App() {
     merkmalNutzen,
     ressourceNutzen,
     buchAn: buchBreit,
+    buchHoch,
     buchWahl,
     buchWerkzeuge,
     advName
@@ -32500,7 +32565,7 @@ function App() {
     advId: advId,
     advName: advName,
     chars: chars,
-    ueberlagert: isTouchLayout,
+    ueberlagert: isTouchLayout || buchHoch,
     onZeit: () => setZeitOffen(true),
     onNeu: () => setEreignisForm({
       e: newEreignis(advId, chronikJetzt()),
@@ -37426,7 +37491,7 @@ function App() {
     type: "checkbox",
     checked: buchAn,
     onChange: e => setBuchAn(e.target.checked)
-  }), React.createElement("span", null, "Buch-Ansicht (Vorschau) \u2014 der Bogen als aufgeschlagenes Buch, Held und Abenteuer wechselt man am Namen. Nur am breiten Schirm.")), React.createElement("label", {
+  }), React.createElement("span", null, "Buch-Ansicht (Vorschau) \u2014 der Bogen als aufgeschlagenes Buch, Held und Abenteuer wechselt man am Namen. Nicht am Telefon.")), React.createElement("label", {
     className: "zug-lauf-an"
   }, React.createElement("input", {
     type: "checkbox",

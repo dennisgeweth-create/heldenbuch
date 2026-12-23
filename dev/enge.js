@@ -12,6 +12,7 @@ window.engePruefen = (wurzel) => {
       const r = e.getBoundingClientRect();
       if (r.right > seite.right + 1 || r.left < seite.left - 1) aus.push({was: 'ragt aus der Seite', wo: name(e), text: text.slice(0, 40)});
       if (!text || /^(INPUT|SELECT|TEXTAREA|OPTION)$/.test(e.tagName)) return;
+      if (getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1 && !/preview/.test(e.className)) aus.push({was: 'gekürzt', wo: name(e), text: text.slice(0, 40)});
       const q = document.createRange(); q.selectNodeContents(e);
       const t = q.getBoundingClientRect();
       for (let p = e; p && p !== w; p = p.parentElement) {

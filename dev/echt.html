@@ -605,9 +605,9 @@
           ja('  … das Konto auch', !!kl && !!kl.querySelector('.btn-konto'));
           ja('  … sieben Lesezeichen', document.querySelectorAll('.buch-lz').length === 7,
              String(document.querySelectorAll('.buch-lz').length));
-          ja('  … links Attribute und Rettungswürfe', document.querySelectorAll('.buch-links .buch-medaille').length === 6
-             && document.querySelectorAll('.buch-links .buch-rettung').length === 6);
-          ja('  … und alle achtzehn Fertigkeiten', document.querySelectorAll('.buch-links .buch-fertigkeiten li').length === 18);
+          ja('  … links Attribute und Rettungswürfe', document.querySelectorAll('.buch-bogen .buch-medaille').length === 6
+             && document.querySelectorAll('.buch-bogen .buch-rettung').length === 6);
+          ja('  … und alle achtzehn Fertigkeiten', document.querySelectorAll('.buch-bogen .buch-fertigkeiten li').length === 18);
           // Was nicht passt, rollt in der Seite — umgeblättert wird nur von
           // Reiter zu Reiter.
           const lang = [];
@@ -632,6 +632,12 @@
             if (zu) { zu.click(); await ruhe(100); }
             ja('  … und schließt wieder', !document.querySelector('.buch-wahl-schwebe'));
           }
+          // Der Kopf steht immer ganz da: nichts gekürzt, nichts umgebrochen.
+          const kopfEng = ['.buch-name-wahl .char-name', '.buch-klassen', '.char-meta'].filter(q => {
+            const e = document.querySelector('.buch-links ' + q);
+            return !e || e.scrollWidth > e.clientWidth + 1 || e.clientHeight > parseFloat(getComputedStyle(e).fontSize) * 1.6;
+          });
+          ja('  … Name, Klassen und Herkunft stehen ungekürzt in je einer Zeile', !kopfEng.length, kopfEng.join(', '));
           // Lesbar auf Pergament: jeder Reiter, gegen WCAG AA (dev/kontrast.js).
           const unlesbar = [];
           for (const lz of [...document.querySelectorAll('.buch-lz')]) {
@@ -639,6 +645,16 @@
             kontrastPruefen('.buch-seiten, .buch-lesezeichen').filter(x => !x.aus)
               .forEach(x => unlesbar.push(lz.textContent + ': ' + x.wo + ' «' + x.text.slice(0, 20) + '» ' + x.v));
           }
+          // Auch die herausgezogene Karte: ihr Kopf liegt auf Pergament, nicht auf der Schulfarbe.
+          const zauberLz = [...document.querySelectorAll('.buch-lz')].find(l => /Zauber/.test(l.textContent));
+          zauberLz.click(); await ruhe(150);
+          const tasche = document.querySelector('.buch-rechts .tasche');
+          if (tasche) {
+            tasche.click(); await ruhe(700);
+            if (!document.querySelector('.karten-buch')) unlesbar.push('die Karte kommt nicht heraus');
+            kontrastPruefen('.karten-buch').filter(x => !x.aus).forEach(x => unlesbar.push('Karte: ' + x.wo + ' «' + x.text.slice(0, 20) + '» ' + x.v));
+            zauberLz.click(); document.querySelector('.zauber-zurueck')?.click(); await ruhe(300);
+          } else unlesbar.push('keine Tasche da');
           // Genug Platz: nichts ragt aus der Seite, nichts liegt unter einem Knopf (dev/enge.js).
           const eng = [];
           for (const lz of [...document.querySelectorAll('.buch-lz')]) {
@@ -2198,7 +2214,7 @@
               if (zuT) { zuT.click(); await ruhe(200); }
             }
           }
-          const abzeichen = document.querySelector('.sheet-header-right .class-badges');
+          const abzeichen = document.querySelector('.sheet-header .class-badges');
           ja('Die Klassenabzeichen stehen wieder am Bogen',
              !!abzeichen && abzeichen.offsetParent !== null);
         }

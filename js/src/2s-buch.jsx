@@ -10,6 +10,31 @@
 // kennung: wechselt sie, beginnt die Seite von vorn. ort: Stelle im Buch,
 // entscheidet nur, in welche Richtung das Blatt fällt. davor/danach:
 // {wort, tun} — die Reiter links und rechts von diesem.
+// Eine Zeile, die immer ganz dasteht: passt sie nicht, wird die Schrift
+// kleiner statt der Text kürzer. Erst unter `min` bricht sie um.
+const Passend = ({ className, min, children }) => {
+  const zeile = React.useRef(null);
+  const einpassen = () => {
+    const el = zeile.current;
+    if (!el) return;
+    el.style.fontSize = ''; el.style.whiteSpace = 'nowrap';
+    let g = parseFloat(window.getComputedStyle(el).fontSize);
+    for (let i = 0; i < 4 && el.scrollWidth > el.clientWidth && g > min; i++) {
+      g = Math.max(min, Math.floor(Math.min(g - 0.3, g * el.clientWidth / el.scrollWidth) * 10) / 10);
+      el.style.fontSize = g + 'px';
+    }
+    if (el.scrollWidth > el.clientWidth) el.style.whiteSpace = 'normal';
+  };
+  React.useLayoutEffect(einpassen);
+  React.useEffect(() => {
+    const ro = window.ResizeObserver ? new ResizeObserver(einpassen) : null;
+    if (ro) ro.observe(zeile.current.parentElement);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(einpassen);
+    return () => { if (ro) ro.disconnect(); };
+  }, []);
+  return <div className={className} ref={zeile}>{children}</div>;
+};
+
 const BuchSeite = ({ className, kennung, ort, davor, danach, kopf, auflage, children }) => {
   const fenster = React.useRef(null);
   const satz = React.useRef(null);
@@ -19,6 +44,14 @@ const BuchSeite = ({ className, kennung, ort, davor, danach, kopf, auflage, chil
   const messen = () => {
     const f = fenster.current;
     if (!f) return;
+    // Links teilen sich achtzehn Zeilen, was unter Name, Trefferpunkten und
+    // Ressourcen übrig ist — gemessen, denn das ist bei jedem Helden anders.
+    const liste = /buch-links/.test(className || '') && satz.current.querySelector('.buch-fertigkeiten');
+    if (liste) {
+      const oben = liste.getBoundingClientRect().top - satz.current.getBoundingClientRect().top;
+      const z = Math.max(15.5, Math.min(32, Math.floor((f.clientHeight - oben - 3) / 18 * 10) / 10));
+      liste.closest('.buch-attr').style.setProperty('--zeile', z + 'px');
+    }
     setRand((f.scrollTop > 4 ? ' mehr-oben' : '') + (f.scrollTop + f.clientHeight < f.scrollHeight - 4 ? ' mehr-unten' : ''));
   };
   React.useEffect(() => {
@@ -26,6 +59,8 @@ const BuchSeite = ({ className, kennung, ort, davor, danach, kopf, auflage, chil
     if (ro) { ro.observe(fenster.current); ro.observe(satz.current); }
     return () => { if (ro) ro.disconnect(); };
   }, []);
+
+  React.useLayoutEffect(messen);
 
   const vorher = React.useRef(null);
   React.useLayoutEffect(() => {

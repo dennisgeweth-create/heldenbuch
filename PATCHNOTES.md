@@ -1,5 +1,23 @@
 # ⚔ Heldenbuch — Patchnotes
 
+## v6.25.0
+
+### Das Buch im Hochformat
+
+- Hält man das iPad **hochkant**, zeigt das Buch **eine Seite statt zwei**:
+  oben Name, Trefferpunkte und Kampfwerte, darunter der gewählte Reiter.
+  Attribute und Fertigkeiten stehen im Überblick. Beim Drehen wechselt
+  die Ansicht von selbst. Am Telefon bleibt es beim dunklen Bogen.
+
+### Die linke Seite aufgeräumt
+
+- **Der Name steht immer ganz da.** Die Klassen sind keine Kästchen mehr
+  daneben, sondern eine Zeile darunter — samt Unterklassen, auch bei drei
+  Klassen. Wird es eng, wird die Schrift etwas kleiner statt der Text kürzer.
+- Die Ressourcen stehen dichter, und **alle sechs Attribute und achtzehn
+  Fertigkeiten passen auf die Seite**: Der Zeilenabstand richtet sich nach dem Platz.
+- Behoben: Grad und Schule auf einer herausgezogenen Zauberkarte waren kaum zu lesen.
+
 ## v6.24.0
 
 ### Im Buch: mehr Luft auf dem iPad
