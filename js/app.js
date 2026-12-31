@@ -23218,12 +23218,17 @@ const BuchSeite = ({
     setRand((f.scrollTop > 4 ? ' mehr-oben' : '') + (f.scrollTop + f.clientHeight < f.scrollHeight - 4 ? ' mehr-unten' : ''));
   };
   React.useEffect(() => {
-    const ro = window.ResizeObserver ? new ResizeObserver(messen) : null;
+    let bild = 0;
+    const ro = window.ResizeObserver ? new ResizeObserver(() => {
+      cancelAnimationFrame(bild);
+      bild = requestAnimationFrame(messen);
+    }) : null;
     if (ro) {
       ro.observe(fenster.current);
       ro.observe(satz.current);
     }
     return () => {
+      cancelAnimationFrame(bild);
       if (ro) ro.disconnect();
     };
   }, []);

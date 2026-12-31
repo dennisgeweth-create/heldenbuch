@@ -24,3 +24,7 @@ planer-dateien/
 
 # Schreibt der Deploy (js/neu.js liest sie); von Hand nur zum Ausprobieren.
 /version.json
+
+# Ergebnisse von Claude (u. a. Buchinhalte und Kartenausschnitte) – nur lokal
+/Claude/
+/Claude outputs/

@@ -55,9 +55,16 @@ const BuchSeite = ({ className, kennung, ort, davor, danach, kopf, auflage, chil
     setRand((f.scrollTop > 4 ? ' mehr-oben' : '') + (f.scrollTop + f.clientHeight < f.scrollHeight - 4 ? ' mehr-unten' : ''));
   };
   React.useEffect(() => {
-    const ro = window.ResizeObserver ? new ResizeObserver(messen) : null;
+    // Erst im nächsten Bild: messen ändert die Zeilenhöhe und damit die Höhe
+    // des Satzes, der hier beobachtet wird. Gleich im Beobachter gemessen,
+    // meldet der Browser „ResizeObserver loop“.
+    let bild = 0;
+    const ro = window.ResizeObserver ? new ResizeObserver(() => {
+      cancelAnimationFrame(bild);
+      bild = requestAnimationFrame(messen);
+    }) : null;
     if (ro) { ro.observe(fenster.current); ro.observe(satz.current); }
-    return () => { if (ro) ro.disconnect(); };
+    return () => { cancelAnimationFrame(bild); if (ro) ro.disconnect(); };
   }, []);
 
   React.useLayoutEffect(messen);
