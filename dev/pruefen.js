@@ -11,7 +11,7 @@
 // die Quelldateien, schneiden den Teil ohne React heraus und rechnen.
 //
 // Die vierstellige Zahl am Ende zaehlt Behauptungen, nicht Dateien und
-// nicht Sekunden: 1300 einzelne „das muss so sein". Das kostet zusammen
+// nicht Sekunden: 1900 einzelne „das muss so sein". Das kostet zusammen
 // ein paar Sekunden, weil alle Dateien nebeneinander laufen.
 //
 // Welche Pruefung wovon abhaengt, steht nirgends geschrieben — es wird

@@ -97,7 +97,7 @@ node dev/pruefen.js
 Die Dateien laufen nebeneinander (rund sechs Sekunden fuer alle) und die
 Ausgabe ist nach Bereichen geordnet: Abenteuerplaner, Kampf und Karte,
 Taverne, Der Bogen, Das Geruest. Die vierstellige Zahl am Ende zaehlt
-Behauptungen, nicht Dateien — 1300 einzelne „das muss so sein".
+Behauptungen, nicht Dateien — 1900 einzelne „das muss so sein".
 
 Wer nicht alles braucht:
 
