@@ -183,7 +183,7 @@ einer Abendrunde, an der jemand etwas vermisst hat.
 - **Geprüft wird mit eigenen Testläufen**, nicht mit einem Rahmenwerk:
   reine Rechnung mit Node, die Schnittstelle über echte HTTP-Anfragen
   gegen eine Wegwerfdatenbank, die Oberfläche in Werkbankseiten unter
-  `dev/`. Zurzeit **582 Rechnungsprüfungen und 262 auf dem Server**.
+  `dev/`. Zurzeit **1901 Rechnungsprüfungen und über 500 auf dem Server**.
   Sie sind kein Ersatz für ein Codereview, aber sie fangen das meiste —
   siehe [Prüfen](#prüfen).
 - **Fehler sehen anders aus.** Typische Fehler dieser Bauweise sind
@@ -312,8 +312,8 @@ node build.js
 ### Prüfen
 
 ```bash
-node dev/pruefen.js                              # 582 Rechnungsprüfungen
-C:/xampp/php/php.exe dev/test-api.php --neu      # 262 an der Schnittstelle
+node dev/pruefen.js                              # 1901 Rechnungsprüfungen
+C:/xampp/php/php.exe dev/test-api.php --neu      # über 500 an der Schnittstelle
 ```
 
 Die Rechnungsprüfungen unter `dev/pruefungen/` brauchen weder Browser
